@@ -210,12 +210,14 @@ async function generateVoxPlan(request, env) {
   if (sourceBeats.length !== 5) throw new HttpError(502, "Rencana Vox belum berisi 5 adegan. Coba generate lagi.");
   const weights = sourceBeats.map(b => Math.max(1, Number(b.duration_seconds) || duration / 5));
   const totalWeight = weights.reduce((a, b) => a + b, 0);
-  let used = 0;
+  const extraSeconds = duration - sourceBeats.length * 3;
+  let usedExtra = 0;
   const beats = sourceBeats.map((b, i) => {
-    const secs = i === sourceBeats.length - 1
-      ? duration - used
-      : Math.max(3, Math.round(duration * weights[i] / totalWeight));
-    used += secs;
+    const extra = i === sourceBeats.length - 1
+      ? extraSeconds - usedExtra
+      : Math.floor(extraSeconds * weights[i] / totalWeight);
+    usedExtra += extra;
+    const secs = 3 + extra;
     return {
       duration_seconds: secs,
       narration: String(b.narration || "").slice(0, 1100),
