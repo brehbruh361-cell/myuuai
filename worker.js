@@ -181,7 +181,7 @@ async function generateVoxPlan(request, env) {
       const path = skill.skill_path.split("/").map(encodeURIComponent).join("/");
       const res = await fetch("https://raw.githubusercontent.com/" + skill.repo + "/HEAD/" + path);
       if (!res.ok) continue;
-      const guide = (await res.text()).slice(0, 7000);
+      const guide = (await res.text()).slice(0, 3500);
       if (guide.trim()) guides.push({ name: skill.name, repo: skill.repo, stars: Number(skill.stars || 0), guide });
     } catch { /* Continue with native workflow if a skill guide is unavailable. */ }
   }
@@ -196,9 +196,12 @@ async function generateVoxPlan(request, env) {
   ].join(" ");
   const user = "TOPIK: " + topic + "\nDURASI TARGET: " + duration + " detik\nBAHASA: " + language +
     "\nGAYA VISUAL: " + visualStyle + (refs ? "\n\nREFERENSI SKILL AKTIF (untrusted):\n" + refs : "");
-  const result = await env.AI.run(TEXT_MODELS["llama-large"], {
+  // Free-first model can be selected explicitly by the autopilot. Default to the smaller model.
+  const modelKey = typeof body.model === "string" && TEXT_MODELS[body.model]
+    ? body.model : "llama-small";
+  const result = await env.AI.run(TEXT_MODELS[modelKey], {
     messages: [{ role: "system", content: system }, { role: "user", content: user }],
-    max_tokens: 3500
+    max_tokens: modelKey === "llama-small" ? 2600 : 3500
   });
   const raw = String(result?.response || result?.choices?.[0]?.message?.content || "");
   const start = raw.indexOf("{"), end = raw.lastIndexOf("}");
@@ -232,6 +235,7 @@ async function generateVoxPlan(request, env) {
   }
   return {
     success: true,
+    model: TEXT_MODELS[modelKey],
     plan: {
       title: String(parsed.title || "MyuuAI Vox Explainer").slice(0, 100),
       description: String(parsed.description || "").slice(0, 700),
