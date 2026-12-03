@@ -1981,11 +1981,23 @@ resumePendingJobs();
 (()=>{
  const $=id=>document.getElementById(id);
  const dock=$("ytDock"),reopen=document.createElement("button");reopen.id="ytReopen";reopen.type="button";reopen.textContent="▶ YouTube Studio";reopen.hidden=true;document.body.appendChild(reopen);
- $("ytClose").onclick=()=>{dock.hidden=true;reopen.hidden=false};
- reopen.onclick=()=>{dock.hidden=false;reopen.hidden=true};
+ const closeFloat=document.createElement("button");
+ closeFloat.id="ytCloseFloat";closeFloat.type="button";closeFloat.textContent="×";
+ closeFloat.setAttribute("aria-label","Tutup YouTube Studio");
+ closeFloat.style.cssText="position:fixed!important;display:none;z-index:2147483647!important;pointer-events:auto!important;touch-action:manipulation!important;right:22px;top:90px;width:48px;height:48px;border:2px solid #b99aff;border-radius:50%;background:#30204f;color:white;font-size:32px;line-height:1;box-shadow:0 4px 18px #000b";
+ document.body.appendChild(closeFloat);
+ const placeClose=()=>{if(dock.hidden){closeFloat.style.display="none";return;}const r=dock.getBoundingClientRect();closeFloat.style.display="block";closeFloat.style.top=Math.max(8,Math.min(innerHeight-56,r.top+8))+"px";closeFloat.style.left=Math.max(8,Math.min(innerWidth-56,r.right-56))+"px";closeFloat.style.right="auto";};
+ const hideDock=()=>{dock.hidden=true;closeFloat.style.display="none";reopen.hidden=false;};
+ closeFloat.addEventListener("pointerdown",e=>{e.preventDefault();e.stopPropagation();hideDock();},{capture:true});
+ closeFloat.addEventListener("click",e=>{e.preventDefault();e.stopPropagation();hideDock();},{capture:true});
+ window.addEventListener("resize",placeClose,{passive:true});
+ window.addEventListener("scroll",placeClose,{passive:true});
+ $("ytClose").onclick=hideDock;
+ reopen.onclick=()=>{dock.hidden=false;reopen.hidden=true;requestAnimationFrame(placeClose)};
  // Capture close taps before other page handlers/overlays can swallow them.
- document.addEventListener("click",e=>{const b=e.target&&e.target.closest?e.target.closest("#ytClose"):null;if(!b)return;e.preventDefault();e.stopPropagation();dock.hidden=true;reopen.hidden=false;},true);
+ document.addEventListener("click",e=>{const b=e.target&&e.target.closest?e.target.closest("#ytClose"):null;if(!b)return;e.preventDefault();e.stopPropagation();hideDock();},true);
  const status=t=>$("ytDockStatus").textContent=t;
+ requestAnimationFrame(placeClose);
  const base=()=>{const v=($("workerUrl")?.value||"").trim().replace(/\/+$/,"");if(!v)throw Error("Isi Worker URL di Settings dulu.");return v};
  $("ytLogin").onclick=()=>{try{location.href=base()+"/api/youtube/login"}catch(e){status(e.message)}};
  $("ytCheck").onclick=async()=>{try{const r=await fetch(base()+"/api/youtube/status");const d=await r.json();status(d.connected?"Akun YouTube sudah terhubung.":d.configured?"Belum login YouTube.":"Belum konfigurasi Google OAuth di Cloudflare.")}catch(e){status("Gagal cek: "+e.message)}};
