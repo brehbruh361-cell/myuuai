@@ -1,4 +1,5 @@
 import { handleYouTube } from "./youtube-oauth.js";
+import { scanSkills, listSkills, setSkillStatus, chooseSkills, HttpError as SkillHttpError } from "./skill-radar.js";
 // MyuuAI – Cloudflare Worker backend
 // Secrets (wrangler secret put ...):
 //   MAGIC_HOUR_API_KEY   (opsional legacy/single key)
