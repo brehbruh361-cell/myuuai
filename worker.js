@@ -20,25 +20,68 @@ const TEXT_MODELS = {
 
 async function researchTrends(env) {
   if (!env.AI) throw new HttpError(501, "Workers AI binding AI belum tersedia.");
-  const feedUrl = "https://trends.google.com/trending/rss?geo=ID";
-  const response = await fetch(feedUrl, { headers: { "User-Agent": "MyuuAI-TrendRadar/1.0" } });
-  if (!response.ok) throw new HttpError(502, "Feed tren Indonesia tidak dapat diakses saat ini.");
-  const xml = await response.text();
-  const items = [...xml.matchAll(/<item>([\s\S]*?)<\/item>/gi)].slice(0, 25).map(m => {
-    const block = m[1];
-    const get = tag => {
-      const hit = block.match(new RegExp("<" + tag + "(?:\\s[^>]*)?>([\\s\\S]*?)</" + tag + ">", "i"));
-      return hit ? hit[1].replace(/<!\\[CDATA\\[|\\]\\]>/g, "").replace(/<[^>]+>/g, "").replace(/&amp;/g, "&").replace(/&quot;/g, '"').trim() : "";
-    };
-    return { title: get("title"), traffic: get("ht:approx_traffic"), published: get("pubDate"), link: get("link") };
-  }).filter(x => x.title);
-  if (!items.length) throw new HttpError(502, "Feed tren belum mengembalikan topik.");
-  const prompt = [
-    { role: "system", content: "Kamu analis tren konten untuk kreator YouTube Shorts Indonesia. Nilai kecocokan topik untuk konten video pendek donghua, drama mini, misteri, komedi, dan storytelling. Jangan menyebut data sebagai tren YouTube karena sumbernya Google Trends. Jangan menjanjikan viral. Berikan 5 ide adaptasi yang orisinal, hook, sudut cerita, dan alasan relevansi. Bedakan fakta feed dengan interpretasi." },
-    { role: "user", content: "Berikut topik Google Trends Indonesia yang sedang naik. Analisis dan urutkan yang paling bisa diadaptasi menjadi Shorts original.\n" + JSON.stringify(items) }
+  if (!env.YOUTUBE_API_KEY) throw new HttpError(501, "Tambahkan Secret YOUTUBE_API_KEY dari Google Cloud untuk membaca video populer YouTube.");
+  const categories = [
+    { id: "1", name: "Film & Animasi" },
+    { id: "20", name: "Gaming" },
+    { id: "24", name: "Hiburan" },
+    { id: "22", name: "People & Blogs" }
   ];
-  const result = await env.AI.run(TEXT_MODELS["llama-large"], { messages: prompt, max_tokens: 1800 });
-  return { success: true, source: "Google Trends Indonesia RSS", checked_at: new Date().toISOString(), topics: items, analysis: result?.response || result?.choices?.[0]?.message?.content || "" };
+  const all = [];
+  for (const category of categories) {
+    const params = new URLSearchParams({
+      part: "snippet,statistics,contentDetails",
+      chart: "mostPopular",
+      regionCode: "ID",
+      videoCategoryId: category.id,
+      maxResults: "50",
+      key: env.YOUTUBE_API_KEY
+    });
+    const response = await fetch("https://www.googleapis.com/youtube/v3/videos?" + params.toString());
+    const data = await response.json();
+    if (!response.ok) throw new HttpError(response.status === 403 ? 502 : response.status, "YouTube Data API gagal: " + (data.error?.message || "Periksa API key dan YouTube Data API v3."));
+    for (const video of data.items || []) {
+      const duration = video.contentDetails?.duration || "";
+      const match = duration.match(/^PT(?:(\\d+)H)?(?:(\\d+)M)?(?:(\\d+)S)?$/);
+      const seconds = match ? (Number(match[1] || 0) * 3600 + Number(match[2] || 0) * 60 + Number(match[3] || 0)) : 0;
+      all.push({
+        id: video.id,
+        title: video.snippet?.title || "",
+        channel: video.snippet?.channelTitle || "",
+        category: category.name,
+        published: video.snippet?.publishedAt || "",
+        duration_seconds: seconds,
+        views: Number(video.statistics?.viewCount || 0),
+        likes: Number(video.statistics?.likeCount || 0),
+        url: "https://www.youtube.com/watch?v=" + video.id
+      });
+    }
+  }
+  const unique = [...new Map(all.map(v => [v.id, v])).values()];
+  const shortsCandidates = unique.filter(v => v.duration_seconds > 0 && v.duration_seconds <= 180);
+  const ranked = (shortsCandidates.length ? shortsCandidates : unique)
+    .sort((a, b) => b.views - a.views).slice(0, 40);
+  if (!ranked.length) throw new HttpError(502, "YouTube belum mengembalikan video populer Indonesia.");
+  const compact = ranked.map(v => ({
+    title: v.title, channel: v.channel, category: v.category,
+    duration_seconds: v.duration_seconds, views: v.views, likes: v.likes,
+    published: v.published, url: v.url
+  }));
+  const prompt = [
+    { role: "system", content: "Kamu analis strategi YouTube Shorts Indonesia untuk studio MyuuAI. Data yang diberikan adalah video populer YouTube Indonesia dari kategori Film & Animasi, Gaming, Hiburan, dan People & Blogs; bukan berita dan bukan jaminan daftar Shorts paling viral. Identifikasi pola tema, format, hook yang tampak dari judul, niche AI/donghua/anime/animasi/storytelling bila ada, serta peluang yang bisa dibuat kreator kecil. Jangan mengarang isi video yang tidak terlihat dari metadata. Jangan menyalin judul atau konsep spesifik; buat ide original. Berikan: ringkasan pola, 5 niche/format yang menarik, 5 ide Shorts original lengkap dengan hook 3 detik, dan alasan berdasarkan data. Tegaskan bila data sampel tidak cukup untuk menyimpulkan." },
+    { role: "user", content: "Analisis video populer YouTube Indonesia berikut. Utamakan video berdurasi <=180 detik sebagai kandidat video pendek. Data metadata saja; jangan mengklaim menonton videonya.\n" + JSON.stringify(compact) }
+  ];
+  const result = await env.AI.run(TEXT_MODELS["llama-large"], { messages: prompt, max_tokens: 2200 });
+  return {
+    success: true,
+    source: "YouTube Data API • Most Popular Indonesia",
+    checked_at: new Date().toISOString(),
+    total_scanned: unique.length,
+    shorts_candidates: shortsCandidates.length,
+    videos: ranked,
+    topics: ranked.slice(0, 15).map(v => ({ title: v.title, traffic: v.views.toLocaleString("id-ID") + " views", channel: v.channel, duration_seconds: v.duration_seconds, url: v.url })),
+    analysis: result?.response || result?.choices?.[0]?.message?.content || ""
+  };
 }
 
 async function generateAIContent(request, env) {
