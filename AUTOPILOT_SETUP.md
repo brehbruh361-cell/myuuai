@@ -18,8 +18,21 @@ The Worker requires these Cloudflare secrets:
 - `YOUTUBE_CLIENT_SECRET`
 - `YOUTUBE_SESSION_SECRET` (keep this stable; changing it makes previously stored tokens unreadable)
 
-## Current limits
-This is the persistent account-storage foundation, not the complete autonomous content pipeline. The daily scheduler, trend research, original script/video generation, quality checks, retries, and analytics feedback loop must be implemented and tested before enabling unattended public publishing. The current manual upload endpoint retains its 64 MB request limit. Keep autopilot disabled and privacy private until those stages are complete.
+## Current free-first pipeline
+
+The first free-first daily production path is now implemented in:
+- `.github/workflows/autopilot.yml`: GitHub Actions schedule at 03:00 UTC / 10:00 WIB and manual dispatch.
+- `scripts/autopilot.py`: Google Trends RSS topic selection with evergreen fallback, five-scene plan generation through `/api/vox/plan`, use of approved GitHub skill documents as untrusted references, Wikimedia Commons open-license stills (or original vector cards), Indonesian offline Piper TTS with eSpeak fallback, Pillow/FFmpeg motion graphics and estimated timed subtitles, YouTube upload, and D1 job status.
+- `/api/autopilot/settings`, `/api/autopilot/claim`, and `/api/autopilot/finish`: authenticated settings and one-per-day idempotency.
+- The YouTube upload endpoint requires `APP_ACCESS_TOKEN`.
+
+The output is a motion-graphics/infographic Short with camera movement, not a diffusion-generated cinematic text-to-video clip. This workflow makes no Magic Hour or ElevenLabs calls. Cloudflare Workers AI still has a limited free daily allocation; free usage is not unlimited.
+
+The autopilot master switch remains OFF until explicitly enabled in YouTube Studio. Privacy defaults to Private, and the daily target is capped at one. Detailed secret setup and activation steps are in [FREE_AUTOPILOT_SETUP.md](FREE_AUTOPILOT_SETUP.md).
+
+## What is not yet implemented
+
+The analytics feedback loop that learns from view duration, CTR and audience retention is not implemented. This version selects a topic from Google Trends RSS (not a full YouTube Shorts viral-ranking model), creates the video, and uploads it. It does not promise virality. The manual upload endpoint retains its 64 MB request limit; the autopilot script stops at 60 MB.
 
 
 ## AI Content Lab
