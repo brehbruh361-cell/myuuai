@@ -319,7 +319,7 @@ def synthesize_voice(narration: str, workdir: Path) -> Path:
         try:
             model_path, _ = ensure_piper(workdir)
             result = subprocess.run(
-                [piper, "--model", model_path, "--length_scale", "0.94", "--noise_scale", "0.667", "--noise_w", "0.8", "--output_file", output.as_posix()],
+                [piper, "--model", model_path, "--length_scale", "0.84", "--noise_scale", "0.667", "--noise_w", "0.8", "--output_file", output.as_posix()],
                 input=narration, text=True, capture_output=True, timeout=240,
             )
             if result.returncode == 0 and output.exists() and output.stat().st_size > 10000:
@@ -330,7 +330,7 @@ def synthesize_voice(narration: str, workdir: Path) -> Path:
     espeak = shutil.which("espeak-ng") or shutil.which("espeak")
     if espeak:
         log("Menggunakan eSpeak offline Bahasa Indonesia sebagai fallback.")
-        subprocess.run([espeak, "-v", "id", "-s", "150", "-w", output.as_posix(), narration],
+        subprocess.run([espeak, "-v", "id", "-s", "175", "-w", output.as_posix(), narration],
                        check=True, timeout=180, capture_output=True)
         return output
     raise RuntimeError("Tidak ada TTS offline. Piper gagal dan eSpeak tidak tersedia.")
