@@ -807,15 +807,16 @@ def main() -> None:
         with tempfile.TemporaryDirectory(prefix="myuuai-") as temp:
             workdir = Path(temp)
             video = render_video(plan, clean_trend, credits, workdir)
-            quality_report = inspect_video(video)
-            if quality_report["status"] != "passed":
-                raise RuntimeError("Quality Inspector menolak video: " + "; ".join(quality_report["errors"]))
-            log("QUALITY INSPECTOR PASS: " + str(quality_report["duration_seconds"]) + " detik, audio/video valid, 720x1280.")
+            # Preserve the rendered file even when QC rejects it, so the failed result can be inspected.
             artifact_dir = ROOT / "artifacts"
             artifact_dir.mkdir(parents=True, exist_ok=True)
             artifact_path = artifact_dir / f"myuuai-short-{day}.mp4"
             shutil.copy2(video, artifact_path)
             log("Salinan video disimpan sebagai artifact: " + artifact_path.name)
+            quality_report = inspect_video(video)
+            if quality_report["status"] != "passed":
+                raise RuntimeError("Quality Inspector menolak video: " + "; ".join(quality_report["errors"]))
+            log("QUALITY INSPECTOR PASS: " + str(quality_report["duration_seconds"]) + " detik, audio/video valid, 720x1280.")
             title = safe_text(plan.get("title") or f"Kenapa {clean_trend} menarik?", 92)
             if "#Shorts" not in title:
                 title = title[:83].rstrip() + " #Shorts"

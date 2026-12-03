@@ -65,21 +65,24 @@ jobs:
           module = importlib.util.module_from_spec(spec)
           spec.loader.exec_module(module)
           module.download_commons_image = lambda query, path: (False, "")
-          narration = "Mesin jahit membuat jahitan dengan gerakan jarum yang berulang. Benang atas dan bawah saling mengunci di dalam kain. Motor menggerakkan mekanisme ini secara konsisten. Pengaturan panjang jahitan menentukan jarak setiap tusukan. Itulah sebabnya mesin jahit bisa bekerja jauh lebih cepat daripada jahitan tangan."
+          narration = "Raka melihat kereta misterius memasuki stasiun saat tengah malam. Biru menemukan tiket yang menunjukkan jalur rahasia. Bayangan bergerak muncul di jendela kereta. Merah menyembunyikan satu petunjuk penting. Mereka harus memilih turun atau melanjutkan perjalanan."
           plan = {
-              "title": "Cara Kerja Mesin Jahit",
+              "title": "Misteri Stasiun Terakhir",
               "narration": narration,
               "beats": [
-                  {"duration_seconds": 12, "narration": "Mesin jahit membuat tusukan berulang.", "caption": "Tusukan berulang"},
-                  {"duration_seconds": 12, "narration": "Jarum membawa benang atas menembus kain.", "caption": "Benang menembus kain"},
-                  {"duration_seconds": 12, "narration": "Kaitan di bawah membantu mengunci benang.", "caption": "Benang saling mengunci"},
-                  {"duration_seconds": 12, "narration": "Motor menggerakkan jarum dan mekanisme.", "caption": "Motor menggerakkan mekanisme"},
-                  {"duration_seconds": 12, "narration": "Pengaturan jahitan mengontrol jaraknya.", "caption": "Jarak jahitan teratur"},
+                  {"duration_seconds": 12, "narration": "Kereta misterius memasuki stasiun.", "caption": "Kereta tengah malam", "image_prompt": "A mysterious train arriving at an empty station platform", "motion_direction": "Pan kiri"},
+                  {"duration_seconds": 12, "narration": "Biru menemukan tiket rahasia.", "caption": "Tiket rahasia", "image_prompt": "A moving shadow in a dark clock tower city", "motion_direction": "Pan kanan"},
+                  {"duration_seconds": 12, "narration": "Mereka melihat paket yang aneh.", "caption": "Paket misterius", "image_prompt": "A mysterious parcel on a midnight shop counter", "motion_direction": "Tilt atas"},
+                  {"duration_seconds": 12, "narration": "Mereka mengejar kendaraan yang melaju.", "caption": "Kejaran di langit", "image_prompt": "A race between flying vehicles above clouds", "motion_direction": "Tilt bawah"},
+                  {"duration_seconds": 12, "narration": "Mereka menemukan pintu rahasia di pulau.", "caption": "Pintu rahasia", "image_prompt": "A hidden door on a mysterious island beach", "motion_direction": "Slow zoom in"},
               ],
           }
           with tempfile.TemporaryDirectory(prefix="myuuai-smoke-") as directory:
-              output = module.render_video(plan, "MESIN JAHIT", [], Path(directory))
+              output = module.render_video(plan, "MISTERI STASIUN TERAKHIR", [], Path(directory))
               if not output.exists() or output.stat().st_size < 10000:
                   raise SystemExit("Video smoke test kosong atau terlalu kecil")
-              print(f"Rendered {output.stat().st_size} bytes of MP4")
+              report = module.inspect_video(output)
+              if report["status"] != "passed":
+                  raise SystemExit("Quality Inspector gagal: " + "; ".join(report["errors"]))
+              print(f"Rendered {report['duration_seconds']} seconds, {report['width']}x{report['height']}, {output.stat().st_size} bytes; QC passed.")
           PY
