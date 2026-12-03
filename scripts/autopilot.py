@@ -71,6 +71,15 @@ FALLBACK_TOPICS = [
 ]
 
 
+
+STORY_UNIVERSE = [
+    {"key": "midnight_station", "title": "Misteri Stasiun Terakhir", "genre": "Misteri, petualangan, persahabatan", "premise": "Raka dan Biru menemukan kereta yang hanya muncul tengah malam. Setiap stasiun menghapus satu kenangan penumpang, sementara Merah mengetahui tujuan terakhir kereta."},
+    {"key": "missing_shadows", "title": "Kota yang Kehilangan Bayangan", "genre": "Fantasi, misteri, komedi", "premise": "Semua bayangan warga menghilang dan mulai bergerak sendiri. Raka, Biru, dan Merah mencari sumbernya sebelum bayangan mengambil alih pemiliknya."},
+    {"key": "night_shop", "title": "Rahasia Toko Tengah Malam", "genre": "Komedi, misteri, drama", "premise": "Raka bekerja di toko yang hanya buka pukul dua belas malam. Setiap pelanggan membawa benda dari masa depan, dan satu paket berisi pesan untuk Raka."},
+    {"key": "sky_race", "title": "Balapan Menuju Langit", "genre": "Komedi, aksi, persahabatan", "premise": "Raka dan Biru mengikuti lomba kendaraan rakitan menuju pulau terapung. Rival mereka, Merah, ternyata menyimpan rahasia tentang kendaraan itu."},
+    {"key": "moving_island", "title": "Pulau yang Selalu Berpindah", "genre": "Fantasi, petualangan, misteri", "premise": "Sebuah pulau muncul di lokasi berbeda setiap matahari terbit. Raka, Biru, dan Merah mencari ruang rahasia sebelum pulau itu menghilang."}
+]
+
 def log(message: str) -> None:
     print(f"[MyuuAI] {message}", flush=True)
 
@@ -246,7 +255,7 @@ def draw_scene(plan: dict, beat: dict, index: int, image_file: Path | None, out_
     for x in range(30, WIDTH, 54):
         d.line((x, 130, x, 1080), fill=(255,255,255,14), width=1)
     d.rounded_rectangle((32, 36, 688, 106), radius=24, fill=(9, 12, 27, 180), outline=(255,255,255,40), width=2)
-    d.text((56, 55), "MYUUAI  /  DAILY EXPLAINER", font=font(21, True), fill=(250,250,255))
+    d.text((56, 55), "MYUUAI  /  STICKMAN STORY", font=font(21, True), fill=(250,250,255))
     d.text((650, 58), f"{index+1:02d}/05", font=font(20, True), fill=(*accent,255), anchor="ra")
     d.text((42, 148), safe_text(trend.upper(), 52), font=font(18, True), fill=(*accent,255))
     caption = safe_text(beat.get("caption") or beat.get("narration"), 130)
@@ -308,7 +317,7 @@ def draw_scene(plan: dict, beat: dict, index: int, image_file: Path | None, out_
         d.text((360,875),["PERTEMUAN","RAHASIA","KONFLIK","KEJUTAN","AKSI"][mode],font=font(22,True),fill=(255,255,255),anchor="mm")
     d = ImageDraw.Draw(canvas, "RGBA")
     d.rounded_rectangle((54, 890, 666, 938), radius=18, fill=(9,12,27,225))
-    d.text((76, 903), "VISUAL EXPLAINER  •  ORIGINAL STORY", font=font(16, True), fill=(255,255,255,240))
+    d.text((76, 903), "SERIAL STICKMAN  •  ORIGINAL STORY", font=font(16, True), fill=(255,255,255,240))
     # Bottom story takeaway
     d.rounded_rectangle((32, 1000, 688, 1215), radius=32, fill=(8,12,28,220), outline=(*accent,190), width=3)
     d.text((58, 1030), "POIN UTAMA", font=font(19, True), fill=(*accent,255))
@@ -343,7 +352,7 @@ def synthesize_voice(narration: str, workdir: Path) -> Path:
         try:
             model_path, _ = ensure_piper(workdir)
             result = subprocess.run(
-                [piper, "--model", model_path, "--length_scale", "0.84", "--noise_scale", "0.667", "--noise_w", "0.8", "--output_file", output.as_posix()],
+                [piper, "--model", model_path, "--length_scale", "0.80", "--noise_scale", "0.667", "--noise_w", "0.8", "--output_file", output.as_posix()],
                 input=narration, text=True, capture_output=True, timeout=240,
             )
             if result.returncode == 0 and output.exists() and output.stat().st_size > 10000:
@@ -354,7 +363,7 @@ def synthesize_voice(narration: str, workdir: Path) -> Path:
     espeak = shutil.which("espeak-ng") or shutil.which("espeak")
     if espeak:
         log("Menggunakan eSpeak offline Bahasa Indonesia sebagai fallback.")
-        subprocess.run([espeak, "-v", "id", "-s", "175", "-w", output.as_posix(), narration],
+        subprocess.run([espeak, "-v", "id", "-s", "185", "-w", output.as_posix(), narration],
                        check=True, timeout=180, capture_output=True)
         return output
     raise RuntimeError("Tidak ada TTS offline. Piper gagal dan eSpeak tidak tersedia.")
@@ -367,6 +376,45 @@ def probe_duration(path: Path) -> float:
         capture_output=True, text=True, check=True,
     )
     return max(1.0, float(result.stdout.strip()))
+
+
+def inspect_video(path: Path) -> dict:
+    """Local free Quality Inspector; rejects corrupt or incomplete renders."""
+    if not path.exists() or path.stat().st_size < 10000:
+        raise RuntimeError("Quality Inspector: file MP4 kosong atau terlalu kecil.")
+    probe = subprocess.run(
+        ["ffprobe", "-v", "error", "-show_entries",
+         "stream=codec_type,width,height:format=duration,size",
+         "-of", "json", path.as_posix()],
+        capture_output=True, text=True, check=True, timeout=30,
+    )
+    metadata = json.loads(probe.stdout or "{}")
+    streams = metadata.get("streams") or []
+    video_stream = next((s for s in streams if s.get("codec_type") == "video"), None)
+    audio_stream = next((s for s in streams if s.get("codec_type") == "audio"), None)
+    duration = float((metadata.get("format") or {}).get("duration") or 0)
+    errors = []
+    if not video_stream:
+        errors.append("track video tidak ditemukan")
+    if not audio_stream:
+        errors.append("track audio/narasi tidak ditemukan")
+    if video_stream and (int(video_stream.get("width") or 0), int(video_stream.get("height") or 0)) != (WIDTH, HEIGHT):
+        errors.append("resolusi bukan 720x1280")
+    if not 20 <= duration <= 90:
+        errors.append(f"durasi di luar rentang 20–90 detik ({duration:.1f} detik)")
+    if path.stat().st_size > 60000000:
+        errors.append("file melebihi batas upload 60 MB")
+    return {
+        "status": "passed" if not errors else "failed",
+        "duration_seconds": round(duration, 2),
+        "width": int(video_stream.get("width") or 0) if video_stream else 0,
+        "height": int(video_stream.get("height") or 0) if video_stream else 0,
+        "has_video": bool(video_stream),
+        "has_audio": bool(audio_stream),
+        "size_bytes": path.stat().st_size,
+        "errors": errors,
+        "checked_at": datetime.now(ZoneInfo("Asia/Jakarta")).isoformat(),
+    }
 
 
 def ass_time(seconds: float) -> str:
@@ -418,13 +466,51 @@ def fallback_story_plan(series: dict, episode: int) -> dict:
     rival = "Merah"
     recap = safe_text(series.get("recap", "Petualangan baru dimulai"), 180)
     if episode == 1:
-        beats = [
-            ("Sebuah cahaya misterius muncul di gang kota. Raka mendekat meski semua orang menjauh.", "CAHAYA MISTERIUS", "Raka menemukan cahaya aneh di gang kota saat malam."),
-            ("Dari dalam cahaya, sebuah peta jatuh. Garisnya bergerak sendiri menuju menara tua.", "PETA BERGERAK", "Peta bercahaya menunjuk ke menara tua di kejauhan."),
-            ("Biru datang dan memperingatkan Raka. Menara itu sudah lama ditutup karena rahasia berbahaya.", "JANGAN KE SANA", "Biru mencoba menghentikan Raka agar tidak masuk menara."),
-            ("Tiba-tiba sosok Merah merebut peta lalu berlari ke arah menara.", "PETA DIREBUT", "Rival misterius merebut peta dan kabur."),
-            ("Raka dan Biru mengejar. Saat pintu menara terbuka, terdengar suara yang menyebut nama Raka.", "RAKA?!", "Pintu menara terbuka sendiri dan suara misterius memanggil Raka.")
+        opening_templates = {
+            "midnight_station": [
+                ("Jam stasiun berhenti tepat pukul dua belas. Kereta tanpa masinis masuk tanpa suara, dan tiket Raka berubah sendiri.", "KERETA TANPA MASINIS", "Kereta misterius tiba di stasiun kosong saat tengah malam."),
+                ("Biru menemukan peta rute yang berakhir di Stasiun Terakhir.", "PETA RAHASIA", "Peta rute rahasia menunjuk Stasiun Terakhir."),
+                ("Merah muncul dengan tiket yang mencantumkan namanya sebagai penumpang terakhir.", "TIKET MERAH", "Tiket Merah mencantumkan dirinya sebagai penumpang terakhir."),
+                ("Pintu kereta tertutup. Dari dalam terdengar suara yang memanggil nama Raka.", "ADA YANG MEMANGGIL", "Suara dari kereta misterius memanggil Raka."),
+                ("Kereta bergerak. Di jendela, Raka melihat bayangan dirinya yang jauh lebih tua.", "MASA DEPAN?", "Raka melihat sosok dirinya yang lebih tua di jendela.")
+            ],
+            "missing_shadows": [
+                ("Bayangan Raka tetap berdiri di depan rumah dan melambaikan tangan saat tubuhnya pergi.", "BAYANGAN BERGERAK", "Bayangan Raka bergerak sendiri."),
+                ("Biru merekam semua bayangan warga menghadap ke arah yang sama.", "SEMUA MENGHADAP", "Rekaman Biru menunjukkan bayangan warga menunjuk arah yang sama."),
+                ("Merah menyimpan satu bayangan kecil di dalam botol.", "BAYANGAN DALAM BOTOL", "Merah menyimpan bayangan misterius di botol."),
+                ("Botol pecah dan bayangan melesat menuju menara jam.", "MENUJU MENARA", "Bayangan-bayangan berlari menuju menara jam."),
+                ("Bayangan Raka berdiri di puncak menara dan memberi isyarat agar Raka pergi.", "JANGAN MENDEKAT", "Bayangan Raka memperingatkan dirinya dari puncak menara.")
+            ],
+            "night_shop": [
+                ("Bel toko berbunyi saat tengah malam, padahal pintunya terkunci dan tak ada pelanggan.", "PELANGGAN PERTAMA", "Bel toko berbunyi sendiri saat tengah malam."),
+                ("Paket di meja kasir mencantumkan nama Raka dan tanggal sepuluh tahun mendatang.", "PAKET MASA DEPAN", "Raka menemukan paket dari masa depan."),
+                ("Kamera keamanan merekam sosok yang tak terlihat oleh mata mereka.", "SOSOK DI KAMERA", "Rekaman memperlihatkan sosok tak kasatmata."),
+                ("Merah membawa kunci toko yang sama dan berkata toko itu milik Raka di masa depan.", "KUNCI MISTERIUS", "Merah membawa kunci toko dan mengungkap rahasia."),
+                ("Paket terbuka. Di dalamnya ada foto mereka bertiga di depan toko yang terbakar.", "FOTO MASA DEPAN", "Foto masa depan memperlihatkan toko terbakar.")
+            ],
+            "sky_race": [
+                ("Raka mendaftar lomba kendaraan rakitan dengan sepeda yang hampir tak punya rem.", "LOMBA GILA", "Raka mendaftar lomba menuju pulau di atas awan."),
+                ("Biru memasang baling-baling dari kipas rusak. Kendaraan melompat sebelum dinyalakan.", "MESIN LIAR", "Kendaraan rakitan Biru meloncat tak terkendali."),
+                ("Merah menantang Raka bertaruh satu hal paling berharga.", "TANTANGAN MERAH", "Merah mengajukan taruhan berbahaya."),
+                ("Semua kendaraan terbang kecuali sepeda Raka, yang tiba-tiba berlari sendiri.", "SEPEDA HIDUP", "Sepeda Raka bergerak sendiri mengejar peserta lain."),
+                ("Pulau terapung membuka gerbang raksasa tepat di garis akhir.", "GERBANG DI LANGIT", "Gerbang raksasa terbuka di pulau terapung.")
+            ],
+            "moving_island": [
+                ("Raka menemukan pulau yang berpindah tempat setiap kali ia berkedip.", "PULAU BERPINDAH", "Pulau misterius berpindah tempat di depan mata Raka."),
+                ("Penanda yang dipasang Biru muncul kembali di belakang mereka.", "PENANDA KEMBALI", "Penanda Biru berpindah tempat secara misterius."),
+                ("Kompas Merah menunjuk ke dasar laut, bukan ke utara.", "KOMPAS ANEH", "Kompas Merah menunjuk ke dasar laut."),
+                ("Tanah bergetar dan sebuah pintu muncul dari pasir.", "PINTU TERSEMBUNYI", "Pintu rahasia muncul dari pasir pulau."),
+                ("Pulau bergerak semakin cepat. Seseorang dari balik pintu memanggil nama mereka.", "ADA DI DALAM", "Suara dari balik pintu memanggil mereka.")
+            ]
+        }
+        default_opening = [
+            ("Cahaya misterius muncul di gang kota. Raka mendekat meski semua orang menjauh.", "CAHAYA MISTERIUS", "Raka menemukan cahaya aneh di gang kota."),
+            ("Peta bercahaya jatuh dan menunjuk ke menara tua.", "PETA BERGERAK", "Peta bercahaya menunjuk menara tua."),
+            ("Biru memperingatkan Raka bahwa menara itu menyimpan rahasia berbahaya.", "JANGAN KE SANA", "Biru mencoba menghentikan Raka."),
+            ("Merah merebut peta lalu berlari ke arah menara.", "PETA DIREBUT", "Rival misterius merebut peta."),
+            ("Saat pintu menara terbuka, suara misterius menyebut nama Raka.", "RAKA?!", "Suara dari menara memanggil Raka.")
         ]
+        beats = opening_templates.get(series.get("plot_key"), default_opening)
     elif episode >= int(series.get("max_episodes", 10)):
         beats = [
             ("Raka akhirnya memahami arti simbol yang selama ini mengejarnya.", "JAWABAN TERUNGKAP", "Raka memahami arti simbol misterius."),
@@ -471,9 +557,25 @@ def render_video(plan: dict, trend: str, image_credits: list[str], workdir: Path
     images = []
     for i, beat in enumerate(beats):
         img = workdir / f"scene-{i+1}.png"
-        # Native stickman art is generated locally; no stock-image dependency.
+        # Retry only the broken scene, not the entire episode.
         image_file = None
-        draw_scene(plan, beat, i, image_file, img, trend)
+        last_scene_error = None
+        for attempt in range(2):
+            try:
+                draw_scene(plan, beat, i, image_file, img, trend)
+                if not img.exists() or img.stat().st_size < 4000:
+                    raise RuntimeError("Keyframe kosong atau terlalu kecil.")
+                with Image.open(img) as check_image:
+                    check_image.verify()
+                last_scene_error = None
+                break
+            except Exception as exc:
+                last_scene_error = exc
+                img.unlink(missing_ok=True)
+                if attempt == 0:
+                    log(f"Scene {i+1} gagal QC; membuat ulang scene itu saja: {exc}")
+        if last_scene_error:
+            raise RuntimeError(f"Scene {i+1} tetap gagal setelah perbaikan: {last_scene_error}")
         images.append(img)
 
     captions = workdir / "captions.ass"
@@ -487,9 +589,25 @@ def render_video(plan: dict, trend: str, image_credits: list[str], workdir: Path
     filters = []
     for i, duration in enumerate(durations):
         count = max(1, round(duration * FPS))
+        direction = str(beats[i].get("motion_direction") or "").lower()
+        span_x = "(iw-iw/zoom)"
+        span_y = "(ih-ih/zoom)"
+        # AI Director: use storyboard camera direction for low-cost pan/zoom.
+        if "kiri" in direction or "left" in direction:
+            x_expr = f"{span_x}*(1-on/{count})"
+        elif "kanan" in direction or "right" in direction:
+            x_expr = f"{span_x}*on/{count}"
+        else:
+            x_expr = "iw/2-(iw/zoom/2)"
+        if "atas" in direction or "up" in direction:
+            y_expr = f"{span_y}*(1-on/{count})"
+        elif "bawah" in direction or "down" in direction:
+            y_expr = f"{span_y}*on/{count}"
+        else:
+            y_expr = "ih/2-(ih/zoom/2)"
         filters.append(
-            f"[{i}:v]zoompan=z='min(zoom+0.00065,1.10)':"
-            f"x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':"
+            f"[{i}:v]zoompan=z='min(zoom+0.00075,1.10)':"
+            f"x='{x_expr}':y='{y_expr}':"
             f"d={count}:s={WIDTH}x{HEIGHT}:fps={FPS},"
             f"trim=duration={duration:.3f},setpts=PTS-STARTPTS,setsar=1[v{i}]"
         )
@@ -540,7 +658,10 @@ def main() -> None:
     if not yt.get("connected"):
         raise RuntimeError("YouTube belum terhubung. Login sekali melalui panel YouTube Studio.")
 
-    trend, source, headlines = get_trend()
+    # Original story selection is deliberately independent of trend feeds.
+    trend = "MYUUAI ORIGINAL STORY UNIVERSE"
+    source = "Cerita orisinal MyuuAI • tanpa tren"
+    headlines = []
     day = datetime.now(ZoneInfo("Asia/Jakarta")).date().isoformat()
     previous = next((j for j in (settings_data.get("recent_jobs") or [])
                      if j.get("status") == "complete" and j.get("result")), None)
@@ -550,17 +671,23 @@ def main() -> None:
         except Exception: previous_result = {}
     series = previous_result.get("series_state") if isinstance(previous_result, dict) else None
     if not isinstance(series, dict) or int(series.get("episode",0)) >= int(series.get("max_episodes",10)):
+        seed = random.choice(STORY_UNIVERSE)
         series = {
-            "series_id": "series-" + day,
-            "title": "Petualangan Stickman " + str(datetime.now(ZoneInfo("Asia/Jakarta")).strftime("%d-%m")),
-            "premise": "Stickman biasa menemukan rahasia besar yang mengubah hidupnya.",
-            "character_bible": "Tokoh utama stickman hitam-putih, kepala bulat dan mata ekspresif; sahabat stickman biru; rival stickman merah. Bentuk, warna, dan proporsi harus konsisten.",
-            "episode": 0, "max_episodes": 10, "recap": "Episode pertama; petualangan baru dimulai."
+            "series_id": "series-" + day + "-" + str(random.randint(1000, 9999)),
+            "universe": "MyuuAI Original Story Universe",
+            "plot_key": seed["key"],
+            "genre": seed["genre"],
+            "title": seed["title"],
+            "premise": seed["premise"],
+            "character_bible": "Raka: stickman hitam-putih, kepala bulat dan mata ekspresif, tokoh utama berani tetapi ceroboh. Biru: stickman biru, sahabat cerdas dan humoris. Merah: stickman merah, rival dengan alasan pribadi. Bentuk kepala, proporsi badan garis, dan warna tiap tokoh harus sama di semua adegan.",
+            "episode": 0, "max_episodes": 10, "recap": "Episode pertama; cerita baru dimulai."
         }
     episode = int(series.get("episode",0)) + 1
     brief = (
         "Serial fiksi animasi stickman 2D. Judul: " + str(series["title"]) +
+        ". Genre: " + str(series.get("genre", "Petualangan")) +
         ". Premis: " + str(series["premise"]) + ". Karakter: " + str(series["character_bible"]) +
+        ". Bertindak sebagai AI Director: setiap adegan punya aksi visual berbeda, ekspresi jelas, gerak kamera terarah (pan kiri/kanan, tilt atas/bawah, push-in atau tracking), pencahayaan dan transisi yang mendukung emosi. Jangan memakai komposisi sama untuk semua adegan." +
         ". Buat episode " + str(episode) + " dari " + str(series["max_episodes"]) +
         ". Ringkasan episode lalu: " + str(series.get("recap","Awal cerita")) +
         ". Lanjutkan tepat dari kejadian sebelumnya, jangan reset cerita. Lima adegan berupa aksi visual stickman, dialog alami, hook 0-3 detik, konflik, emosi/komedi dan cliffhanger. Episode terakhir wajib menutup semua konflik dan tamat. Bukan explainer, bukan infografis, jangan gunakan tren sebagai alur."
@@ -592,6 +719,10 @@ def main() -> None:
         with tempfile.TemporaryDirectory(prefix="myuuai-") as temp:
             workdir = Path(temp)
             video = render_video(plan, clean_trend, credits, workdir)
+            quality_report = inspect_video(video)
+            if quality_report["status"] != "passed":
+                raise RuntimeError("Quality Inspector menolak video: " + "; ".join(quality_report["errors"]))
+            log("QUALITY INSPECTOR PASS: " + str(quality_report["duration_seconds"]) + " detik, audio/video valid, 720x1280.")
             artifact_dir = ROOT / "artifacts"
             artifact_dir.mkdir(parents=True, exist_ok=True)
             artifact_path = artifact_dir / f"myuuai-short-{day}.mp4"
@@ -605,7 +736,7 @@ def main() -> None:
                 "\n\nVideo dibuat otomatis oleh MyuuAI menggunakan workflow motion-graphics, "
                 "Piper Indonesian TTS offline, dan FFmpeg. Bukan rekaman video AI diffusion."
             )
-            description += f"\n\nSinyal topik: {clean_trend} ({source})."
+            description += f"\n\nCerita orisinal: {clean_trend} ({source})."
             if credits:
                 description += "\n\nKredit visual Wikimedia Commons:\n" + "\n".join(credits[:5])
             description += "\n\n#Shorts #Edukasi #Animasi"
@@ -627,6 +758,7 @@ def main() -> None:
                 "topic": clean_trend,
                 "privacy_status": privacy,
                 "duration_seconds": round(probe_duration(video), 2),
+                "quality_report": quality_report,
                 "workflow": "GitHub Actions + Piper/eSpeak offline + locally drawn stickman + FFmpeg + Cloudflare Workers AI",
                 "series_state": {
                     **series,
