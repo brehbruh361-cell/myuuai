@@ -26,7 +26,41 @@ jobs:
           import re
           html = Path("index.html").read_text(encoding="utf-8")
           blocks = re.findall(r"<script[^>]*>(.*?)</script>", html, re.S | re.I)
-          Path("/tmp/myuuai-inline.js").write_text("\n;\n".join(blocks), encoding="utf-8")
+          Path("/tmp/myuuai-inline.js").write_text("\\n;\\n".join(blocks), encoding="utf-8")
           print(f"Extracted {len(blocks)} inline script blocks")
           PY
           node --check /tmp/myuuai-inline.js
+      - name: Install renderer for a no-credit smoke test
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg fonts-dejavu-core espeak-ng
+          python -m pip install requests pillow
+      - name: Render a sample motion-graphics Short offline
+        run: |
+          python - <<'PY'
+          import importlib.util
+          import tempfile
+          from pathlib import Path
+
+          spec = importlib.util.spec_from_file_location("myuuai_autopilot", "scripts/autopilot.py")
+          module = importlib.util.module_from_spec(spec)
+          spec.loader.exec_module(module)
+          module.download_commons_image = lambda query, path: (False, "")
+          narration = "Mesin jahit membuat jahitan dengan gerakan jarum yang berulang. Benang atas dan bawah saling mengunci di dalam kain. Motor menggerakkan mekanisme ini secara konsisten. Pengaturan panjang jahitan menentukan jarak setiap tusukan. Itulah sebabnya mesin jahit bisa bekerja jauh lebih cepat daripada jahitan tangan."
+          plan = {
+              "title": "Cara Kerja Mesin Jahit",
+              "narration": narration,
+              "beats": [
+                  {"duration_seconds": 12, "narration": "Mesin jahit membuat tusukan berulang.", "caption": "Tusukan berulang"},
+                  {"duration_seconds": 12, "narration": "Jarum membawa benang atas menembus kain.", "caption": "Benang menembus kain"},
+                  {"duration_seconds": 12, "narration": "Kaitan di bawah membantu mengunci benang.", "caption": "Benang saling mengunci"},
+                  {"duration_seconds": 12, "narration": "Motor menggerakkan jarum dan mekanisme.", "caption": "Motor menggerakkan mekanisme"},
+                  {"duration_seconds": 12, "narration": "Pengaturan jahitan mengontrol jaraknya.", "caption": "Jarak jahitan teratur"},
+              ],
+          }
+          with tempfile.TemporaryDirectory(prefix="myuuai-smoke-") as directory:
+              output = module.render_video(plan, "MESIN JAHIT", [], Path(directory))
+              if not output.exists() or output.stat().st_size < 10000:
+                  raise SystemExit("Video smoke test kosong atau terlalu kecil")
+              print(f"Rendered {output.stat().st_size} bytes of MP4")
+          PY
