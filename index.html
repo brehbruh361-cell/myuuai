@@ -221,6 +221,7 @@ details.final-prompt pre{white-space:pre-wrap;background:#0d0c1d;border:1px soli
 <button class="nav" data-page="characters"><span class="ico" aria-hidden="true">♙</span>Character Studio</button>
 <button class="nav" data-page="story"><span class="ico" aria-hidden="true">▤</span>Story &amp; Episode</button>
 <button class="nav" data-page="prompt"><span class="ico" aria-hidden="true">✧</span>Prompt Builder</button>
+<button class="nav" data-page="aiStudio"><span class="ico" aria-hidden="true">✦</span>AI Content Lab</button>
 <div class="nav-label">MANAGEMENT</div>
 <button class="nav" data-page="gallery"><span class="ico" aria-hidden="true">▦</span>Project Gallery</button>
 <button class="nav" data-page="projects"><span class="ico" aria-hidden="true">▣</span>Projects</button>
@@ -707,6 +708,55 @@ details.final-prompt pre{white-space:pre-wrap;background:#0d0c1d;border:1px soli
 </div>
 <div class="section-head"><h2>Project Saya</h2></div>
 <div id="projectList"></div>
+</section>
+
+<!-- AI CONTENT LAB -->
+<section class="page" id="aiStudio">
+<h1>AI <span class="gradient">Content Lab</span></h1>
+<p class="muted">Satu tempat untuk membuat ide, naskah, storyboard, prompt visual, dan metadata.</p>
+<div class="panel">
+ <div class="field"><label for="aiTask">Generator</label>
+ <select id="aiTask">
+  <option value="ideas">AI Ide Konten (10 ide)</option>
+  <option value="script" selected>AI Penulis Naskah (60–90 detik)</option>
+  <option value="hooks">AI Hook Pembuka (15 variasi)</option>
+  <option value="storyboard">AI Storyboard (6–10 adegan)</option>
+  <option value="image_prompts">AI Prompt Gambar (8 adegan)</option>
+  <option value="video_prompts">AI Prompt Video (8 adegan)</option>
+  <option value="metadata">AI Judul, Deskripsi & Hashtag</option>
+ </select></div>
+ <div class="field"><label for="aiTopic">Topik / brief cerita</label>
+ <textarea id="aiTopic" rows="4" placeholder="Contoh: Pemuda biasa diremehkan, ternyata diam-diam memiliki identitas rahasia..."></textarea></div>
+ <div class="grid2">
+  <div class="field"><label for="aiModel">Model AI</label>
+   <select id="aiModel">
+    <option value="llama-small">Llama 3.2 3B — ringan</option>
+    <option value="llama-large">Llama 3.3 70B Fast — lebih kuat</option>
+    <option value="gpt-oss">OpenAI GPT-OSS 20B</option>
+   </select>
+  </div>
+  <div class="field"><label for="aiLanguage">Bahasa</label>
+   <select id="aiLanguage"><option>Bahasa Indonesia</option><option>English</option><option>中文 Mandarin</option></select>
+  </div>
+ </div>
+ <div class="field"><label for="aiStyle">Gaya konten</label><input id="aiStyle" value="3D donghua, misteri, hook kuat, storytelling cepat, original"></div>
+ <div class="field"><label for="aiContext">Konteks tambahan (opsional)</label><textarea id="aiContext" rows="2" placeholder="Karakter, target penonton, batasan cerita, durasi..."></textarea></div>
+ <button class="btn primary" id="runAIContent">✦ Generate dengan AI</button>
+ <div class="notice" id="aiContentStatus">Memakai Workers AI Cloudflare. Ketersediaan model dan pemakaian mengikuti akun Cloudflare.</div>
+</div>
+<div class="panel">
+ <div class="section-head"><h2>Hasil Generator</h2><button class="btn secondary" id="copyAIContent">Salin hasil</button></div>
+ <pre id="aiContentOutput" style="white-space:pre-wrap;overflow-wrap:anywhere;background:#0d0b1c;border:1px solid var(--line);border-radius:10px;padding:14px;min-height:160px;color:var(--white)">Hasil AI akan muncul di sini.</pre>
+</div>
+<div class="panel">
+ <h3>Generator Media yang sudah tersedia</h3>
+ <div class="grid2">
+  <div><b>Image Studio</b><p class="muted">Text-to-image dan edit gambar referensi.</p><button class="btn secondary" data-go="image">Buka Image Studio</button></div>
+  <div><b>Video Studio</b><p class="muted">Text-to-video dan image-to-video dengan pilihan model.</p><button class="btn secondary" data-go="video">Buka Video Studio</button></div>
+  <div><b>Voice Studio</b><p class="muted">Generator dialog dan voice karakter.</p><button class="btn secondary" data-go="characters">Buka Character Studio</button></div>
+  <div><b>Music & SFX</b><p class="muted">Musik latar dan efek suara.</p><button class="btn secondary" data-go="audio">Buka Audio Studio</button></div>
+ </div>
+</div>
 </section>
 
 <!-- SETTINGS -->
@@ -1919,6 +1969,28 @@ resumePendingJobs();
  $("ytLogin").onclick=()=>{try{location.href=base()+"/api/youtube/login"}catch(e){status(e.message)}};
  $("ytCheck").onclick=async()=>{try{const r=await fetch(base()+"/api/youtube/status");const d=await r.json();status(d.connected?"Akun YouTube sudah terhubung.":d.configured?"Belum login YouTube.":"Belum konfigurasi Google OAuth di Cloudflare.")}catch(e){status("Gagal cek: "+e.message)}};
  $("ytUpload").onclick=async()=>{try{const f=$("ytVideo").files[0];if(!f)throw Error("Pilih video dulu.");const fd=new FormData();fd.append("video",f);fd.append("title",$("ytTitle").value);fd.append("description",$("ytDesc").value);fd.append("privacyStatus",$("ytPrivacy").value);status("Mengunggah video... jangan tutup halaman.");const r=await fetch(base()+"/api/youtube/upload",{method:"POST",body:fd});const d=await r.json();if(!r.ok||!d.success)throw Error(d.error||"Upload gagal.");$("ytResult").innerHTML="Berhasil: <a target=_blank rel=noopener href="+JSON.stringify(d.url)+">"+d.url+"</a>";status("Upload selesai.")}catch(e){status(e.message)}};
+
+ const runAI=$("runAIContent");
+ if(runAI)runAI.onclick=async()=>{
+  const out=$("aiContentOutput"),status=$("aiContentStatus");
+  try{
+   const topic=$("aiTopic").value.trim();if(!topic)throw Error("Isi topik atau brief dulu.");
+   runAI.disabled=true;status.textContent="AI sedang menyusun materi...";
+   out.textContent="Sedang menghasilkan...";
+   const result=await backend("/api/ai/generate",{
+    task:$("aiTask").value,topic,model:$("aiModel").value,
+    language:$("aiLanguage").value,style:$("aiStyle").value,context:$("aiContext").value
+   });
+   out.textContent=result.output||"Tidak ada hasil.";
+   status.textContent="Selesai • "+result.model;
+  }catch(e){status.textContent=e.message;out.textContent="Generator belum berhasil. Periksa pesan di atas."}
+  finally{runAI.disabled=false}
+ };
+ const copyAI=$("copyAIContent");
+ if(copyAI)copyAI.onclick=async()=>{
+  try{await navigator.clipboard.writeText($("aiContentOutput").textContent);toast("Hasil AI disalin.","success")}
+  catch(e){toast("Tidak bisa menyalin otomatis di browser ini.","error")}
+ };
 })();
 </script>
 
