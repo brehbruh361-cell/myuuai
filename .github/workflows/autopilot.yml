@@ -45,3 +45,12 @@ jobs:
 
       - name: Run daily autopilot
         run: python scripts/autopilot.py
+
+      - name: Preserve rendered Short for review or upload retry
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: myuuai-short-${{ github.run_number }}
+          path: artifacts/*.mp4
+          if-no-files-found: ignore
+          retention-days: 7
