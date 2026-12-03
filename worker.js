@@ -298,12 +298,13 @@ async function claimAutopilotRun(request, env) {
   if (!Number(settings?.enabled || 0)) return { success: true, enabled: false, claimed: false, reason: "disabled" };
   const id = "daily-" + day;
   const now = new Date().toISOString();
+  const staleBefore = new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString();
   const payload = JSON.stringify({ topic: String(body.topic || "").slice(0, 300), source: String(body.source || "Google Trends").slice(0, 80) });
   const result = await env.DB.prepare(
     "INSERT INTO autopilot_jobs (id,status,kind,payload,created_at,updated_at,run_after) VALUES (?,'running','youtube-short',?,?,?,?) " +
     "ON CONFLICT(id) DO UPDATE SET status='running',payload=excluded.payload,error=NULL,updated_at=excluded.updated_at " +
-    "WHERE autopilot_jobs.status='failed'"
-  ).bind(id, payload, now, now, now).run();
+    "WHERE autopilot_jobs.status='failed' OR (autopilot_jobs.status='running' AND autopilot_jobs.updated_at < ?)"
+  ).bind(id, payload, now, now, now, staleBefore).run();
   const claimed = Number(result.meta?.changes || 0) > 0;
   return { success: true, enabled: true, claimed, id, reason: claimed ? null : "already_claimed_or_completed" };
 }
