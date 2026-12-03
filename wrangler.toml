@@ -27,3 +27,7 @@ ALLOWED_ORIGINS = "*"
 # MAGIC_HOUR_API_KEYS  (opsional; beberapa key dipisahkan koma/baris baru)
 # APP_ACCESS_TOKEN    (opsional)
 # ELEVENLABS_API_KEY  (opsional, sound effects)
+
+# Skill Radar scans public GitHub skill repositories daily at 03:00 UTC.
+[triggers]
+crons = ["0 3 * * *"]
