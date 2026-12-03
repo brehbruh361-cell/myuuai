@@ -94,22 +94,26 @@ def api(method: str, path: str, *, json_body=None, files=None, data=None, timeou
 
 def get_trend() -> tuple[str, str, list[str]]:
     """Use YouTube Indonesia popularity research from MyuuAI Worker, never Google Trends."""
-    data = api("GET", "/api/trends")
-    topics = data.get("topics") or []
-    analysis = safe_text(data.get("analysis") or "", 3500)
-    usable = [item for item in topics if item.get("title") and not SAFE_BLOCK.search(item.get("title", ""))]
-    if not usable:
-        raise RuntimeError("Riset YouTube Indonesia tidak mengembalikan kandidat topik yang aman.")
-    ranked = sorted(usable, key=lambda item:
-        float(item.get("views_per_day") or 0) * max(0.2, 1 + float(item.get("engagement_pct") or 0) / 100),
-        reverse=True)
-    sample = ranked[:20]
-    chosen = random.choice(sample[:min(8, len(sample))])
-    title = safe_text(chosen.get("title"), 180)
-    context = [safe_text(x.get("title"), 160) for x in sample[:10] if x.get("title")]
-    if analysis:
-        context.insert(0, "Analisis pola YouTube: " + analysis)
-    return title, "YouTube Data API • Most Popular Indonesia", context
+    try:
+        data = api("GET", "/api/trends")
+        topics = data.get("topics") or []
+        analysis = safe_text(data.get("analysis") or "", 3500)
+        usable = [item for item in topics if item.get("title") and not SAFE_BLOCK.search(item.get("title", ""))]
+        if usable:
+            ranked = sorted(usable, key=lambda item:
+                float(item.get("views_per_day") or 0) * max(0.2, 1 + float(item.get("engagement_pct") or 0) / 100),
+                reverse=True)
+            sample = ranked[:20]
+            chosen = random.choice(sample[:min(8, len(sample))])
+            title = safe_text(chosen.get("title"), 180)
+            context = [safe_text(x.get("title"), 160) for x in sample[:10] if x.get("title")]
+            if analysis:
+                context.insert(0, "Analisis pola YouTube: " + analysis)
+            return title, "YouTube Data API • Most Popular Indonesia", context
+    except Exception as exc:
+        log("Riset YouTube gagal; fallback ide lokal: " + str(exc)[:180])
+    day = datetime.now(ZoneInfo("Asia/Jakarta")).timetuple().tm_yday
+    return FALLBACK_TOPICS[day % len(FALLBACK_TOPICS)], "Bank ide lokal (fallback)", ["Ide cerita orisinal MyuuAI"]
 
 def safe_text(value: str, limit=180) -> str:
     value = re.sub(r"\s+", " ", str(value or "")).strip()
@@ -268,20 +272,40 @@ def draw_scene(plan: dict, beat: dict, index: int, image_file: Path | None, out_
             image_file = None
     if not image_file or not image_file.exists():
         d = ImageDraw.Draw(canvas, "RGBA")
-        # Create a topic-linked infographic card without pretending it is AI footage.
-        cx, cy = 360, 660
-        d.ellipse((cx-170, cy-170, cx+170, cy+170), fill=(*accent,65), outline=(*accent,235), width=8)
-        d.ellipse((cx-105, cy-105, cx+105, cy+105), fill=(18,25,43,245), outline=(255,255,255,220), width=5)
-        tokens = [w for w in re.findall(r"[A-Za-zÀ-ÿ0-9-]+", caption) if len(w)>3 and w.lower() not in STOP][:3]
-        for j, word in enumerate(tokens or ["IDEA","PROSES","HASIL"]):
-            angle = (j * 2.094) - 1.57
-            x = cx + int(220 * __import__("math").cos(angle))
-            y = cy + int(220 * __import__("math").sin(angle))
-            d.rounded_rectangle((x-74,y-40,x+74,y+40), radius=18, fill=(*accent,240), outline=(255,255,255,230), width=3)
-            d.text((x,y), word[:12].upper(), font=font(18,True), fill=(12,17,30), anchor="mm")
-            d.line((cx,cy,x,y), fill=(255,255,255,175), width=7)
-        d.ellipse((cx-60,cy-60,cx+60,cy+60), fill=(255,255,255,255))
-        d.text((cx,cy), str(index+1), font=font(54,True), fill=top, anchor="mm")
+        # Locally drawn cinematic 2D stickman scene: no external image API.
+        mode = index % 5
+        horizon = 790
+        d.rectangle((60,430,660,920), fill=(18,25,42,255))
+        for j in range(6):
+            bx=70+j*100; bh=100+((j*47+index*29)%160)
+            d.rectangle((bx,horizon-bh,bx+72,horizon), fill=(31+j*2,43+j*2,65+j*2,255))
+            for wy in range(horizon-bh+18,horizon-12,35):
+                d.rectangle((bx+12,wy,bx+21,wy+12),fill=(*accent,110))
+                d.rectangle((bx+42,wy,bx+51,wy+12),fill=(255,255,255,75))
+        d.rectangle((60,horizon,660,920),fill=(37,43,59,255))
+        d.polygon([(360,450),(230,900),(520,900)],fill=(*accent,24))
+        def stick(cx,cy,scale,color,pose):
+            sw=max(5,int(9*scale)); head=int(37*scale)
+            d.ellipse((cx-head,cy-head,cx+head,cy+head),outline=(*color,255),width=sw)
+            d.ellipse((cx-int(13*scale),cy-int(5*scale),cx-int(5*scale),cy+int(3*scale)),fill=(*color,255))
+            d.ellipse((cx+int(5*scale),cy-int(5*scale),cx+int(13*scale),cy+int(3*scale)),fill=(*color,255))
+            d.arc((cx-int(15*scale),cy+int(3*scale),cx+int(15*scale),cy+int(23*scale)),180,350,fill=(*color,255),width=max(3,sw//2))
+            hip=(cx,cy+int(150*scale))
+            d.line((cx,cy+head,*hip),fill=(*color,255),width=sw)
+            if pose in (0,3): arms=[(cx-int(78*scale),cy+int(95*scale)),(cx+int(82*scale),cy+int(55*scale))]
+            elif pose in (1,4): arms=[(cx-int(85*scale),cy+int(35*scale)),(cx+int(85*scale),cy+int(35*scale))]
+            else: arms=[(cx-int(75*scale),cy+int(120*scale)),(cx+int(75*scale),cy+int(120*scale))]
+            d.line((cx,cy+int(65*scale),*arms[0]),fill=(*color,255),width=sw)
+            d.line((cx,cy+int(65*scale),*arms[1]),fill=(*color,255),width=sw)
+            d.line((hip[0],hip[1],cx-int(58*scale),cy+int(255*scale)),fill=(*color,255),width=sw)
+            d.line((hip[0],hip[1],cx+int(58*scale),cy+int(255*scale)),fill=(*color,255),width=sw)
+        stick(285,610,0.82,(250,250,255),mode)
+        stick(465,650,0.68,accent,1 if mode in (0,3) else 2)
+        for j in range(14):
+            xx=85+((j*43+index*31)%540); yy=470+((j*67+index*19)%420)
+            d.ellipse((xx,yy,xx+5,yy+5),fill=(*accent,140))
+        d.rounded_rectangle((90,850,630,900),radius=16,fill=(8,12,27,225))
+        d.text((360,875),["PERTEMUAN","RAHASIA","KONFLIK","KEJUTAN","AKSI"][mode],font=font(22,True),fill=(255,255,255),anchor="mm")
     d = ImageDraw.Draw(canvas, "RGBA")
     d.rounded_rectangle((54, 890, 666, 938), radius=18, fill=(9,12,27,225))
     d.text((76, 903), "VISUAL EXPLAINER  •  ORIGINAL STORY", font=font(16, True), fill=(255,255,255,240))
@@ -402,12 +426,8 @@ def render_video(plan: dict, trend: str, image_credits: list[str], workdir: Path
     images = []
     for i, beat in enumerate(beats):
         img = workdir / f"scene-{i+1}.png"
-        query = image_terms(str(beat.get("image_prompt", "")), trend)
-        raw = workdir / f"commons-{i+1}.jpg"
-        ok, credit = download_commons_image(query, raw)
-        image_file = raw if ok else None
-        if credit:
-            image_credits.append(credit)
+        # Native stickman art is generated locally; no stock-image dependency.
+        image_file = None
         draw_scene(plan, beat, i, image_file, img, trend)
         images.append(img)
 
@@ -476,8 +496,31 @@ def main() -> None:
         raise RuntimeError("YouTube belum terhubung. Login sekali melalui panel YouTube Studio.")
 
     trend, source, headlines = get_trend()
-    brief, clean_trend = choose_topic(trend, settings.get("niche", "animasi explainer edukatif"), headlines)
     day = datetime.now(ZoneInfo("Asia/Jakarta")).date().isoformat()
+    previous = next((j for j in (settings_data.get("recent_jobs") or [])
+                     if j.get("status") == "complete" and j.get("result")), None)
+    previous_result = previous.get("result") if previous else {}
+    if isinstance(previous_result, str):
+        try: previous_result = json.loads(previous_result)
+        except Exception: previous_result = {}
+    series = previous_result.get("series_state") if isinstance(previous_result, dict) else None
+    if not isinstance(series, dict) or int(series.get("episode",0)) >= int(series.get("max_episodes",10)):
+        series = {
+            "series_id": "series-" + day,
+            "title": "Petualangan Stickman " + str(datetime.now(ZoneInfo("Asia/Jakarta")).strftime("%d-%m")),
+            "premise": "Stickman biasa menemukan rahasia besar yang mengubah hidupnya.",
+            "character_bible": "Tokoh utama stickman hitam-putih, kepala bulat dan mata ekspresif; sahabat stickman biru; rival stickman merah. Bentuk, warna, dan proporsi harus konsisten.",
+            "episode": 0, "max_episodes": 10, "recap": "Episode pertama; petualangan baru dimulai."
+        }
+    episode = int(series.get("episode",0)) + 1
+    brief = (
+        "Serial fiksi animasi stickman 2D. Judul: " + str(series["title"]) +
+        ". Premis: " + str(series["premise"]) + ". Karakter: " + str(series["character_bible"]) +
+        ". Buat episode " + str(episode) + " dari " + str(series["max_episodes"]) +
+        ". Ringkasan episode lalu: " + str(series.get("recap","Awal cerita")) +
+        ". Lanjutkan tepat dari kejadian sebelumnya, jangan reset cerita. Lima adegan berupa aksi visual stickman, dialog alami, hook 0-3 detik, konflik, emosi/komedi dan cliffhanger. Episode terakhir wajib menutup semua konflik dan tamat. Bukan explainer, bukan infografis, jangan gunakan tren sebagai alur."
+    )
+    clean_trend = str(series["title"]) + " — Episode " + str(episode)
     claim = api("POST", "/api/autopilot/claim", json_body={"day": day, "topic": clean_trend, "source": source})
     if not claim.get("claimed"):
         log("Tidak membuat video: " + str(claim.get("reason", "run hari ini sudah diproses")))
@@ -489,7 +532,7 @@ def main() -> None:
             "topic": brief,
             "duration_seconds": 60,
             "language": "Bahasa Indonesia",
-            "visual_style": "Editorial motion-graphics explainer, dark cinematic infographic, open-licensed documentary stills, clean readable design",
+            "visual_style": "Cinematic 2D stickman story animation, expressive black-and-white stickman hero, recurring blue friend and red rival, colorful detailed environments, dramatic lighting, dynamic action and camera movement",
             "model": "llama-small",
         })
         plan = plan_data.get("plan")
@@ -535,7 +578,14 @@ def main() -> None:
                 "topic": clean_trend,
                 "privacy_status": privacy,
                 "duration_seconds": round(probe_duration(video), 2),
-                "workflow": "GitHub Actions + Piper + FFmpeg + Cloudflare Workers AI",
+                "workflow": "GitHub Actions + Piper/eSpeak offline + locally drawn stickman + FFmpeg + Cloudflare Workers AI",
+                "series_state": {
+                    **series,
+                    "episode": episode,
+                    "recap": safe_text(plan.get("description") or plan.get("title") or "Episode " + str(episode), 650),
+                    "last_episode_title": title,
+                    "finished": episode >= int(series.get("max_episodes",10))
+                }
             }
             api("POST", "/api/autopilot/finish", json_body={
                 "id": job_id, "status": "complete", "result": result,
