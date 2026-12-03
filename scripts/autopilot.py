@@ -787,13 +787,13 @@ def render_video(plan: dict, trend: str, image_credits: list[str], workdir: Path
         "".join(frames) + f"concat=n={len(images)}:v=1:a=0,"
         f"ass={captions.as_posix()},format=yuv420p[vout]"
     )
-    filters.append("[5:a]volume=1.0[voice];[6:a]volume=0.65[sfx];[voice][sfx]amix=inputs=2:duration=first:dropout_transition=2[aout]")
+    filters.append("[5:a]volume=1.0[voice];[6:a]volume=0.65[sfx];[voice][sfx]amix=inputs=2:duration=first:dropout_transition=2[aout0];[aout0]loudnorm=I=-16:TP=-1.5:LRA=11[aout]")
     command += [
         "-filter_complex", ";".join(filters), "-map", "[vout]",
         "-map", "[aout]", "-t", f"{total_duration:.3f}",
         "-c:v", "libx264", "-preset", "veryfast", "-crf", "27",
         "-r", str(FPS), "-pix_fmt", "yuv420p",
-        "-af", "loudnorm=I=-16:TP=-1.5:LRA=11", "-c:a", "aac", "-b:a", "128k", "-ar", "44100",
+        "-c:a", "aac", "-b:a", "128k", "-ar", "44100",
         "-movflags", "+faststart", output.as_posix(),
     ]
     log("Merakit lima adegan, gerakan kamera, narasi dan subtitle...")
