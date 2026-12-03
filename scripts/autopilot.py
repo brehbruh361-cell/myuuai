@@ -472,6 +472,20 @@ def render_video(plan: dict, trend: str, image_credits: list[str], workdir: Path
 def main() -> None:
     if not WORKER.startswith("https://"):
         raise RuntimeError("MYUUAI_WORKER_URL harus berupa URL HTTPS.")
+    if not TOKEN:
+        raise RuntimeError("Secret GitHub MYUUAI_ACCESS_TOKEN belum diisi.")
+    log("Memeriksa Worker, D1, Workers AI, dan token...")
+    health_response = SESSION.get(WORKER + "/api/health", timeout=30)
+    health_response.raise_for_status()
+    health = health_response.json()
+    services = health.get("services") or {}
+    if not services.get("autopilot_db"):
+        raise RuntimeError(health.get("autopilot_db_error") or "D1 Autopilot belum siap. Terapkan migrasi 0001_autopilot.sql.")
+    if not services.get("workers_ai_subtitle"):
+        raise RuntimeError("Binding Workers AI bernama AI belum aktif di Cloudflare.")
+    if not health.get("auth_required"):
+        raise RuntimeError("Secret APP_ACCESS_TOKEN belum terpasang di Cloudflare Worker.")
+    log("D1, Workers AI, dan proteksi token terdeteksi siap.")
     log("Memeriksa pengaturan dan koneksi YouTube...")
     settings_data = api("GET", "/api/autopilot/settings")
     settings = settings_data.get("settings") or {}
@@ -507,6 +521,11 @@ def main() -> None:
         with tempfile.TemporaryDirectory(prefix="myuuai-") as temp:
             workdir = Path(temp)
             video = render_video(plan, clean_trend, credits, workdir)
+            artifact_dir = ROOT / "artifacts"
+            artifact_dir.mkdir(parents=True, exist_ok=True)
+            artifact_path = artifact_dir / f"myuuai-short-{day}.mp4"
+            shutil.copy2(video, artifact_path)
+            log("Salinan video disimpan sebagai artifact: " + artifact_path.name)
             title = safe_text(plan.get("title") or f"Kenapa {clean_trend} menarik?", 92)
             if "#Shorts" not in title:
                 title = title[:83].rstrip() + " #Shorts"
