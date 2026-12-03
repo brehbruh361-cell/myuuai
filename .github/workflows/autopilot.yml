@@ -17,7 +17,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
-      MYUUAI_WORKER_URL: ${{ vars.MYUUAI_WORKER_URL || 'https://muhmusin13.workers.dev' }}
+      MYUUAI_WORKER_URL: ${{ vars.MYUUAI_WORKER_URL || 'https://myuuai.muhmusin13.workers.dev' }}
       MYUUAI_ACCESS_TOKEN: ${{ secrets.MYUUAI_ACCESS_TOKEN }}
     steps:
       - name: Checkout MyuuAI
