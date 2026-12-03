@@ -245,6 +245,84 @@ async function generateVoxPlan(request, env) {
   };
 }
 
+
+async function readAutopilotSettings(env) {
+  if (!env.DB) throw new HttpError(501, "Database D1 belum tersedia untuk Autopilot.");
+  const row = await env.DB.prepare(
+    "SELECT enabled,daily_target,privacy_status,niche,updated_at FROM autopilot_settings WHERE id='main'"
+  ).first();
+  if (!row) throw new HttpError(500, "Pengaturan Autopilot belum tersedia. Jalankan migrasi 0001_autopilot.sql.");
+  const history = await env.DB.prepare(
+    "SELECT id,status,kind,payload,result,error,created_at,updated_at FROM autopilot_jobs ORDER BY created_at DESC LIMIT 5"
+  ).all().catch(() => ({ results: [] }));
+  return {
+    success: true,
+    settings: {
+      enabled: Boolean(Number(row.enabled)),
+      daily_target: Math.max(1, Math.min(1, Number(row.daily_target) || 1)),
+      privacy_status: ["private","unlisted","public"].includes(row.privacy_status) ? row.privacy_status : "private",
+      niche: String(row.niche || "animasi explainer original").slice(0, 300),
+      updated_at: row.updated_at || null
+    },
+    recent_jobs: history.results || []
+  };
+}
+
+async function saveAutopilotSettings(request, env) {
+  if (!env.DB) throw new HttpError(501, "Database D1 belum tersedia untuk Autopilot.");
+  const body = await request.json().catch(() => null);
+  if (!body || typeof body !== "object") throw new HttpError(400, "Pengaturan Autopilot tidak valid.");
+  const current = await env.DB.prepare(
+    "SELECT enabled,daily_target,privacy_status,niche FROM autopilot_settings WHERE id='main'"
+  ).first();
+  if (!current) throw new HttpError(500, "Jalankan migrasi 0001_autopilot.sql terlebih dahulu.");
+  const enabled = typeof body.enabled === "boolean" ? (body.enabled ? 1 : 0) : Number(current.enabled || 0);
+  const privacy = ["private","unlisted","public"].includes(body.privacy_status) ? body.privacy_status : current.privacy_status;
+  const niche = typeof body.niche === "string" && body.niche.trim()
+    ? body.niche.trim().slice(0, 300) : current.niche;
+  // Satu video per hari dulu agar tidak membakar kuota atau mengunggah duplikat.
+  await env.DB.prepare(
+    "UPDATE autopilot_settings SET enabled=?,daily_target=1,privacy_status=?,niche=?,updated_at=? WHERE id='main'"
+  ).bind(enabled, privacy, niche, new Date().toISOString()).run();
+  return { success: true, settings: { enabled: Boolean(enabled), daily_target: 1, privacy_status: privacy, niche } };
+}
+
+async function claimAutopilotRun(request, env) {
+  if (!env.DB) throw new HttpError(501, "Database D1 belum tersedia untuk Autopilot.");
+  const body = await request.json().catch(() => ({}));
+  const day = String(body.day || "");
+  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(day)) throw new HttpError(400, "Tanggal run harus YYYY-MM-DD.");
+  const settings = await env.DB.prepare(
+    "SELECT enabled FROM autopilot_settings WHERE id='main'"
+  ).first();
+  if (!Number(settings?.enabled || 0)) return { success: true, enabled: false, claimed: false, reason: "disabled" };
+  const id = "daily-" + day;
+  const now = new Date().toISOString();
+  const payload = JSON.stringify({ topic: String(body.topic || "").slice(0, 300), source: String(body.source || "Google Trends").slice(0, 80) });
+  const result = await env.DB.prepare(
+    "INSERT INTO autopilot_jobs (id,status,kind,payload,created_at,updated_at,run_after) VALUES (?,'running','youtube-short',?,?,?,?) " +
+    "ON CONFLICT(id) DO UPDATE SET status='running',payload=excluded.payload,error=NULL,updated_at=excluded.updated_at " +
+    "WHERE autopilot_jobs.status='failed'"
+  ).bind(id, payload, now, now, now).run();
+  const claimed = Number(result.meta?.changes || 0) > 0;
+  return { success: true, enabled: true, claimed, id, reason: claimed ? null : "already_claimed_or_completed" };
+}
+
+async function finishAutopilotRun(request, env) {
+  if (!env.DB) throw new HttpError(501, "Database D1 belum tersedia untuk Autopilot.");
+  const body = await request.json().catch(() => null);
+  const id = String(body?.id || "");
+  const status = body?.status === "complete" ? "complete" : body?.status === "failed" ? "failed" : "";
+  if (!/^daily-\\d{4}-\\d{2}-\\d{2}$/.test(id) || !status) throw new HttpError(400, "ID atau status job tidak valid.");
+  const resultText = body.result ? JSON.stringify(body.result).slice(0, 12000) : null;
+  const errorText = typeof body.error === "string" ? body.error.slice(0, 2000) : null;
+  const updated = await env.DB.prepare(
+    "UPDATE autopilot_jobs SET status=?,result=?,error=?,updated_at=? WHERE id=? AND status='running'"
+  ).bind(status, resultText, errorText, new Date().toISOString(), id).run();
+  if (!Number(updated.meta?.changes || 0)) throw new HttpError(409, "Job tidak sedang berjalan atau sudah ditutup.");
+  return { success: true, id, status };
+}
+
 const VIDEO_MODELS = ["ltx-2.5", "seedance-2.0-fast", "wan-3.0", "kling-2.6", "default"];
 const DOWNLOAD_HOST_SUFFIXES = ["magichour.ai", "cloudfront.net"];
 
@@ -598,9 +676,23 @@ export default {
           auth_required: Boolean(env.APP_ACCESS_TOKEN),
         }, 200, cors);
       }
-      if (path.startsWith("/api/youtube/")) { const yt = await handleYouTube(request, env, path); if (yt) { const h = new Headers(yt.headers); for (const [k,v] of Object.entries(cors)) h.set(k,v); return new Response(yt.body,{status:yt.status,headers:h}); } }
+      if (path.startsWith("/api/youtube/")) {
+        if (path === "/api/youtube/upload") {
+          if (!env.APP_ACCESS_TOKEN) throw new HttpError(503, "Atur Secret APP_ACCESS_TOKEN di Cloudflare sebelum mengaktifkan upload otomatis.", "upload_auth_required");
+          checkAuth(request, env);
+        }
+        const yt = await handleYouTube(request, env, path);
+        if (yt) { const h = new Headers(yt.headers); for (const [k,v] of Object.entries(cors)) h.set(k,v); return new Response(yt.body,{status:yt.status,headers:h}); }
+      }
       checkAuth(request, env);
+      if (path.startsWith("/api/autopilot/") && !env.APP_ACCESS_TOKEN) {
+        throw new HttpError(503, "Autopilot memerlukan Secret APP_ACCESS_TOKEN agar endpoint tidak terbuka untuk publik.", "autopilot_auth_required");
+      }
       const post = request.method === "POST";
+      if (!post && path === "/api/autopilot/settings") return json(await readAutopilotSettings(env), 200, cors);
+      if (post && path === "/api/autopilot/settings") return json(await saveAutopilotSettings(request, env), 200, cors);
+      if (post && path === "/api/autopilot/claim") return json(await claimAutopilotRun(request, env), 200, cors);
+      if (post && path === "/api/autopilot/finish") return json(await finishAutopilotRun(request, env), 200, cors);
       if (!post && path === "/api/skills/catalog") return json(await listSkills(env), 200, cors);
       if (post && path === "/api/skills/scan") return json(await scanSkills(env), 200, cors);
       if (post && path === "/api/skills/status") { try { return json(await setSkillStatus(request, env), 200, cors); } catch (e) { if (e instanceof SkillHttpError) throw new HttpError(e.status, e.message); throw e; } }
