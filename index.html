@@ -1892,5 +1892,35 @@ refreshAll();
 checkWorker(true);
 resumePendingJobs();
 </script>
+
+<style>
+#ytDock{position:fixed;right:14px;bottom:14px;z-index:9999;width:min(360px,calc(100vw - 28px));background:#17142c;border:1px solid #7654bd;border-radius:16px;padding:14px;box-shadow:0 12px 40px #0009;color:#f6f2ff;font:14px system-ui}
+#ytDock h3{margin:0 0 8px;font-size:16px}#ytDock input,#ytDock textarea,#ytDock select{width:100%;margin:5px 0 9px;padding:9px;border:1px solid #51456f;border-radius:8px;background:#0d0b1c;color:#fff}
+#ytDock button{border:0;border-radius:9px;padding:10px 12px;margin:3px 3px 3px 0;background:#8958e8;color:white;font-weight:700}#ytDock small{color:#bdb4d5}#ytDockStatus{font-size:12px;color:#bdb4d5;margin:6px 0}
+</style>
+<div id="ytDock">
+ <h3>▶ YouTube Studio</h3>
+ <div id="ytDockStatus">Cek koneksi Worker di Settings.</div>
+ <button id="ytLogin">Login Google / YouTube</button>
+ <button id="ytCheck">Cek status</button>
+ <hr style="border-color:#40365e">
+ <label>Judul video</label><input id="ytTitle" maxlength="100" placeholder="Judul video">
+ <label>Deskripsi</label><textarea id="ytDesc" rows="2" placeholder="Deskripsi video"></textarea>
+ <label>Privasi</label><select id="ytPrivacy"><option value="private">Private</option><option value="unlisted">Unlisted</option><option value="public">Public</option></select>
+ <label>File video (maks. 64 MB)</label><input id="ytVideo" type="file" accept="video/*">
+ <button id="ytUpload">Upload ke YouTube</button>
+ <small id="ytResult">Upload langsung dari browser ke akun yang sudah terhubung.</small>
+</div>
+<script>
+(()=>{
+ const $=id=>document.getElementById(id);
+ const status=t=>$("ytDockStatus").textContent=t;
+ const base=()=>{const v=($("workerUrl")?.value||"").trim().replace(/\/+$/,"");if(!v)throw Error("Isi Worker URL di Settings dulu.");return v};
+ $("ytLogin").onclick=()=>{try{location.href=base()+"/api/youtube/login"}catch(e){status(e.message)}};
+ $("ytCheck").onclick=async()=>{try{const r=await fetch(base()+"/api/youtube/status");const d=await r.json();status(d.connected?"Akun YouTube sudah terhubung.":d.configured?"Belum login YouTube.":"Belum konfigurasi Google OAuth di Cloudflare.")}catch(e){status("Gagal cek: "+e.message)}};
+ $("ytUpload").onclick=async()=>{try{const f=$("ytVideo").files[0];if(!f)throw Error("Pilih video dulu.");const fd=new FormData();fd.append("video",f);fd.append("title",$("ytTitle").value);fd.append("description",$("ytDesc").value);fd.append("privacyStatus",$("ytPrivacy").value);status("Mengunggah video... jangan tutup halaman.");const r=await fetch(base()+"/api/youtube/upload",{method:"POST",body:fd});const d=await r.json();if(!r.ok||!d.success)throw Error(d.error||"Upload gagal.");$("ytResult").innerHTML="Berhasil: <a target=_blank rel=noopener href="+JSON.stringify(d.url)+">"+d.url+"</a>";status("Upload selesai.")}catch(e){status(e.message)}};
+})();
+</script>
+
 </body>
 </html>
