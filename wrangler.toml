@@ -13,6 +13,12 @@ not_found_handling = "single-page-application"
 [ai]
 binding = "AI"
 
+# Database D1 untuk YouTube Autopilot
+[[d1_databases]]
+binding = "DB"
+database_name = "myuuai-db"
+database_id = "0828d324-6083-41c2-88d7-37812811a376"
+
 [vars]
 ALLOWED_ORIGINS = "*"
 
