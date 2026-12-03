@@ -926,6 +926,22 @@ def main() -> None:
                     files={"video": (video.name, handle, "video/mp4")},
                     timeout=600,
                 )
+            # Archive a verified YouTube upload in R2 when the optional bucket is connected.
+            if uploaded.get("id") and (services.get("r2_media") or False):
+                try:
+                    with video.open("rb") as archive_handle:
+                        archived = api(
+                            "POST", "/api/storage/archive",
+                            data={"video_id": str(uploaded["id"]), "date": day},
+                            files={"video": (video.name, archive_handle, "video/mp4")},
+                            timeout=600,
+                        )
+                    log("R2 archive: " + str(archived.get("key") or "video tersimpan"))
+                except Exception as archive_error:
+                    log("PERINGATAN: upload YouTube berhasil, tetapi arsip R2 gagal: " + str(archive_error)[:180])
+            else:
+                log("R2 belum terhubung; video tetap aman di YouTube, arsip cloud dilewati.")
+
             result = {
                 "video_id": uploaded.get("id"),
                 "url": uploaded.get("url"),
