@@ -353,6 +353,14 @@ details.final-prompt pre{white-space:pre-wrap;background:#0d0c1d;border:1px soli
 <button class="btn secondary" type="button" id="useCharacterImage" style="margin-top:10px">Pakai gambar referensi karakter</button>
 </div>
 </div>
+<div class="field"><span class="label">Gaya animasi video</span>
+<div class="choices large" data-choice="videoStyle">
+<button class="choice active" data-value="3D Donghua">3D Donghua</button>
+<button class="choice" data-value="Stickman 2D">Stickman</button>
+<button class="choice" data-value="3D Cartoon">3D Cartoon</button>
+<button class="choice" data-value="Anime 2D">Anime 2D</button>
+</div>
+<div class="hint">Pilih gaya karakter. Gunakan gaya yang sama di semua adegan agar tampilan seri konsisten.</div></div>
 <div class="field"><span class="label">Model video</span>
 <div class="choices" data-choice="videoModel">
 <button class="choice active" data-value="ltx-2.5">LTX 2.5</button>
@@ -862,7 +870,7 @@ let db=load();
 let modes={image:"text",video:"text",audio:"voice"};
 let choices={
  imageRatio:"16:9",imageStyle:"3D Donghua",
- videoDuration:"5",videoRatio:"16:9",videoResolution:"480p",videoQuality:"High",camera:"Cinematic movement",videoModel:"ltx-2.5",
+ videoDuration:"5",videoRatio:"16:9",videoResolution:"480p",videoQuality:"High",videoStyle:"3D Donghua",camera:"Cinematic movement",videoModel:"ltx-2.5",
  videoAudio:"true",audioLanguage:"id",audioEmotion:"normal",audioGender:"Laki-laki",
  musicMood:"Epic",charGender:"Laki-laki",charPitch:"Sedang",
  charTexture:"Jernih",pStyle:"3D Donghua cinematic",clipAudio:"original"
@@ -972,7 +980,7 @@ function onChoiceChange(name,value){
  if(name==="clipAudio")$("clipReplaceArea").hidden=value!=="replace";
  if(name==="charGender")updateCharVoiceHint();
  if(name==="audioGender")renderAudioVoiceInfo();
- if(["videoDuration","videoRatio","videoResolution","camera","videoAudio","videoModel"].includes(name))updateFinalPrompt();
+ if(["videoDuration","videoRatio","videoResolution","videoStyle","camera","videoAudio","videoModel"].includes(name))updateFinalPrompt();
 }
 document.querySelectorAll("[data-choice]").forEach(group=>{
  const name=group.dataset.choice;
@@ -1255,7 +1263,8 @@ function buildVideoPrompt(){
  const base=$("videoPrompt").value.trim();
  const c=getChar($("videoCharacter").value);
  const qualityPrompt={Low:"simple clean visual details",Medium:"balanced detailed visual quality",High:"highly detailed polished cinematic visuals",Ultra:"ultra-detailed cinematic visuals, refined textures, intricate lighting and fine details"}[choices.videoQuality]||"highly detailed visuals";
-  const parts=[base,characterPrompt(c),"3D donghua cinematic style",qualityPrompt,choices.camera];
+  const stylePrompts={"3D Donghua":"polished 3D donghua animation, expressive anime-inspired characters, detailed cinematic environments","Stickman 2D":"clean 2D stickman animation, simple readable line characters, expressive poses, clear silhouettes, fluid comedic/action movement","3D Cartoon":"stylized 3D cartoon animation, appealing expressive characters, colorful cinematic environment","Anime 2D":"high-quality 2D anime animation, expressive character drawings, dynamic clean line art"};
+ const parts=[base,characterPrompt(c),stylePrompts[choices.videoStyle]||stylePrompts["3D Donghua"],qualityPrompt,choices.camera];
  if(choices.videoAudio==="true"){
   const audio=[];
   const dlg=$("videoDialogue").value.trim();
