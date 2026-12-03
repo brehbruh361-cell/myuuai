@@ -763,10 +763,10 @@ details.final-prompt pre{white-space:pre-wrap;background:#0d0c1d;border:1px soli
 <!-- TREND RADAR -->
 <section class="page" id="trendRadar">
 <h1>Trend <span class="gradient">Radar</span></h1>
-<p class="muted">Membaca topik yang sedang naik di Google Trends Indonesia, lalu AI mengubahnya menjadi ide Shorts original. Ini bukan ranking trending YouTube.</p>
+<p class="muted">Memantau video populer YouTube Indonesia, membaca pola konten dan kandidat video pendek, lalu AI menyusun peluang Shorts original.</p>
 <div class="panel">
  <button class="btn primary" id="runTrendRadar">↗ Analisis tren terbaru</button>
- <p class="notice" id="trendStatus">Sumber: Google Trends Indonesia RSS. Perlu koneksi internet dan Workers AI.</p>
+ <p class="notice" id="trendStatus">Sumber: YouTube Data API • kategori Film & Animasi, Gaming, Hiburan, dan People & Blogs.</p>
  <div id="trendTopics" class="muted"></div>
 </div>
 <div class="panel">
@@ -2043,20 +2043,19 @@ resumePendingJobs();
     const topics=document.getElementById("trendTopics");
     button.disabled=true;
     button.textContent="Menganalisis tren...";
-    status.textContent="Mengambil topik Google Trends Indonesia...";
+    status.textContent="Mengambil video populer YouTube Indonesia...";
     output.textContent="AI sedang menganalisis topik terbaru...";
     topics.replaceChildren();
     try{
       if(typeof backend!=="function") throw new Error("Modul koneksi MyuuAI belum termuat. Muat ulang halaman.");
       const data=await backend("/api/trends");
       if(!data || !data.success) throw new Error(data?.error||"Worker tidak mengembalikan data tren.");
-      status.textContent="Sumber: "+(data.source||"Google Trends Indonesia")+" • Diperiksa "+(data.checked_at?new Date(data.checked_at).toLocaleString():"sekarang");
-      const heading=document.createElement("b"); heading.textContent="Topik yang terdeteksi:"; topics.append(heading);
+      status.textContent="Sumber: "+(data.source||"YouTube") +" • "+(data.total_scanned||0)+" video diperiksa • "+(data.shorts_candidates||0)+" kandidat ≤3 menit • "+(data.checked_at?new Date(data.checked_at).toLocaleString():"sekarang");
+      const heading=document.createElement("b"); heading.textContent="Video populer yang dianalisis:"; topics.append(heading);
       const list=document.createElement("ul");
       (Array.isArray(data.topics)?data.topics:[]).forEach(item=>{
         const li=document.createElement("li");
-        li.textContent=String(item.title||"Topik")+(item.traffic?" — "+item.traffic:"");
-        list.append(li);
+        const link=document.createElement("a"); link.href=item.url||"#"; link.target="_blank"; link.rel="noopener"; link.textContent=String(item.title||"Video")+(item.traffic?" — "+item.traffic:"")+(item.channel?" • "+item.channel:""); li.append(link); list.append(li);
       });
       topics.append(list);
       output.textContent=data.analysis||"Topik berhasil diambil, tetapi AI belum menghasilkan analisis.";
