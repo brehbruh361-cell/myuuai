@@ -17,6 +17,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Check Worker JavaScript syntax
+        run: |
+          node --check worker.js
+          node --check youtube-oauth.js
       - name: Check autopilot Python syntax
         run: python -m py_compile scripts/autopilot.py
       - name: Parse JavaScript in dashboard script blocks
