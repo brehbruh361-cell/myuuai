@@ -1,5 +1,6 @@
 import { handleYouTube } from "./youtube-oauth.js";
 import { scanSkills, listSkills, setSkillStatus, chooseSkills, HttpError as SkillHttpError } from "./skill-radar.js";
+import { getStorageStatus, cleanupStorage } from "./storage-manager.js";
 // MyuuAI – Cloudflare Worker backend
 // Secrets (wrangler secret put ...):
 //   MAGIC_HOUR_API_KEY   (opsional legacy/single key)
@@ -664,6 +665,9 @@ async function proxyDownload(url, cors) {
 export default {
   async scheduled(controller, env, ctx) {
     ctx.waitUntil(scanSkills(env).catch(error => console.error("MyuuAI Skill Radar scheduled scan failed:", error)));
+    if (env.MYUUAI_MEDIA) {
+      ctx.waitUntil(cleanupStorage(env).catch(error => console.error("MyuuAI R2 cleanup failed:", error)));
+    }
   },
   async fetch(request, env) {
     const cors = corsHeaders(env, request.headers.get("Origin") || "");
@@ -721,6 +725,8 @@ export default {
       if (post && path === "/api/autopilot/settings") return json(await saveAutopilotSettings(request, env), 200, cors);
       if (post && path === "/api/autopilot/claim") return json(await claimAutopilotRun(request, env), 200, cors);
       if (post && path === "/api/autopilot/finish") return json(await finishAutopilotRun(request, env), 200, cors);
+      if (!post && path === "/api/storage/status") return json(await getStorageStatus(env), 200, cors);
+      if (post && path === "/api/storage/cleanup") return json(await cleanupStorage(env), 200, cors);
       if (!post && path === "/api/skills/catalog") return json(await listSkills(env), 200, cors);
       if (post && path === "/api/skills/scan") return json(await scanSkills(env), 200, cors);
       if (post && path === "/api/skills/status") { try { return json(await setSkillStatus(request, env), 200, cors); } catch (e) { if (e instanceof SkillHttpError) throw new HttpError(e.status, e.message); throw e; } }
