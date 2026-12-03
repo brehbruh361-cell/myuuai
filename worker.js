@@ -24,10 +24,10 @@ async function researchTrends(env) {
   const response = await fetch(feedUrl, { headers: { "User-Agent": "MyuuAI-TrendRadar/1.0" } });
   if (!response.ok) throw new HttpError(502, "Feed tren Indonesia tidak dapat diakses saat ini.");
   const xml = await response.text();
-  const items = [...xml.matchAll(/<item>([\\s\\S]*?)<\\/item>/gi)].slice(0, 25).map(m => {
+  const items = [...xml.matchAll(/<item>([\s\S]*?)<\/item>/gi)].slice(0, 25).map(m => {
     const block = m[1];
     const get = tag => {
-      const hit = block.match(new RegExp("<" + tag + "(?:\\\\s[^>]*)?>([\\\\s\\S]*?)<\\\\/" + tag + ">", "i"));
+      const hit = block.match(new RegExp("<" + tag + "(?:\\s[^>]*)?>([\\s\\S]*?)</" + tag + ">", "i"));
       return hit ? hit[1].replace(/<!\\[CDATA\\[|\\]\\]>/g, "").replace(/<[^>]+>/g, "").replace(/&amp;/g, "&").replace(/&quot;/g, '"').trim() : "";
     };
     return { title: get("title"), traffic: get("ht:approx_traffic"), published: get("pubDate"), link: get("link") };
