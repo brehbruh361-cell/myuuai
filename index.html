@@ -783,7 +783,7 @@ details.final-prompt pre{white-space:pre-wrap;background:#0d0c1d;border:1px soli
    <div class="field"><label for="voxLanguage">Bahasa narasi</label><select id="voxLanguage"><option>Bahasa Indonesia</option><option>English</option><option>中文 Mandarin</option></select></div>
   </div>
   <div class="field"><label for="voxCharacter">Karakter suara</label><select id="voxCharacter"><option value="">Suara default laki-laki</option></select></div>
-  <div class="field"><label for="voxVoiceId">Voice ID Magic Hour</label><input id="voxVoiceId" placeholder="Pilih karakter atau masukkan Voice ID"><div class="hint">Voice ID diambil dari karakter atau Settings. Voice-over membutuhkan Voice ID yang valid.</div></div>
+  <div class="field"><label for="voxVoiceSelect">Pilih suara Magic Hour</label><div class="grid2"><select id="voxVoiceSelect"><option value="">Memuat daftar suara...</option></select><button class="btn secondary" type="button" id="voxLoadVoices">Muat suara</button></div><input id="voxVoiceId" placeholder="Voice ID terpilih" readonly><div class="hint" id="voxVoiceHint">Daftar suara diambil otomatis dari akun Magic Hour yang terhubung ke Worker.</div></div>
   <div class="field"><label for="voxStyle">Gaya visual</label><input id="voxStyle" value="Vox-inspired editorial paper collage, torn paper layers, bold cutout compositions, cinematic documentary colors, clear diagrams"></div>
   <div class="field"><label for="voxMotionMode">Gerakan adegan</label><select id="voxMotionMode"><option value="panzoom" selected>Animasi keyframe + camera motion (lebih hemat kredit)</option><option value="ai_motion">AI Image-to-Video tiap adegan (kredit lebih banyak)</option></select></div>
   <div class="field" id="voxModelField" hidden><label for="voxVideoModel">Model animasi AI</label><select id="voxVideoModel"><option value="ltx-2.5">LTX 2.5</option><option value="seedance-2.0-fast">Seedance Fast</option><option value="wan-3.0">Wan 3.0</option><option value="kling-2.6">Kling 2.6</option></select><div class="hint">Mengirim 5 job Image-to-Video terpisah, di luar biaya gambar, voice dan musik.</div></div>
@@ -2207,6 +2207,28 @@ resumePendingJobs();
   const voice=resolveVoice(c,"Laki-laki");
   if(!byId("voxVoiceId").value)byId("voxVoiceId").value=voice?voice.id:(db.settings.defaultMaleVoice||db.settings.defaultFemaleVoice||"");
  }
+ const voiceSelect=byId("voxVoiceSelect");
+ async function loadVoxVoices(){
+  const btn=byId("voxLoadVoices"),hint=byId("voxVoiceHint");
+  btn.disabled=true;hint.textContent="Mengambil daftar suara dari Magic Hour...";
+  try{
+   const result=await backend(db.settings.routeVoices||"/api/voices");
+   const voices=Array.isArray(result.voices)?result.voices:[];
+   voiceSelect.replaceChildren(el("option",{value:"",text:"Pilih suara..."}));
+   voices.forEach(v=>voiceSelect.append(el("option",{value:v.id,text:(v.name||v.id)+" · "+v.id})));
+   if(!voices.length)throw new Error("Daftar suara kosong. Periksa koneksi Magic Hour di Cloudflare.");
+   const saved=byId("voxVoiceId").value;
+   const preferred=voices.find(v=>v.id===saved)||voices.find(v=>/female|woman|girl/i.test(v.name||""))||voices.find(v=>/male|man|boy/i.test(v.name||""))||voices[0];
+   if(preferred){voiceSelect.value=preferred.id;byId("voxVoiceId").value=preferred.id}
+   hint.textContent=voices.length+" suara tersedia. Pilih salah satu; ID akan terisi otomatis.";
+  }catch(e){
+   voiceSelect.replaceChildren(el("option",{value:"",text:"Gagal memuat suara"}));
+   hint.textContent="Gagal: "+(e.message||String(e))+". Pastikan MAGIC_HOUR_API_KEY aktif di Worker.";
+  }finally{btn.disabled=false}
+ }
+ byId("voxLoadVoices").addEventListener("click",loadVoxVoices);
+ voiceSelect.addEventListener("change",()=>{byId("voxVoiceId").value=voiceSelect.value});
+ loadVoxVoices();
  byId("voxCharacter").addEventListener("change",()=>{
   const c=getChar(byId("voxCharacter").value);
   const voice=resolveVoice(c,"Laki-laki");
