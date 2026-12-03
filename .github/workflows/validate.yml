@@ -1,0 +1,32 @@
+name: MyuuAI Code Validation
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Check autopilot Python syntax
+        run: python -m py_compile scripts/autopilot.py
+      - name: Parse JavaScript in dashboard script blocks
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import re
+          html = Path("index.html").read_text(encoding="utf-8")
+          blocks = re.findall(r"<script[^>]*>(.*?)</script>", html, re.S | re.I)
+          Path("/tmp/myuuai-inline.js").write_text("\n;\n".join(blocks), encoding="utf-8")
+          print(f"Extracted {len(blocks)} inline script blocks")
+          PY
+          node --check /tmp/myuuai-inline.js
