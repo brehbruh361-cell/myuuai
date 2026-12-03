@@ -20,7 +20,7 @@ const TEXT_MODELS = {
 
 async function researchTrends(env) {
   if (!env.AI) throw new HttpError(501, "Workers AI binding AI belum tersedia.");
-  if (!env.YOUTUBE_API_KEY) throw new HttpError(501, "Tambahkan Secret YOUTUBE_API_KEY dari Google Cloud untuk membaca video populer YouTube.");
+  if (!env.YOUTUBE_API_KEY) throw new HttpError(501, "Tambahkan Secret YOUTUBE_API_KEY di Cloudflare.");
   const categories = [
     { id: "1", name: "Film & Animasi" },
     { id: "20", name: "Gaming" },
@@ -39,47 +39,53 @@ async function researchTrends(env) {
     });
     const response = await fetch("https://www.googleapis.com/youtube/v3/videos?" + params.toString());
     const data = await response.json();
-    if (!response.ok) throw new HttpError(response.status === 403 ? 502 : response.status, "YouTube Data API gagal: " + (data.error?.message || "Periksa API key dan YouTube Data API v3."));
+    if (!response.ok) throw new HttpError(response.status === 403 ? 502 : response.status, "YouTube Data API gagal: " + (data.error?.message || "Periksa API key dan kuota YouTube Data API v3."));
     for (const video of data.items || []) {
       const duration = video.contentDetails?.duration || "";
       const match = duration.match(/^PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/);
-      const seconds = match ? (Number(match[1] || 0) * 3600 + Number(match[2] || 0) * 60 + Number(match[3] || 0)) : 0;
+      const seconds = match ? Number(match[1] || 0) * 3600 + Number(match[2] || 0) * 60 + Number(match[3] || 0) : 0;
+      const views = Number(video.statistics?.viewCount || 0);
+      const likes = Number(video.statistics?.likeCount || 0);
+      const publishedMs = Date.parse(video.snippet?.publishedAt || "") || Date.now();
+      const ageDays = Math.max((Date.now() - publishedMs) / 86400000, 1 / 24);
       all.push({
-        id: video.id,
-        title: video.snippet?.title || "",
-        channel: video.snippet?.channelTitle || "",
-        category: category.name,
-        published: video.snippet?.publishedAt || "",
-        duration_seconds: seconds,
-        views: Number(video.statistics?.viewCount || 0),
-        likes: Number(video.statistics?.likeCount || 0),
+        id: video.id, title: video.snippet?.title || "",
+        channel: video.snippet?.channelTitle || "", category: category.name,
+        published: video.snippet?.publishedAt || "", duration_seconds: seconds,
+        views, likes, comments: Number(video.statistics?.commentCount || 0),
+        engagement_pct: views ? Number(((likes / views) * 100).toFixed(2)) : 0,
+        views_per_day: Math.round(views / ageDays),
         url: "https://www.youtube.com/watch?v=" + video.id
       });
     }
   }
   const unique = [...new Map(all.map(v => [v.id, v])).values()];
   const shortsCandidates = unique.filter(v => v.duration_seconds > 0 && v.duration_seconds <= 180);
-  const ranked = (shortsCandidates.length ? shortsCandidates : unique)
-    .sort((a, b) => b.views - a.views).slice(0, 40);
+  const ranked = [...(shortsCandidates.length ? shortsCandidates : unique)]
+    .sort((a, b) => b.views_per_day - a.views_per_day).slice(0, 40);
   if (!ranked.length) throw new HttpError(502, "YouTube belum mengembalikan video populer Indonesia.");
   const compact = ranked.map(v => ({
     title: v.title, channel: v.channel, category: v.category,
     duration_seconds: v.duration_seconds, views: v.views, likes: v.likes,
+    engagement_pct: v.engagement_pct, views_per_day: v.views_per_day,
     published: v.published, url: v.url
   }));
   const prompt = [
-    { role: "system", content: "Kamu analis strategi YouTube Shorts Indonesia untuk studio MyuuAI. Data yang diberikan adalah video populer YouTube Indonesia dari kategori Film & Animasi, Gaming, Hiburan, dan People & Blogs; bukan berita dan bukan jaminan daftar Shorts paling viral. Identifikasi pola tema, format, hook yang tampak dari judul, niche AI/donghua/anime/animasi/storytelling bila ada, serta peluang yang bisa dibuat kreator kecil. Jangan mengarang isi video yang tidak terlihat dari metadata. Jangan menyalin judul atau konsep spesifik; buat ide original. Berikan: ringkasan pola, 5 niche/format yang menarik, 5 ide Shorts original lengkap dengan hook 3 detik, dan alasan berdasarkan data. Tegaskan bila data sampel tidak cukup untuk menyimpulkan." },
-    { role: "user", content: "Analisis video populer YouTube Indonesia berikut. Utamakan video berdurasi <=180 detik sebagai kandidat video pendek. Data metadata saja; jangan mengklaim menonton videonya.\n" + JSON.stringify(compact) }
+    { role: "system", content: "Kamu analis data YouTube Shorts Indonesia untuk studio MyuuAI. Kamu hanya menerima metadata video YouTube Most Popular Indonesia dari kategori Film & Animasi, Gaming, Hiburan, dan People & Blogs; ini BUKAN ranking resmi Shorts viral dan bukan data hasil menonton video. Gunakan views_per_day sebagai indikator kasar kecepatan view, bukan bukti viralitas; engagement_pct adalah likes/views dan tidak mencakup semua interaksi. Bandingkan pola judul, kategori, durasi, views, likes, engagement, dan views per hari. Bedakan fakta data dari hipotesis. Jangan mengarang isi video, hook aktual, atau adegan yang tidak tampak di metadata. Jangan menyalin judul/konsep video. Buat rekomendasi untuk channel animasi/donghua/AI storytelling yang dapat mengambil inspirasi dari pola umum, lalu buat 5 konsep Shorts original yang spesifik untuk animasi/donghua, masing-masing: judul kerja, premis, hook 0-3 detik, konflik/kejutan, struktur 3-5 beat, ending/CTA, durasi target, dan alasan berbasis pola data. Hindari ide generik seperti 'kucing lucu' tanpa cerita spesifik. Awali dengan ringkasan sampel dan keterbatasannya." },
+    { role: "user", content: "Analisis data video populer YouTube Indonesia berikut. Urutkan peluang dengan memperhatikan views per hari, engagement, kategori, dan durasi. Data metadata saja.\n" + JSON.stringify(compact) }
   ];
-  const result = await env.AI.run(TEXT_MODELS["llama-large"], { messages: prompt, max_tokens: 2200 });
+  const result = await env.AI.run(TEXT_MODELS["llama-large"], { messages: prompt, max_tokens: 3000 });
   return {
-    success: true,
-    source: "YouTube Data API • Most Popular Indonesia",
-    checked_at: new Date().toISOString(),
-    total_scanned: unique.length,
-    shorts_candidates: shortsCandidates.length,
-    videos: ranked,
-    topics: ranked.slice(0, 15).map(v => ({ title: v.title, traffic: v.views.toLocaleString("id-ID") + " views", channel: v.channel, duration_seconds: v.duration_seconds, url: v.url })),
+    success: true, source: "YouTube Data API • Most Popular Indonesia",
+    checked_at: new Date().toISOString(), total_scanned: unique.length,
+    shorts_candidates: shortsCandidates.length, videos: ranked,
+    topics: ranked.slice(0, 20).map(v => ({
+      title: v.title,
+      traffic: v.views.toLocaleString("id-ID") + " views",
+      channel: v.channel, duration_seconds: v.duration_seconds,
+      views_per_day: v.views_per_day,
+      engagement_pct: v.engagement_pct, url: v.url
+    })),
     analysis: result?.response || result?.choices?.[0]?.message?.content || ""
   };
 }
