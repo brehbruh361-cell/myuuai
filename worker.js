@@ -1,3 +1,4 @@
+import { handleYouTube } from "./youtube-oauth.js";
 // MyuuAI – Cloudflare Worker backend
 // Secrets (wrangler secret put ...):
 //   MAGIC_HOUR_API_KEY   (opsional legacy/single key)
@@ -359,6 +360,7 @@ export default {
           auth_required: Boolean(env.APP_ACCESS_TOKEN),
         }, 200, cors);
       }
+      if (path.startsWith("/api/youtube/")) { const yt = await handleYouTube(request, env, path); if (yt) return yt; }
       checkAuth(request, env);
       const post = request.method === "POST";
       if (post && path === "/api/video") return json(await createVideo(request, env), 200, cors);
