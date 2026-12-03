@@ -1965,7 +1965,7 @@ resumePendingJobs();
 #ytDock button{border:0;border-radius:9px;padding:10px 12px;margin:3px 3px 3px 0;background:#8958e8;color:white;font-weight:700}#ytDock small{color:#bdb4d5}#ytDockStatus{font-size:12px;color:#bdb4d5;margin:6px 0}
 </style>
 <div id="ytDock">
- <div id="ytDockHead"><h3>▶ YouTube Studio</h3><button id="ytClose" type="button" aria-label="Tutup YouTube Studio">×</button></div>
+ <div id="ytDockHead"><h3>▶ YouTube Studio</h3><button id="ytClose" type="button" aria-label="Tutup YouTube Studio" onclick="(function(){var d=document.getElementById('ytDock');if(d){d.hidden=true;d.style.setProperty('display','none','important')}var f=document.getElementById('ytCloseFloat');if(f)f.style.display='none';var r=document.getElementById('ytReopen');if(r){r.hidden=false;r.style.display='block'}})()" style="position:relative;z-index:2147483647;pointer-events:auto;touch-action:manipulation;min-width:48px;min-height:48px">×</button></div>
  <div id="ytDockStatus">Cek koneksi Worker di Settings.</div>
  <button id="ytLogin">Login Google / YouTube</button>
  <button id="ytCheck">Cek status</button>
