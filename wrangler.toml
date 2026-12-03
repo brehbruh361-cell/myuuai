@@ -13,6 +13,11 @@ not_found_handling = "single-page-application"
 [ai]
 binding = "AI"
 
+## R2 untuk arsip video dan Storage Manager (buat bucket bernama myuuai-media di Cloudflare R2)
+[[r2_buckets]]
+binding = "MYUUAI_MEDIA"
+bucket_name = "myuuai-media"
+
 # Database D1 untuk YouTube Autopilot
 [[d1_databases]]
 binding = "DB"
