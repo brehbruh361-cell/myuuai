@@ -29,7 +29,7 @@ import requests
 from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont, ImageOps
 
 ROOT = Path(__file__).resolve().parent.parent
-WORKER = os.getenv("MYUUAI_WORKER_URL", "https://muhmusin13.workers.dev").rstrip("/")
+WORKER = os.getenv("MYUUAI_WORKER_URL", "https://myuuai.muhmusin13.workers.dev").rstrip("/")
 TOKEN = os.getenv("MYUUAI_ACCESS_TOKEN", "").strip()
 SESSION = requests.Session()
 SESSION.headers.update({"User-Agent": "MyuuAI-Free-Autopilot/1.0"})
