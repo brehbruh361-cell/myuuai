@@ -1966,7 +1966,7 @@ async function checkWorker(silent){
   const row=(ok,label,missing,optional=false)=>el("div",{},el("span",{class:"badge "+(ok?"ok":optional?"warn":"err"),text:ok?"AKTIF":optional?"OPSIONAL":"BELUM",style:"margin:0 8px 0 0"}),label+(ok?"":" – "+missing));
   $("workerServices").replaceChildren(
    row(!!s.workers_ai_subtitle,"Workers AI (naskah & rencana autopilot)","pastikan binding [ai] AI tersedia"),
-   row(!data.auth_required||!!db.settings.accessToken,"Access Token",data.auth_required?"Worker meminta token, isi Access Token":"APP_ACCESS_TOKEN belum dipasang (wajib untuk autopilot)",true),
+   row(!!data.auth_required&&!!db.settings.accessToken,"Access Token",data.auth_required?"isi Access Token yang sama di Settings aplikasi":"pasang Secret APP_ACCESS_TOKEN di Cloudflare (wajib untuk Autopilot)",false),
    row(!!s.magic_hour,"Magic Hour (generator lama manual; tidak dipakai autopilot gratis)","tidak diperlukan untuk Autopilot Free-first",true),
    row(!!s.elevenlabs_sfx,"ElevenLabs (sound effects; opsional)","tidak diperlukan untuk Autopilot Free-first",true));
   if(!silent)toast("Worker merespons.","success");
