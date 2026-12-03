@@ -360,7 +360,7 @@ export default {
           auth_required: Boolean(env.APP_ACCESS_TOKEN),
         }, 200, cors);
       }
-      if (path.startsWith("/api/youtube/")) { const yt = await handleYouTube(request, env, path); if (yt) return yt; }
+      if (path.startsWith("/api/youtube/")) { const yt = await handleYouTube(request, env, path); if (yt) { const h = new Headers(yt.headers); for (const [k,v] of Object.entries(cors)) h.set(k,v); return new Response(yt.body,{status:yt.status,headers:h}); } }
       checkAuth(request, env);
       const post = request.method === "POST";
       if (post && path === "/api/video") return json(await createVideo(request, env), 200, cors);
