@@ -98,11 +98,11 @@ async function generateAIContent(request, env) {
   }
   const tasks = {
     ideas: "Buat 10 ide video pendek orisinal dengan konsep, konflik, dan alasan menarik. Hindari menjanjikan viral.",
-    script: "Tulis naskah video pendek 60-90 detik dengan hook 3 detik, alur jelas, dialog/narasi, dan ending kuat.",
+    script: "UBAH BRIEF MENJADI NASKAH SIAP PRODUKSI, BUKAN SINOPSIS. Jangan mengulang premis, daftar beat, atau alasan konsep. Tulis dialog dan narasi yang benar-benar diucapkan. Jika brief menyebut durasi 60 detik, buat tepat 60 detik. Format wajib: judul, genre, durasi, gaya visual; daftar singkat karakter; lalu 6-8 adegan berurutan dengan timestamp yang menutup tepat pada durasi total. Setiap adegan wajib memuat VISUAL/AKSI, KAMERA, DIALOG/NARASI lengkap, AUDIO/SFX, dan TRANSISI. Buat hook kuat pada 0-3 detik, konflik mudah dipahami, kejutan/penyelesaian yang masuk akal, dan CTA singkat yang menyatu di adegan akhir. Dialog harus singkat dan realistis sesuai durasi; jangan mengganti naskah dengan sinopsis atau outline.",
     hooks: "Buat 15 hook pembuka yang berbeda, singkat, kuat, dan tidak menyesatkan.",
     storyboard: "Ubah ide menjadi storyboard 6-10 adegan. Tiap adegan berisi durasi, visual, gerakan kamera, aksi, dialog/narasi, dan transisi.",
     image_prompts: "Buat 8 prompt gambar sinematik yang konsisten untuk karakter dan dunia cerita. Tulis detail karakter berulang agar konsisten.",
-    video_prompts: "Buat 8 prompt video per adegan, masing-masing menjelaskan aksi, kamera, pencahayaan, gerakan, durasi, dan kesinambungan visual.",
+    video_prompts: "Buat prompt video siap pakai per adegan dari naskah/brief. Pertahankan desain karakter, pakaian, lokasi, dan arah gerak antaradegan. Untuk setiap adegan tulis durasi, rasio 9:16 untuk Shorts bila sesuai, deskripsi visual, aksi dan gerakan karakter, ekspresi, gerakan kamera, pencahayaan, dialog/audio, serta transisi. Ikuti gaya visual yang diminta: 3D donghua, stickman 2D, 3D cartoon, atau anime 2D. Jangan gabungkan banyak adegan dalam satu prompt; satu prompt = satu klip.",
     metadata: "Buat 10 pilihan judul, deskripsi YouTube, CTA, dan hashtag relevan. Hindari clickbait menyesatkan."
   };
   const task = typeof body.task === "string" && tasks[body.task] ? body.task : "script";
@@ -115,7 +115,7 @@ async function generateAIContent(request, env) {
     { role: "system", content: "Kamu adalah tim kreatif produksi video pendek MyuuAI. Buat materi orisinal, tidak menyalin karya orang lain, tidak mengarang fakta tren atau statistik. Jawab dalam " + language + ". Format rapi dengan heading dan daftar bila cocok. Gaya: " + style + ". Tugas: " + tasks[task] },
     { role: "user", content: "TOPIK / BRIEF:\n" + topic + (context ? "\nKONTEKS TAMBAHAN:\n" + context : "") }
   ];
-  const result = await env.AI.run(TEXT_MODELS[modelKey], { messages, max_tokens: 1800 });
+  const result = await env.AI.run(TEXT_MODELS[modelKey], { messages, max_tokens: task === "script" || task === "video_prompts" || task === "storyboard" ? 2000 : 1800 });
   const output = result?.response || result?.choices?.[0]?.message?.content || "";
   if (!output) throw new HttpError(502, "Model AI tidak mengembalikan teks.");
   return { success: true, task, model: TEXT_MODELS[modelKey], output, usage: result?.usage || null };
