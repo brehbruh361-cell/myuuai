@@ -319,7 +319,7 @@ def synthesize_voice(narration: str, workdir: Path) -> Path:
         try:
             model_path, _ = ensure_piper(workdir)
             result = subprocess.run(
-                [piper, "--model", model_path, "--output_file", output.as_posix()],
+                [piper, "--model", model_path, "--length_scale", "0.94", "--noise_scale", "0.667", "--noise_w", "0.8", "--output_file", output.as_posix()],
                 input=narration, text=True, capture_output=True, timeout=240,
             )
             if result.returncode == 0 and output.exists() and output.stat().st_size > 10000:
@@ -438,7 +438,7 @@ def render_video(plan: dict, trend: str, image_credits: list[str], workdir: Path
         "-map", "5:a:0", "-t", f"{total_duration:.3f}",
         "-c:v", "libx264", "-preset", "veryfast", "-crf", "27",
         "-r", str(FPS), "-pix_fmt", "yuv420p",
-        "-c:a", "aac", "-b:a", "96k", "-ar", "44100",
+        "-af", "loudnorm=I=-16:TP=-1.5:LRA=11", "-c:a", "aac", "-b:a", "128k", "-ar", "44100",
         "-movflags", "+faststart", output.as_posix(),
     ]
     log("Merakit lima adegan, gerakan kamera, narasi dan subtitle...")
