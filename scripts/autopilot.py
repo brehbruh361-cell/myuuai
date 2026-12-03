@@ -425,6 +425,14 @@ def fallback_story_plan(series: dict, episode: int) -> dict:
             ("Tiba-tiba sosok Merah merebut peta lalu berlari ke arah menara.", "PETA DIREBUT", "Rival misterius merebut peta dan kabur."),
             ("Raka dan Biru mengejar. Saat pintu menara terbuka, terdengar suara yang menyebut nama Raka.", "RAKA?!", "Pintu menara terbuka sendiri dan suara misterius memanggil Raka.")
         ]
+    elif episode >= int(series.get("max_episodes", 10)):
+        beats = [
+            ("Raka akhirnya memahami arti simbol yang selama ini mengejarnya.", "JAWABAN TERUNGKAP", "Raka memahami arti simbol misterius."),
+            ("Merah mengaku telah menjaga rahasia itu karena takut kehilangan semuanya.", "PENGAKUAN", "Merah mengakui alasan sebenarnya."),
+            ("Biru dan Raka memutuskan menghadapi bahaya bersama, bukan saling menyalahkan.", "BERSATU KEMBALI", "Ketiga sahabat memilih berdamai."),
+            ("Mereka menutup sumber misteri dan kota kembali aman.", "KOTA SELAMAT", "Mereka mengakhiri ancaman dan menyelamatkan kota."),
+            ("Saat matahari terbit, Raka tersenyum. Petualangan ini selesai, dan persahabatan mereka tetap hidup.", "TAMAT", "Akhir bahagia; kisah mereka resmi tamat.")
+        ]
     else:
         beats = [
             (f"Raka masih mengingat kejadian sebelumnya: {recap}. Kini sebuah petunjuk baru muncul.", "PETUNJUK BARU", "Raka menemukan petunjuk baru setelah kejadian terakhir."),
