@@ -10,6 +10,44 @@ import { handleYouTube } from "./youtube-oauth.js";
 
 const MH = "https://api.magichour.ai";
 const WHISPER_MODEL = "@cf/openai/whisper-large-v3-turbo";
+
+const TEXT_MODELS = {
+  "llama-small": "@cf/meta/llama-3.2-3b-instruct",
+  "llama-large": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+  "gpt-oss": "@cf/openai/gpt-oss-20b",
+};
+
+async function generateAIContent(request, env) {
+  if (!env.AI) throw new HttpError(501, "Workers AI binding AI belum tersedia.", "ai_binding_missing");
+  const body = await request.json().catch(() => null);
+  if (!body || typeof body.topic !== "string" || !body.topic.trim()) {
+    throw new HttpError(400, "Isi topik atau ide konten terlebih dahulu.");
+  }
+  const tasks = {
+    ideas: "Buat 10 ide video pendek orisinal dengan konsep, konflik, dan alasan menarik. Hindari menjanjikan viral.",
+    script: "Tulis naskah video pendek 60-90 detik dengan hook 3 detik, alur jelas, dialog/narasi, dan ending kuat.",
+    hooks: "Buat 15 hook pembuka yang berbeda, singkat, kuat, dan tidak menyesatkan.",
+    storyboard: "Ubah ide menjadi storyboard 6-10 adegan. Tiap adegan berisi durasi, visual, gerakan kamera, aksi, dialog/narasi, dan transisi.",
+    image_prompts: "Buat 8 prompt gambar sinematik yang konsisten untuk karakter dan dunia cerita. Tulis detail karakter berulang agar konsisten.",
+    video_prompts: "Buat 8 prompt video per adegan, masing-masing menjelaskan aksi, kamera, pencahayaan, gerakan, durasi, dan kesinambungan visual.",
+    metadata: "Buat 10 pilihan judul, deskripsi YouTube, CTA, dan hashtag relevan. Hindari clickbait menyesatkan."
+  };
+  const task = typeof body.task === "string" && tasks[body.task] ? body.task : "script";
+  const modelKey = typeof body.model === "string" && TEXT_MODELS[body.model] ? body.model : "llama-small";
+  const language = typeof body.language === "string" ? body.language.slice(0, 40) : "Bahasa Indonesia";
+  const style = typeof body.style === "string" ? body.style.slice(0, 300) : "storytelling cepat, jelas, dan original";
+  const topic = body.topic.trim().slice(0, 5000);
+  const context = typeof body.context === "string" ? body.context.slice(0, 4000) : "";
+  const messages = [
+    { role: "system", content: "Kamu adalah tim kreatif produksi video pendek MyuuAI. Buat materi orisinal, tidak menyalin karya orang lain, tidak mengarang fakta tren atau statistik. Jawab dalam " + language + ". Format rapi dengan heading dan daftar bila cocok. Gaya: " + style + ". Tugas: " + tasks[task] },
+    { role: "user", content: "TOPIK / BRIEF:\n" + topic + (context ? "\nKONTEKS TAMBAHAN:\n" + context : "") }
+  ];
+  const result = await env.AI.run(TEXT_MODELS[modelKey], { messages, max_tokens: 1800 });
+  const output = result?.response || result?.choices?.[0]?.message?.content || "";
+  if (!output) throw new HttpError(502, "Model AI tidak mengembalikan teks.");
+  return { success: true, task, model: TEXT_MODELS[modelKey], output, usage: result?.usage || null };
+}
+
 const VIDEO_MODELS = ["ltx-2.5", "seedance-2.0-fast", "wan-3.0", "kling-2.6", "default"];
 const DOWNLOAD_HOST_SUFFIXES = ["magichour.ai", "cloudfront.net"];
 
@@ -363,6 +401,7 @@ export default {
       if (path.startsWith("/api/youtube/")) { const yt = await handleYouTube(request, env, path); if (yt) { const h = new Headers(yt.headers); for (const [k,v] of Object.entries(cors)) h.set(k,v); return new Response(yt.body,{status:yt.status,headers:h}); } }
       checkAuth(request, env);
       const post = request.method === "POST";
+      if (post && path === "/api/ai/generate") return json(await generateAIContent(request, env), 200, cors);
       if (post && path === "/api/video") return json(await createVideo(request, env), 200, cors);
       if (post && path === "/api/image") return json(await createImage(request, env), 200, cors);
       if (post && path === "/api/voice") return json(await createVoice(request, env), 200, cors);
