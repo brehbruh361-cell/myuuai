@@ -106,3 +106,35 @@ export async function cleanupStorage(env) {
     checked_at: new Date().toISOString(),
   };
 }
+
+export async function archiveVerifiedVideo(request, env) {
+  const bucket = env.MYUUAI_MEDIA;
+  if (!bucket) {
+    return { success: false, configured: false, archived: false, message: "R2 belum terhubung." };
+  }
+  const form = await request.formData();
+  const video = form.get("video");
+  const videoId = String(form.get("video_id") || "").trim();
+  const date = String(form.get("date") || new Date().toISOString().slice(0, 10));
+  if (!(video instanceof File) || !videoId || !/^[A-Za-z0-9_-]{6,80}$/.test(videoId)) {
+    throw new Error("File video atau ID YouTube tidak valid.");
+  }
+  if (video.size < 1 || video.size > 60 * 1024 * 1024) {
+    throw new Error("Ukuran video harus di antara 1 byte dan 60 MB.");
+  }
+  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(date)) {
+    throw new Error("Tanggal arsip tidak valid.");
+  }
+  const key = `videos/${date}/${videoId}.mp4`;
+  await bucket.put(key, video.stream(), {
+    httpMetadata: { contentType: "video/mp4", cacheControl: "private, max-age=0" },
+    customMetadata: {
+      upload_status: "uploaded",
+      youtube_verified: "true",
+      youtube_video_id: videoId,
+      youtube_url: "https://youtu.be/" + videoId,
+      uploaded_at: new Date().toISOString(),
+    },
+  });
+  return { success: true, configured: true, archived: true, key, size: video.size, youtube_url: "https://youtu.be/" + videoId };
+}
