@@ -2204,7 +2204,7 @@ resumePendingJobs();
   if((db.characters||[]).some(c=>c.id===current))sel.value=current;
   const c=getChar(sel.value);
   const voice=resolveVoice(c,"Laki-laki");
-  if(!byId("voxVoiceId").value)byId("voxVoiceId").value=voice?voice.id:(db.settings.defaultMaleVoice||"");
+  if(!byId("voxVoiceId").value)byId("voxVoiceId").value=voice?voice.id:(db.settings.defaultMaleVoice||db.settings.defaultFemaleVoice||"");
  }
  byId("voxCharacter").addEventListener("change",()=>{
   const c=getChar(byId("voxCharacter").value);
@@ -2260,7 +2260,7 @@ resumePendingJobs();
  async function loadVideo(blob){
   const url=URL.createObjectURL(blob),video=document.createElement("video");
   video.src=url;video.muted=true;video.loop=true;video.playsInline=true;video.preload="auto";
-  try{await waitMetadata(video);return{source:video,url:url,kind:"video"}}
+  try{await waitMetadata(video);if(video.readyState<2)await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(new Error("Frame video belum siap.")),30000);video.addEventListener("loadeddata",()=>{clearTimeout(timer);resolve()},{once:true});video.addEventListener("error",()=>{clearTimeout(timer);reject(new Error("Video tidak bisa didekode."))},{once:true})});return{source:video,url:url,kind:"video"}}
   catch(e){URL.revokeObjectURL(url);throw e}
  }
  function drawWrapped(ctx,text,x,y,maxWidth,lineHeight,maxLines){
@@ -2422,7 +2422,7 @@ resumePendingJobs();
      const vf=new FormData();vf.append("mode","reference");
      vf.append("image",new File([image.blob],"vox-scene-"+(i+1)+"."+mimeExt(image.blob.type),{type:image.blob.type||"image/png"}));
      vf.append("prompt","Animate this exact paper-collage keyframe. "+beat.motion_direction+" Preserve the same objects, character identity, palette and collage layout. Smooth camera motion, no new text, no morphing.");
-     vf.append("model",byId("voxVideoModel").value);vf.append("resolution","480p");vf.append("duration","5");vf.append("aspect_ratio","9:16");vf.append("audio","false");
+     vf.append("model",byId("voxVideoModel").value);vf.append("resolution",byId("voxVideoModel").value==="kling-2.6"?"720p":"480p");vf.append("duration","5");vf.append("aspect_ratio","9:16");vf.append("audio","false");
      const video=await createMedia(db.settings.routeVideo,vf,"video","video","Vox motion "+(i+1),beat.motion_direction,setStatus);
      const videoAsset=await loadVideo(video.blob);
      URL.revokeObjectURL(imageAsset.url);
