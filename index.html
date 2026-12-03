@@ -783,8 +783,6 @@ details.final-prompt pre{white-space:pre-wrap;background:#0d0c1d;border:1px soli
  <div class="section-head"><h2>Rekomendasi AI</h2><button class="btn secondary" id="copyTrend">Salin analisis</button></div>
  <pre id="trendAnalysis" style="white-space:pre-wrap;overflow-wrap:anywhere;background:#0d0b1c;border:1px solid var(--line);border-radius:10px;padding:14px;min-height:160px;color:var(--white)">Tekan Analisis tren terbaru.</pre>
 </div>
-</section>
-
 <div class="panel">
   <div class="section-head"><h2>Skill Radar</h2><span class="badge">AUTO SCAN HARIAN</span></div>
   <p class="muted">Cari skill AI video/animasi dari GitHub, nilai popularitas dan aktivitasnya, lalu simpan kandidat baru untuk diperiksa. Skill eksternal tidak dijalankan otomatis.</p>
@@ -792,7 +790,7 @@ details.final-prompt pre{white-space:pre-wrap;background:#0d0c1d;border:1px soli
    <button class="btn primary" id="scanSkills">↻ Cari skill terbaru</button>
    <button class="btn secondary" id="refreshSkills">Muat katalog</button>
   </div>
-  <p class="notice" id="skillRadarStatus">Butuh migrasi database 0002_skill_radar.sql sebelum digunakan.</p>
+  <p class="notice" id="skillRadarStatus">Jalankan migrasi D1 0002_skill_radar.sql sebelum scan pertama.</p>
   <div id="skillCatalog" class="muted">Katalog skill akan muncul di sini.</div>
 </section>
 
@@ -2150,7 +2148,7 @@ resumePendingJobs();
    catalog.append(card);
   });
  }
- async function load(){status.textContent="Memuat katalog...";const d=await call("/api/skills/catalog");render(d.skills||[]);status.textContent=(d.skills||[]).length+" skill tercatat. Skill aktif saja yang dapat dipilih otomatis."}
+ async function load(){status.textContent="Memuat katalog...";const d=await call("/api/skills/catalog");render(d.skills||[]);status.textContent=(d.skills||[]).length+" skill tercatat. Kandidat aktif tersedia untuk endpoint pemilih skill; skill belum dieksekusi sebagai kode."}
  scan.onclick=async()=>{scan.disabled=true;status.textContent="Mencari repositori skill publik di GitHub...";try{const d=await call("/api/skills/scan",{});status.textContent="Scan selesai: "+d.scanned+" repositori, "+d.added+" baru, "+d.updated+" diperbarui, "+d.skipped+" dilewati. Kandidat baru menunggu persetujuan.";await load()}catch(e){status.textContent=e.message}finally{scan.disabled=false}};
  refresh.onclick=()=>load().catch(e=>status.textContent=e.message);
 })();
