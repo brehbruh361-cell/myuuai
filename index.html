@@ -768,6 +768,8 @@ details.final-prompt pre{white-space:pre-wrap;background:#0d0c1d;border:1px soli
  <button class="btn primary" id="runTrendRadar">↗ Analisis tren terbaru</button>
  <p class="notice" id="trendStatus">Sumber: YouTube Data API • kategori Film & Animasi, Gaming, Hiburan, dan People & Blogs.</p>
  <div id="trendTopics" class="muted"></div>
+ <button class="btn primary" id="useTrendInAI" type="button" disabled>✦ Buat naskah dari hasil tren</button>
+ <p class="notice">Tombol aktif setelah analisis selesai. Brief akan dikirim ke AI Content Lab untuk dipilih menjadi naskah, storyboard, atau prompt produksi.</p>
 </div>
 <div class="panel">
  <div class="section-head"><h2>Rekomendasi AI</h2><button class="btn secondary" id="copyTrend">Salin analisis</button></div>
@@ -2031,40 +2033,62 @@ resumePendingJobs();
 </script>
 
 <script>
-/* Trend Radar click handler: isolated from the YouTube dock controls. */
+/* Trend Radar handler + handoff ke AI Content Lab. */
 (function(){
   const button=document.getElementById("runTrendRadar");
+  const useButton=document.getElementById("useTrendInAI");
   if(!button) return;
-  button.addEventListener("click", async function(event){
-    event.preventDefault();
-    event.stopPropagation();
+  let latestBrief="";
+  if(useButton) useButton.addEventListener("click",function(){
+    if(!latestBrief) return;
+    const topic=document.getElementById("aiTopic");
+    if(topic) topic.value=latestBrief;
+    if(typeof go==="function") go("aiStudio");
+    const status=document.getElementById("aiContentStatus");
+    if(status) status.textContent="Brief dari Trend Radar siap. Pilih generator lalu tekan Generate.";
+    const task=document.getElementById("aiTask");
+    if(task) task.value="script";
+    if(topic) topic.focus();
+  });
+  button.addEventListener("click",async function(event){
+    event.preventDefault(); event.stopPropagation();
     const status=document.getElementById("trendStatus");
     const output=document.getElementById("trendAnalysis");
     const topics=document.getElementById("trendTopics");
-    button.disabled=true;
-    button.textContent="Menganalisis tren...";
+    button.disabled=true; button.textContent="Menganalisis tren...";
+    if(useButton) useButton.disabled=true;
+    latestBrief="";
     status.textContent="Mengambil video populer YouTube Indonesia...";
-    output.textContent="AI sedang menganalisis topik terbaru...";
+    output.textContent="AI sedang membandingkan views, engagement, durasi, dan kecepatan view...";
     topics.replaceChildren();
     try{
       if(typeof backend!=="function") throw new Error("Modul koneksi MyuuAI belum termuat. Muat ulang halaman.");
       const data=await backend("/api/trends");
       if(!data || !data.success) throw new Error(data?.error||"Worker tidak mengembalikan data tren.");
-      status.textContent="Sumber: "+(data.source||"YouTube") +" • "+(data.total_scanned||0)+" video diperiksa • "+(data.shorts_candidates||0)+" kandidat ≤3 menit • "+(data.checked_at?new Date(data.checked_at).toLocaleString():"sekarang");
-      const heading=document.createElement("b"); heading.textContent="Video populer yang dianalisis:"; topics.append(heading);
-      const list=document.createElement("ul");
+      status.textContent="Sumber: "+(data.source||"YouTube")+" • "+(data.total_scanned||0)+" video diperiksa • "+(data.shorts_candidates||0)+" kandidat ≤3 menit • "+(data.checked_at?new Date(data.checked_at).toLocaleString():"sekarang");
+      const heading=document.createElement("b"); heading.textContent="Video populer yang dianalisis (urut kecepatan view):"; topics.append(heading);
+      const list=document.createElement("ol");
       (Array.isArray(data.topics)?data.topics:[]).forEach(item=>{
         const li=document.createElement("li");
-        const link=document.createElement("a"); link.href=item.url||"#"; link.target="_blank"; link.rel="noopener"; link.textContent=String(item.title||"Video")+(item.traffic?" — "+item.traffic:"")+(item.channel?" • "+item.channel:""); li.append(link); list.append(li);
+        const link=document.createElement("a"); link.href=item.url||"#"; link.target="_blank"; link.rel="noopener";
+        link.textContent=String(item.title||"Video")+" — "+String(item.traffic||"")+" • "+String(item.channel||"")+" • "+String(item.views_per_day||0)+" views/hari • engagement "+String(item.engagement_pct||0)+"%";
+        li.append(link); list.append(li);
       });
       topics.append(list);
-      output.textContent=data.analysis||"Topik berhasil diambil, tetapi AI belum menghasilkan analisis.";
+      output.textContent=data.analysis||"Data berhasil diambil, tetapi AI belum menghasilkan analisis.";
+      const sample=(Array.isArray(data.videos)?data.videos:[]).slice(0,20).map(v=>({
+        title:v.title,channel:v.channel,category:v.category,duration_seconds:v.duration_seconds,
+        views:v.views,likes:v.likes,views_per_day:v.views_per_day,engagement_pct:v.engagement_pct,url:v.url
+      }));
+      latestBrief="Gunakan hasil analisis tren YouTube Indonesia ini sebagai dasar membuat konten animasi/donghua ORIGINAL. Jangan menyalin video sumber.\n\nANALISIS RADAR:\n"+(data.analysis||"")+
+        "\n\nDATA VIDEO REFERENSI (metadata):\n"+JSON.stringify(sample,null,2)+
+        "\n\nBuat naskah Shorts 60-90 detik dengan hook 3 detik, konflik spesifik, kejutan, dialog/narasi, dan ending kuat. Pertahankan gaya animasi/donghua original MyuuAI. Jangan klaim pasti viral.";
+      if(useButton) useButton.disabled=false;
     }catch(error){
       status.textContent="Gagal: "+(error?.message||String(error));
       output.textContent="Trend Radar belum berhasil. Periksa pesan status di atas lalu coba lagi.";
     }finally{
-      button.disabled=false;
-      button.textContent="↗ Analisis tren terbaru";
+      button.disabled=false; button.textContent="↗ Analisis tren terbaru";
     }
   },{capture:true});
 })();
