@@ -377,3 +377,5 @@ export default {
     }
   },
 };
+
+// YouTube OAuth integration is being added here; configure Google OAuth secrets before enabling it.
