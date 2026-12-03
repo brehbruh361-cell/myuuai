@@ -30,7 +30,7 @@ jobs:
           python -m py_compile scripts/autopilot.py
           grep -Fq 'Secret GitHub MYUUAI_ACCESS_TOKEN belum diisi' scripts/autopilot.py
           grep -Fq 'Salinan video disimpan sebagai artifact' scripts/autopilot.py
-          if grep -Eiq 'MAGIC_HOUR_API_KEY|api\\.magichour\\.ai|ELEVENLABS_API_KEY|/api/(video|image|voice|music|sfx)' scripts/autopilot.py; then
+          if grep -Eiq 'MAGIC_HOUR_API_KEY|api\.magichour\.ai|ELEVENLABS_API_KEY|/api/(video|image|voice|music|sfx)' scripts/autopilot.py; then
             echo "Paid media provider endpoint/key call found in free autopilot script"
             exit 1
           fi
