@@ -19,7 +19,18 @@ function skillPath(items) {
 }
 async function github(url, token) {
   const res = await fetch(url, { headers: { ...headers, ...(token ? {Authorization:"Bearer "+token} : {}) } });
-  if (!res.ok) throw new Error("GitHub API HTTP " + res.status);
+  if (!res.ok) {
+    const detail = await res.text().catch(() => "");
+    if (res.status === 403 || res.status === 429) {
+      const remaining = res.headers.get("X-RateLimit-Remaining");
+      const reset = res.headers.get("X-RateLimit-Reset");
+      const resetText = reset ? " Coba lagi setelah " + new Date(Number(reset) * 1000).toLocaleTimeString("id-ID") + "." : "";
+      throw new Error(token
+        ? "GitHub menolak token atau kuota API habis (HTTP " + res.status + "). Periksa GITHUB_TOKEN dan izin akses public repositories." + resetText
+        : "Kuota GitHub API tanpa token habis (HTTP 403). Tambahkan Secret GITHUB_TOKEN di Cloudflare Worker agar Skill Radar bisa scan." + resetText);
+    }
+    throw new Error("GitHub API HTTP " + res.status + ": " + detail.slice(0, 180));
+  }
   return res.json();
 }
 export async function scanSkills(env) {
