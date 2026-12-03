@@ -13,10 +13,8 @@ not_found_handling = "single-page-application"
 [ai]
 binding = "AI"
 
-## R2 untuk arsip video dan Storage Manager (buat bucket bernama myuuai-media di Cloudflare R2)
-[[r2_buckets]]
-binding = "MYUUAI_MEDIA"
-bucket_name = "myuuai-media"
+# R2 arsip dinonaktifkan sementara agar deployment tetap gratis tanpa aktivasi R2.
+# Storage Manager akan melaporkan R2 belum terhubung; autopilot YouTube tetap berjalan.
 
 # Database D1 untuk YouTube Autopilot
 [[d1_databases]]
