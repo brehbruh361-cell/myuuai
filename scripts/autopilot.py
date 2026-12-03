@@ -410,6 +410,43 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     path.write_text("".join(lines), encoding="utf-8")
 
 
+
+def fallback_story_plan(series: dict, episode: int) -> dict:
+    """Fully local story fallback when Workers AI is unavailable."""
+    hero = "Raka"
+    friend = "Biru"
+    rival = "Merah"
+    recap = safe_text(series.get("recap", "Petualangan baru dimulai"), 180)
+    if episode == 1:
+        beats = [
+            ("Sebuah cahaya misterius muncul di gang kota. Raka mendekat meski semua orang menjauh.", "CAHAYA MISTERIUS", "Raka menemukan cahaya aneh di gang kota saat malam."),
+            ("Dari dalam cahaya, sebuah peta jatuh. Garisnya bergerak sendiri menuju menara tua.", "PETA BERGERAK", "Peta bercahaya menunjuk ke menara tua di kejauhan."),
+            ("Biru datang dan memperingatkan Raka. Menara itu sudah lama ditutup karena rahasia berbahaya.", "JANGAN KE SANA", "Biru mencoba menghentikan Raka agar tidak masuk menara."),
+            ("Tiba-tiba sosok Merah merebut peta lalu berlari ke arah menara.", "PETA DIREBUT", "Rival misterius merebut peta dan kabur."),
+            ("Raka dan Biru mengejar. Saat pintu menara terbuka, terdengar suara yang menyebut nama Raka.", "RAKA?!", "Pintu menara terbuka sendiri dan suara misterius memanggil Raka.")
+        ]
+    else:
+        beats = [
+            (f"Raka masih mengingat kejadian sebelumnya: {recap}. Kini sebuah petunjuk baru muncul.", "PETUNJUK BARU", "Raka menemukan petunjuk baru setelah kejadian terakhir."),
+            ("Biru melihat tanda yang sama pada dinding. Mereka sadar ada seseorang yang mengikuti.", "ADA YANG MENGIKUTI", "Biru melihat bayangan bergerak di belakang mereka."),
+            ("Merah muncul membawa rahasia yang belum pernah mereka dengar.", "RAHASIA TERBONGKAR", "Merah mengungkap petunjuk mengejutkan tentang misteri mereka."),
+            ("Raka harus memilih menyelamatkan temannya atau mengejar jawaban. Ia memilih temannya.", "PILIHAN SULIT", "Raka mengambil keputusan berani demi sahabatnya."),
+            ("Saat mereka berhasil lolos, sebuah simbol baru menyala. Misteri ternyata jauh lebih besar.", "MISTERI MEMBESAR", "Simbol baru menyala dan membuka misteri berikutnya.")
+        ]
+    narration = " ".join(x[0] for x in beats)
+    return {
+        "title": str(series.get("title", "Petualangan Stickman")) + f" — Episode {episode}",
+        "description": f"Episode {episode} dari serial animasi stickman MyuuAI.",
+        "duration_seconds": 60,
+        "beats": [
+            {"duration_seconds": 12, "narration": n, "caption": cap,
+             "image_prompt": visual, "motion_direction": "Gerak karakter ekspresif, kamera mengikuti aksi, latar sinematik."}
+            for n, cap, visual in beats
+        ],
+        "narration": narration
+    }
+
+
 def render_video(plan: dict, trend: str, image_credits: list[str], workdir: Path) -> Path:
     beats = plan["beats"]
     if len(beats) != 5:
@@ -528,17 +565,21 @@ def main() -> None:
     job_id = claim["id"]
     try:
         log("Memilih topik: " + clean_trend + " • sumber: " + source)
-        plan_data = api("POST", "/api/vox/plan", json_body={
-            "topic": brief,
-            "duration_seconds": 60,
-            "language": "Bahasa Indonesia",
-            "visual_style": "Cinematic 2D stickman story animation, expressive black-and-white stickman hero, recurring blue friend and red rival, colorful detailed environments, dramatic lighting, dynamic action and camera movement",
-            "model": "llama-small",
-        })
-        plan = plan_data.get("plan")
-        if not plan or len(plan.get("beats", [])) != 5 or not plan.get("narration"):
-            raise RuntimeError("AI belum menghasilkan storyboard yang lengkap.")
-        log("Skill terpilih: " + ", ".join(x.get("name", "") for x in plan_data.get("selected_skills", [])))
+        try:
+            plan_data = api("POST", "/api/vox/plan", json_body={
+                "topic": brief,
+                "duration_seconds": 60,
+                "language": "Bahasa Indonesia",
+                "visual_style": "Cinematic 2D stickman story animation, expressive black-and-white stickman hero, recurring blue friend and red rival, colorful detailed environments, dramatic lighting, dynamic action and camera movement",
+                "model": "llama-small",
+            })
+            plan = plan_data.get("plan")
+            if not plan or len(plan.get("beats", [])) != 5 or not plan.get("narration"):
+                raise RuntimeError("AI belum menghasilkan storyboard yang lengkap.")
+            log("AI storyboard aktif; skill: " + ", ".join(x.get("name", "") for x in plan_data.get("selected_skills", [])))
+        except Exception as exc:
+            log("AI cerita gagal; memakai storyboard stickman offline: " + str(exc)[:180])
+            plan = fallback_story_plan(series, episode)
         credits = []
         with tempfile.TemporaryDirectory(prefix="myuuai-") as temp:
             workdir = Path(temp)
