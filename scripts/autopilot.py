@@ -497,6 +497,7 @@ def main() -> None:
             "duration_seconds": 60,
             "language": "Bahasa Indonesia",
             "visual_style": "Editorial motion-graphics explainer, dark cinematic infographic, open-licensed documentary stills, clean readable design",
+            "model": "llama-small",
         })
         plan = plan_data.get("plan")
         if not plan or len(plan.get("beats", [])) != 5 or not plan.get("narration"):
