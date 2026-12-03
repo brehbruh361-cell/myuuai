@@ -453,6 +453,9 @@ async function proxyDownload(url, cors) {
 }
 
 export default {
+  async scheduled(controller, env, ctx) {
+    ctx.waitUntil(scanSkills(env).catch(error => console.error("MyuuAI Skill Radar scheduled scan failed:", error)));
+  },
   async fetch(request, env) {
     const cors = corsHeaders(env, request.headers.get("Origin") || "");
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
@@ -475,6 +478,10 @@ export default {
       if (path.startsWith("/api/youtube/")) { const yt = await handleYouTube(request, env, path); if (yt) { const h = new Headers(yt.headers); for (const [k,v] of Object.entries(cors)) h.set(k,v); return new Response(yt.body,{status:yt.status,headers:h}); } }
       checkAuth(request, env);
       const post = request.method === "POST";
+      if (!post && path === "/api/skills/catalog") return json(await listSkills(env), 200, cors);
+      if (post && path === "/api/skills/scan") return json(await scanSkills(env), 200, cors);
+      if (post && path === "/api/skills/status") { try { return json(await setSkillStatus(request, env), 200, cors); } catch (e) { if (e instanceof SkillHttpError) throw new HttpError(e.status, e.message); throw e; } }
+      if (post && path === "/api/skills/select") return json(await chooseSkills(request, env), 200, cors);
       if (!post && path === "/api/trends") return json(await researchTrends(env), 200, cors);
       if (post && path === "/api/ai/generate") return json(await generateAIContent(request, env), 200, cors);
       if (post && path === "/api/video") return json(await createVideo(request, env), 200, cors);
