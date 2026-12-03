@@ -785,6 +785,16 @@ details.final-prompt pre{white-space:pre-wrap;background:#0d0c1d;border:1px soli
 </div>
 </section>
 
+<div class="panel">
+  <div class="section-head"><h2>Skill Radar</h2><span class="badge">AUTO SCAN HARIAN</span></div>
+  <p class="muted">Cari skill AI video/animasi dari GitHub, nilai popularitas dan aktivitasnya, lalu simpan kandidat baru untuk diperiksa. Skill eksternal tidak dijalankan otomatis.</p>
+  <div class="row" style="display:flex;gap:10px;flex-wrap:wrap">
+   <button class="btn primary" id="scanSkills">↻ Cari skill terbaru</button>
+   <button class="btn secondary" id="refreshSkills">Muat katalog</button>
+  </div>
+  <p class="notice" id="skillRadarStatus">Butuh migrasi database 0002_skill_radar.sql sebelum digunakan.</p>
+  <div id="skillCatalog" class="muted">Katalog skill akan muncul di sini.</div>
+ </div>
 <!-- SETTINGS -->
 <section class="page" id="settings">
 <h1>Studio <span class="gradient">Settings</span></h1>
@@ -2102,5 +2112,48 @@ resumePendingJobs();
   },{capture:true});
 })();
 </script>
+
+<script>
+/* MyuuAI Skill Radar UI */
+(function(){
+ const scan=document.getElementById("scanSkills"), refresh=document.getElementById("refreshSkills");
+ const status=document.getElementById("skillRadarStatus"), catalog=document.getElementById("skillCatalog");
+ if(!scan||!refresh||!catalog)return;
+ async function call(path,body){
+  const base=(document.getElementById("workerUrl")?.value||"").trim().replace(/\\/+$/,"");
+  if(!base)throw Error("Isi Worker URL di Settings dulu.");
+  const headers={"Content-Type":"application/json"};
+  const token=(document.getElementById("accessToken")?.value||"").trim();
+  if(token)headers["X-MyuuAI-Token"]=token;
+  const r=await fetch(base+path,{method:body?"POST":"GET",headers,...(body?{body:JSON.stringify(body)}:{})});
+  const d=await r.json().catch(()=>({}));
+  if(!r.ok||!d.success)throw Error(d.error||"Skill Radar gagal. Pastikan migrasi D1 sudah dijalankan.");
+  return d;
+ }
+ function render(items){
+  catalog.replaceChildren();
+  if(!items.length){catalog.textContent="Belum ada kandidat. Tekan Cari skill terbaru.";return}
+  items.forEach(s=>{
+   const card=document.createElement("div");card.className="item";
+   const title=document.createElement("b");title.textContent=s.name+" · "+s.status;
+   const desc=document.createElement("p");desc.textContent=(s.description||"Tanpa deskripsi")+" | ★ "+s.stars+" | forks "+s.forks+" | skor "+s.score+" | lisensi "+(s.license||"unknown");
+   const link=document.createElement("a");link.href=s.url;link.target="_blank";link.rel="noopener";link.textContent=s.repo+" · lihat GitHub";
+   card.append(title,desc,link);
+   if(s.status==="pending_review"){
+    const activate=document.createElement("button");activate.className="btn primary";activate.textContent="Setujui skill";
+    activate.onclick=async()=>{activate.disabled=true;try{await call("/api/skills/status",{id:s.id,status:"active"});await load()}catch(e){status.textContent=e.message;activate.disabled=false}};
+    const reject=document.createElement("button");reject.className="btn secondary";reject.textContent="Tolak";
+    reject.onclick=async()=>{reject.disabled=true;try{await call("/api/skills/status",{id:s.id,status:"rejected"});await load()}catch(e){status.textContent=e.message;reject.disabled=false}};
+    card.append(activate,reject);
+   }
+   catalog.append(card);
+  });
+ }
+ async function load(){status.textContent="Memuat katalog...";const d=await call("/api/skills/catalog");render(d.skills||[]);status.textContent=(d.skills||[]).length+" skill tercatat. Skill aktif saja yang dapat dipilih otomatis."}
+ scan.onclick=async()=>{scan.disabled=true;status.textContent="Mencari repositori skill publik di GitHub...";try{const d=await call("/api/skills/scan",{});status.textContent="Scan selesai: "+d.scanned+" repositori, "+d.added+" baru, "+d.updated+" diperbarui, "+d.skipped+" dilewati. Kandidat baru menunggu persetujuan.";await load()}catch(e){status.textContent=e.message}finally{scan.disabled=false}};
+ refresh.onclick=()=>load().catch(e=>status.textContent=e.message);
+})();
+</script>
+
 </body>
 </html>
