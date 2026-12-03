@@ -1,6 +1,6 @@
 import { handleYouTube } from "./youtube-oauth.js";
 import { scanSkills, listSkills, setSkillStatus, chooseSkills, HttpError as SkillHttpError } from "./skill-radar.js";
-import { getStorageStatus, cleanupStorage } from "./storage-manager.js";
+import { getStorageStatus, cleanupStorage, archiveVerifiedVideo } from "./storage-manager.js";
 // MyuuAI – Cloudflare Worker backend
 // Secrets (wrangler secret put ...):
 //   MAGIC_HOUR_API_KEY   (opsional legacy/single key)
@@ -703,6 +703,7 @@ export default {
             elevenlabs_sfx: Boolean(env.ELEVENLABS_API_KEY),
             workers_ai_subtitle: Boolean(env.AI),
             autopilot_db,
+            r2_media: Boolean(env.MYUUAI_MEDIA),
           },
           autopilot_db_error,
           auth_required: Boolean(env.APP_ACCESS_TOKEN),
@@ -727,6 +728,7 @@ export default {
       if (post && path === "/api/autopilot/finish") return json(await finishAutopilotRun(request, env), 200, cors);
       if (!post && path === "/api/storage/status") return json(await getStorageStatus(env), 200, cors);
       if (post && path === "/api/storage/cleanup") return json(await cleanupStorage(env), 200, cors);
+      if (post && path === "/api/storage/archive") return json(await archiveVerifiedVideo(request, env), 200, cors);
       if (!post && path === "/api/skills/catalog") return json(await listSkills(env), 200, cors);
       if (post && path === "/api/skills/scan") return json(await scanSkills(env), 200, cors);
       if (post && path === "/api/skills/status") { try { return json(await setSkillStatus(request, env), 200, cors); } catch (e) { if (e instanceof SkillHttpError) throw new HttpError(e.status, e.message); throw e; } }
