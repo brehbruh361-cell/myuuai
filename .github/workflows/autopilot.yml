@@ -28,13 +28,14 @@ jobs:
         with:
           python-version: "3.12"
           cache: "pip"
+          cache-dependency-path: requirements-autopilot.txt
 
       - name: Install free rendering tools
         run: |
           sudo apt-get update
           sudo apt-get install -y ffmpeg fonts-dejavu-core espeak-ng
           python -m pip install --upgrade pip
-          python -m pip install requests pillow piper-tts
+          python -m pip install -r requirements-autopilot.txt
 
       - name: Verify renderer
         run: |
