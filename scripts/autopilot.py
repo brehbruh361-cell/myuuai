@@ -497,7 +497,7 @@ def main() -> None:
         raise RuntimeError("YouTube belum terhubung. Login sekali melalui panel YouTube Studio.")
 
     trend, source, headlines = get_trend()
-    brief, clean_trend = choose_topic(trend, settings.get("niche", "animasi explainer edukatif"))
+    brief, clean_trend = choose_topic(trend, settings.get("niche", "animasi explainer edukatif"), headlines)
     day = datetime.now(ZoneInfo("Asia/Jakarta")).date().isoformat()
     claim = api("POST", "/api/autopilot/claim", json_body={"day": day, "topic": clean_trend, "source": source})
     if not claim.get("claimed"):
