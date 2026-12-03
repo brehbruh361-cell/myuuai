@@ -33,7 +33,7 @@ export async function scanSkills(env) {
     }
   }
   let added = 0, updated = 0, skipped = 0;
-  for (const r of found.values()) {
+  for (const r of [...found.values()].slice(0, 15)) {
     let path = null;
     try { path = skillPath(await github("https://api.github.com/repos/"+r.full_name+"/contents", env.GITHUB_TOKEN)); }
     catch { skipped++; continue; }
