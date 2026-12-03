@@ -63,7 +63,7 @@ The master switch is OFF by default. It creates at most one daily video. After c
 
 Open GitHub repository > Actions > MyuuAI Free Autopilot. Use Run workflow for a first test, or wait for the daily schedule. The schedule is `0 3 * * *` UTC = 10:00 WIB.
 
-Check the workflow logs for each stage. D1 stores the last job status and upload URL, which MyuuAI reads in the Autopilot panel.
+The workflow first checks the Worker health endpoint, all required D1 tables, Workers AI, the access token, and YouTube connection. If a run fails after rendering, GitHub Actions preserves the MP4 as a downloadable artifact for 7 days, so the video is not lost. Check the workflow logs for the exact failing stage. D1 stores the last job status and upload URL, which MyuuAI reads in the Autopilot panel.
 
 ## Cost and limits
 
