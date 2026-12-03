@@ -5,7 +5,7 @@ import { scanSkills, listSkills, setSkillStatus, chooseSkills, HttpError as Skil
 //   MAGIC_HOUR_API_KEY   (opsional legacy/single key)
 //   MAGIC_HOUR_API_KEYS  (disarankan untuk multi-key; pisahkan koma atau baris baru) – video, image, voice, music
 //   ELEVENLABS_API_KEY   (opsional) – sound effects
-//   APP_ACCESS_TOKEN     (disarankan) – token yang diisi di Settings aplikasi agar Worker tidak dipakai orang lain
+//   APP_ACCESS_TOKEN     (wajib untuk Autopilot dan upload YouTube; isi juga di Settings aplikasi)
 // Binding: [ai] binding = "AI" – untuk Auto Subtitle (Whisper)
 // Vars: ALLOWED_ORIGINS = "*" atau "https://domain-kamu.com,https://domain-lain.com"
 
