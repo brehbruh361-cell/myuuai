@@ -122,7 +122,7 @@ export async function archiveVerifiedVideo(request, env) {
   if (video.size < 1 || video.size > 60 * 1024 * 1024) {
     throw new Error("Ukuran video harus di antara 1 byte dan 60 MB.");
   }
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(date)) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
     throw new Error("Tanggal arsip tidak valid.");
   }
   const key = `videos/${date}/${videoId}.mp4`;
