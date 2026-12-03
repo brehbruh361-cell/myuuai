@@ -2121,7 +2121,7 @@ resumePendingJobs();
  const status=document.getElementById("skillRadarStatus"), catalog=document.getElementById("skillCatalog");
  if(!scan||!refresh||!catalog)return;
  async function call(path,body){
-  const base=(document.getElementById("workerUrl")?.value||"").trim().replace(/\\/+$/,"");
+  let base=(document.getElementById("workerUrl")?.value||"").trim(); while(base.endsWith("/")) base=base.slice(0,-1);
   if(!base)throw Error("Isi Worker URL di Settings dulu.");
   const headers={"Content-Type":"application/json"};
   const token=(document.getElementById("accessToken")?.value||"").trim();
