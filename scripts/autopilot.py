@@ -9,6 +9,9 @@ No Magic Hour, ElevenLabs, or paid video-generation API is called here.
 from __future__ import annotations
 
 import html
+import math
+import struct
+import wave
 import json
 import os
 import random
@@ -629,6 +632,85 @@ def fallback_story_plan(series: dict, episode: int) -> dict:
     }
 
 
+
+def generator_health_check() -> dict:
+    """Free local generator monitor with explicit primary/fallback status."""
+    status = {
+        "ffmpeg": shutil.which("ffmpeg"),
+        "ffprobe": shutil.which("ffprobe"),
+        "piper": shutil.which("piper"),
+        "espeak": shutil.which("espeak-ng") or shutil.which("espeak"),
+    }
+    missing = [name for name in ("ffmpeg", "ffprobe") if not status[name]]
+    if not status["piper"] and not status["espeak"]:
+        missing.append("TTS (Piper/eSpeak)")
+    log("GENERATOR HEALTH: " + ", ".join(
+        f"{name}={'OK' if value else 'MISSING'}" for name, value in status.items()
+    ))
+    if missing:
+        raise RuntimeError("Generator tidak siap: " + ", ".join(missing))
+    if not status["piper"]:
+        log("HEALTH MONITOR: Piper tidak tersedia; otomatis memakai eSpeak offline.")
+    return status
+
+
+def make_sound_effect_track(plan: dict, duration: float, output: Path) -> Path:
+    """Create lightweight, royalty-free procedural SFX locally; no paid API."""
+    sample_rate = 24000
+    total = max(1, int(duration * sample_rate))
+    samples = [0.0] * total
+    rng = random.Random(9173)
+    beats = plan.get("beats") or []
+    weights = [max(1.0, float(b.get("duration_seconds") or 1)) for b in beats]
+    weight_sum = sum(weights) or 1.0
+    cursor = 0.0
+    cues = 0
+    for beat, weight in zip(beats, weights):
+        text = " ".join(str(beat.get(k, "")) for k in ("caption", "narration", "image_prompt")).lower()
+        if any(k in text for k in ("pukul", "tabrak", "pecah", "ledak", "jatuh", "terkejut", "kejutan")):
+            kind, freq = "impact", 92.0
+        elif any(k in text for k in ("pintu", "kereta", "toko", "gerbang", "terbuka", "terkunci")):
+            kind, freq = "mechanical", 330.0
+        elif any(k in text for k in ("lari", "berjalan", "langkah", "mengejar", "berlari")):
+            kind, freq = "steps", 145.0
+        elif any(k in text for k in ("hujan", "angin", "ombak", "laut", "badai")):
+            kind, freq = "ambience", 520.0
+        else:
+            kind, freq = "transition", 660.0
+        start = min(total - 1, int(cursor * sample_rate + max(0.12, weight * duration / weight_sum * 0.62) * sample_rate))
+        length = min(int(0.32 * sample_rate), total - start)
+        if length <= 0:
+            cursor += duration * weight / weight_sum
+            continue
+        for n in range(length):
+            t = n / sample_rate
+            envelope = (1.0 - n / length) ** 2
+            if kind == "impact":
+                value = math.sin(2 * math.pi * freq * t) * envelope
+                value += (rng.random() * 2 - 1) * envelope * 0.45
+            elif kind == "mechanical":
+                value = math.sin(2 * math.pi * freq * t) * envelope * 0.55
+                value += math.sin(2 * math.pi * (freq * 1.51) * t) * envelope * 0.2
+            elif kind == "steps":
+                value = math.sin(2 * math.pi * freq * t) * envelope * 0.65
+            elif kind == "ambience":
+                value = (rng.random() * 2 - 1) * envelope * 0.35
+            else:
+                value = math.sin(2 * math.pi * (freq + 900 * t) * t) * envelope * 0.45
+            samples[start + n] += value * 0.22
+        cues += 1
+        cursor += duration * weight / weight_sum
+    with wave.open(output.as_posix(), "wb") as wav:
+        wav.setnchannels(1)
+        wav.setsampwidth(2)
+        wav.setframerate(sample_rate)
+        wav.writeframes(b"".join(
+            struct.pack("<h", max(-32767, min(32767, int(value * 32767))))
+            for value in samples
+        ))
+    log(f"AUTO SOUND DIRECTOR: {cues} efek suara lokal dibuat tanpa API berbayar.")
+    return output
+
 def render_video(plan: dict, trend: str, image_credits: list[str], workdir: Path) -> Path:
     beats = plan["beats"]
     if len(beats) != 5:
@@ -668,12 +750,13 @@ def render_video(plan: dict, trend: str, image_credits: list[str], workdir: Path
 
     captions = workdir / "captions.ass"
     make_ass(plan, durations, captions)
+    sfx_track = make_sound_effect_track(plan, total_duration, workdir / "sound-effects.wav")
     output = workdir / "myuuai-autopilot.mp4"
     command = ["ffmpeg", "-y", "-hide_banner", "-loglevel", "error"]
     frames = []
     for img in images:
         command += ["-loop", "1", "-framerate", "1", "-t", "1", "-i", img.as_posix()]
-    command += ["-i", voice.as_posix()]
+    command += ["-i", voice.as_posix(), "-i", sfx_track.as_posix()]
     filters = []
     for i, duration in enumerate(durations):
         count = max(1, round(duration * FPS))
@@ -704,12 +787,13 @@ def render_video(plan: dict, trend: str, image_credits: list[str], workdir: Path
         "".join(frames) + f"concat=n={len(images)}:v=1:a=0,"
         f"ass={captions.as_posix()},format=yuv420p[vout]"
     )
+    filters.append("[5:a]volume=1.0[voice];[6:a]volume=0.65[sfx];[voice][sfx]amix=inputs=2:duration=first:dropout_transition=2[aout0];[aout0]loudnorm=I=-16:TP=-1.5:LRA=11[aout]")
     command += [
         "-filter_complex", ";".join(filters), "-map", "[vout]",
-        "-map", "5:a:0", "-t", f"{total_duration:.3f}",
+        "-map", "[aout]", "-t", f"{total_duration:.3f}",
         "-c:v", "libx264", "-preset", "veryfast", "-crf", "27",
         "-r", str(FPS), "-pix_fmt", "yuv420p",
-        "-af", "loudnorm=I=-16:TP=-1.5:LRA=11", "-c:a", "aac", "-b:a", "128k", "-ar", "44100",
+        "-c:a", "aac", "-b:a", "128k", "-ar", "44100",
         "-movflags", "+faststart", output.as_posix(),
     ]
     log("Merakit lima adegan, gerakan kamera, narasi dan subtitle...")
@@ -724,6 +808,8 @@ def main() -> None:
         raise RuntimeError("MYUUAI_WORKER_URL harus berupa URL HTTPS.")
     if not TOKEN:
         raise RuntimeError("Secret GitHub MYUUAI_ACCESS_TOKEN belum diisi.")
+    log("Memeriksa generator gratis dan fallback lokal...")
+    generator_health_check()
     log("Memeriksa Worker, D1, Workers AI, dan token...")
     health_response = SESSION.get(WORKER + "/api/health", timeout=30)
     health_response.raise_for_status()
