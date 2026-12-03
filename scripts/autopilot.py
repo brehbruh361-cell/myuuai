@@ -183,9 +183,10 @@ def download_commons_image(query: str, out_path: Path) -> tuple[bool, str]:
             meta = info.get("extmetadata") or {}
             license_name = html.unescape(meta.get("LicenseShortName", {}).get("value", ""))
             normalized = license_name.lower()
-            if not any(x in normalized for x in ("cc0", "public domain", "cc by", "cc-by", "cc by-sa", "cc-by-sa")):
+            if not any(x in normalized for x in ("cc0", "public domain", "cc by", "cc-by")):
                 continue
-            if any(x in normalized for x in ("noncommercial", "non commercial", "no derivatives", "nd 4.0", "nc 4.0")):
+            license_flags = normalized.replace("-", " ").replace("_", " ")
+            if re.search(r"\\bNC\\b|\\bND\\b|non.?commercial|no.?derivatives", license_flags, re.I):
                 continue
             image_url = info.get("thumburl") or info.get("url")
             if not image_url:
