@@ -93,46 +93,23 @@ def api(method: str, path: str, *, json_body=None, files=None, data=None, timeou
 
 
 def get_trend() -> tuple[str, str, list[str]]:
-    """Read the currently trending Indonesia RSS feed; never scrape private accounts."""
-    feed_urls = [
-        "https://trends.google.co.id/trending/rss?geo=ID",
-        "https://trends.google.com/trending/rss?geo=ID",
-    ]
-    for feed_url in feed_urls:
-        try:
-            response = SESSION.get(feed_url, timeout=25)
-            response.raise_for_status()
-            root = ET.fromstring(response.content)
-            candidates = []
-            for item in root.findall(".//item"):
-                title = html.unescape((item.findtext("title") or "").strip())
-                if not title or SAFE_BLOCK.search(title):
-                    continue
-                traffic = 0
-                for child in item:
-                    if child.tag.endswith("approx_traffic"):
-                        digits = re.sub(r"\D", "", child.text or "")
-                        traffic = int(digits or 0)
-                news = []
-                for child in item:
-                    if child.tag.endswith("news_item"):
-                        ntitle = ""
-                        for part in child:
-                            if part.tag.endswith("news_item_title"):
-                                ntitle = (part.text or "").strip()
-                        if ntitle:
-                            news.append(ntitle)
-                candidates.append((traffic, title, news[:3]))
-            if candidates:
-                candidates.sort(key=lambda x: x[0], reverse=True)
-                traffic, title, headlines = candidates[0]
-                return title, f"Google Trends Indonesia (perkiraan traffic {traffic or 'tidak tersedia'})", headlines
-        except Exception as exc:
-            log(f"Feed tren tidak tersedia: {exc}")
-    index = datetime.now(ZoneInfo("Asia/Jakarta")).timetuple().tm_yday
-    topic = FALLBACK_TOPICS[(index - 1) % len(FALLBACK_TOPICS)]
-    return topic, "Daftar topik evergreen cadangan", []
-
+    """Use YouTube Indonesia popularity research from MyuuAI Worker, never Google Trends."""
+    data = api("GET", "/api/trends")
+    topics = data.get("topics") or []
+    analysis = safe_text(data.get("analysis") or "", 3500)
+    usable = [item for item in topics if item.get("title") and not SAFE_BLOCK.search(item.get("title", ""))]
+    if not usable:
+        raise RuntimeError("Riset YouTube Indonesia tidak mengembalikan kandidat topik yang aman.")
+    ranked = sorted(usable, key=lambda item:
+        float(item.get("views_per_day") or 0) * max(0.2, 1 + float(item.get("engagement_pct") or 0) / 100),
+        reverse=True)
+    sample = ranked[:20]
+    chosen = random.choice(sample[:min(8, len(sample))])
+    title = safe_text(chosen.get("title"), 180)
+    context = [safe_text(x.get("title"), 160) for x in sample[:10] if x.get("title")]
+    if analysis:
+        context.insert(0, "Analisis pola YouTube: " + analysis)
+    return title, "YouTube Data API • Most Popular Indonesia", context
 
 def safe_text(value: str, limit=180) -> str:
     value = re.sub(r"\s+", " ", str(value or "")).strip()
@@ -144,8 +121,10 @@ def choose_topic(trend: str, niche: str, headlines: list[str]) -> tuple[str, str
     if SAFE_BLOCK.search(trend):
         trend = FALLBACK_TOPICS[datetime.now(ZoneInfo("Asia/Jakarta")).timetuple().tm_yday % len(FALLBACK_TOPICS)]
     brief = (
-        f"Niche channel: {niche}. Sinyal pencarian Indonesia: {trend}. "
-        "Buat satu video explainer original yang relevan dengan sinyal tersebut. "
+        f"Niche channel: {niche}. Sinyal tren YouTube Indonesia: {trend}. "
+        "Gunakan tren YouTube hanya untuk membaca minat penonton, bukan meniru judul atau isi video. " +
+        "Pilih ide edukatif original lintas teknologi, sains, sejarah, gaming, budaya pop, dan hal sehari-hari. " +
+        "Hindari berita pertandingan, skor, selebritas, dan topik sesaat kecuali diminta khusus. "
         "Jangan merangkum atau menyalin berita, jangan mengarang kejadian terkini, "
         "angka, kutipan, atau klaim ilmiah spesifik. Pilih penjelasan latar belakang "
         "yang stabil dan aman. Jika topik tidak cocok untuk niche, ubah menjadi "
@@ -384,7 +363,7 @@ ScaledBorderAndShadow: yes
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Default,DejaVu Sans,38,&H00FFFFFF,&H0000FFFF,&H00101420,&HAA101420,-1,0,0,0,100,100,0,0,1,3,1,2,52,52,160,1
+Style: Default,DejaVu Sans,46,&H00FFFFFF,&H0000FFFF,&H00101420,&HCC101420,-1,0,0,0,100,100,0,0,1,4,2,2,38,38,190,1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
@@ -394,7 +373,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     for beat, duration in zip(plan.get("beats", []), beat_durations):
         narration = safe_text(beat.get("narration") or beat.get("caption"), 1100)
         words = narration.split()
-        chunks = [" ".join(words[i:i+9]) for i in range(0, len(words), 9)] or [safe_text(beat.get("caption"))]
+        chunks = [" ".join(words[i:i+5]) for i in range(0, len(words), 5)] or [safe_text(beat.get("caption"))]
         weights = [max(1, len(x.split())) for x in chunks]
         total = sum(weights) or 1
         local = cursor
