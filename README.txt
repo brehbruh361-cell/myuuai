@@ -1,35 +1,39 @@
-MYUUAI - BUILD UPDATE
+MYUUAI - AI ANIMATION STORY STUDIO
 
-FILES
-- index.html: dashboard
+CORE FILES
+- index.html: responsive MyuuAI dashboard
+- myuuai-control-center.js: health, story-memory and quality-status panel
 - worker.js: Cloudflare Worker backend
-- wrangler.toml: Worker configuration
+- scripts/autopilot.py: free-first 2D stickman episodic story renderer
+- .github/workflows/autopilot.yml: daily/manual YouTube autopilot
+- .github/workflows/validate.yml: syntax and offline render validation
 
-IMPORTANT SECURITY
+FREE-FIRST AUTOPILOT
+- Original Story Universe selection; the story plot is not selected from Google Trends.
+- Ten-episode story arcs with persistent Raka/Biru/Merah Character Bible and recap.
+- Workers AI story planning with an offline local-story fallback.
+- Piper Indonesian TTS with eSpeak fallback, local stickman keyframes, FFmpeg camera movement and subtitles.
+- Scene retry and local ffprobe Quality Inspector before upload.
+- No Magic Hour or ElevenLabs calls in the daily autopilot workflow.
+
+IMPORTANT LIMITS
+The result is 2D stickman motion-graphics with camera movement, not yet fully rigged character animation or text-to-video diffusion. Workers AI, GitHub Actions and YouTube still have their own availability and usage limits. "Free-first" does not mean unlimited.
+
+SECURITY
 Never put provider API keys in index.html, GitHub Pages source, or browser settings.
-Store keys in Cloudflare Worker > Settings > Variables and Secrets.
+Store API keys and tokens as Cloudflare Worker secrets.
+APP_ACCESS_TOKEN in Cloudflare must match the GitHub Actions secret MYUUAI_ACCESS_TOKEN and the app's Access Token setting.
+The browser UI never displays provider secrets.
 
-MAGIC HOUR MULTI-KEY
-Recommended secret:
-Name: MAGIC_HOUR_API_KEYS
-Value: paste multiple Magic Hour API keys separated by commas or new lines.
-
-Legacy compatibility:
-MAGIC_HOUR_API_KEY is still supported as a single/backup key.
-The Worker tries another configured key when a key returns 401, 402, 429, or a provider server error.
-Multiple keys do not combine credits across separate accounts unless the provider itself allows it.
-
-OTHER SECRETS
-- ELEVENLABS_API_KEY (optional, sound effects)
-- APP_ACCESS_TOKEN (optional but recommended; if configured, enter the same token in MyuuAI Settings)
+MEDIA PROVIDERS
+MAGIC_HOUR_API_KEYS supports multiple Magic Hour keys for manual Image/Video/Voice/Music Studio calls. It does not turn their credits into free credits.
+MAGIC_HOUR_API_KEY remains supported as a legacy single key.
+ELEVENLABS_API_KEY is optional for manual Sound Effects.
+Workers AI binding AI is required for story planning and automatic subtitles.
 
 DEPLOY
-1. Upload index.html to the frontend hosting used by the project.
-2. Upload worker.js and wrangler.toml to the Cloudflare Worker project.
-3. In Cloudflare Worker Settings > Variables and Secrets, add the secrets above.
-4. Keep the Workers AI binding named AI in wrangler.toml for automatic subtitles.
-5. Deploy the Worker, then open MyuuAI > Settings > Periksa Koneksi.
-
-VIDEO QUALITY
-The new Low / Medium / High / Ultra selector adds visual-detail guidance to the video prompt.
-Actual render resolution and model availability remain controlled by the selected video model and provider plan.
+Deploy the latest main branch to the existing Cloudflare Worker with the DB D1 and AI bindings.
+Apply migrations 0001_autopilot.sql and 0002_skill_radar.sql.
+Set the secrets described in FREE_AUTOPILOT_SETUP.md.
+Open MyuuAI > Settings > Periksa Koneksi, then use Autopilot Control Center to monitor system health.
+Do not enable autopilot until YouTube is connected and you have selected the desired upload privacy.
