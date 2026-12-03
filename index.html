@@ -227,6 +227,7 @@ details.final-prompt pre{white-space:pre-wrap;background:#0d0c1d;border:1px soli
 <div class="nav-label">MANAGEMENT</div>
 <button class="nav" data-page="gallery"><span class="ico" aria-hidden="true">▦</span>Project Gallery</button>
 <button class="nav" data-page="projects"><span class="ico" aria-hidden="true">▣</span>Projects</button>
+<button class="nav" data-page="controlCenter"><span class="ico" aria-hidden="true">🛡</span>Autopilot Control Center</button>
 <button class="nav" data-page="settings"><span class="ico" aria-hidden="true">⚙</span>Settings</button>
 </nav>
 <div class="sidebar-foot">✦ MYUUAI STUDIO<br><span id="activeProjectLabel">Project: Belum ada</span></div>
@@ -829,6 +830,44 @@ details.final-prompt pre{white-space:pre-wrap;background:#0d0c1d;border:1px soli
   <div id="skillCatalog" class="muted">Katalog skill akan muncul di sini.</div>
 </section>
 
+<!-- AUTOPILOT CONTROL CENTER -->
+<section class="page" id="controlCenter">
+<h1>Autopilot <span class="gradient">Control Center</span></h1>
+<p class="muted">Panel pemantauan produksi cerita stickman MyuuAI. Pemeriksaan status tidak menjalankan generator berbayar atau menghabiskan kredit.</p>
+<div class="toolbar">
+<button class="btn primary" id="mcRefresh">↻ Periksa Semua Sistem</button>
+<button class="btn secondary" id="mcOpenActions">Buka GitHub Actions</button>
+<button class="btn secondary" id="mcGoSettings">Pengaturan Worker</button>
+</div>
+<div class="section-head"><h2>Kesehatan Sistem</h2><div class="muted" id="mcCheckedAt">Belum diperiksa.</div></div>
+<div class="cards stats">
+<div class="card static"><div class="muted">Cloudflare Worker</div><h2 id="mcWorker">Belum dicek</h2><div class="muted" id="mcWorkerDetail">API backend</div></div>
+<div class="card static"><div class="muted">Database D1</div><h2 id="mcD1">Belum dicek</h2><div class="muted">Memori episode & antrean</div></div>
+<div class="card static"><div class="muted">Workers AI</div><h2 id="mcAI">Belum dicek</h2><div class="muted">Naskah & storyboard</div></div>
+<div class="card static"><div class="muted">YouTube</div><h2 id="mcYouTube">Belum dicek</h2><div class="muted" id="mcYouTubeDetail">Koneksi akun</div></div>
+</div>
+<div class="section-head"><h2>Generator & Fallback</h2></div>
+<div class="panel">
+<div id="mcGeneratorStatus" class="service-list">Belum ada hasil pemeriksaan.</div>
+<div class="notice">Autopilot Free-first memakai Workers AI, TTS lokal Piper/eSpeak, gambar stickman lokal, dan FFmpeg. Magic Hour/ElevenLabs hanya untuk studio manual; status key provider tidak berarti autopilot gratis memakainya.</div>
+</div>
+<div class="section-head"><h2>Story Universe & Character Memory</h2></div>
+<div class="panel">
+<div class="grid2">
+<div><div class="muted">Serial aktif terakhir</div><h2 id="mcSeriesTitle">Belum ada data serial.</h2><div class="muted" id="mcEpisodeProgress">Menunggu episode pertama.</div></div>
+<div><div class="muted">Pemeriksaan video terakhir</div><h2 id="mcQualityStatus">Belum tersedia</h2><div class="muted" id="mcQualityDetail">Laporan QC muncul setelah pipeline terbaru selesai.</div></div>
+</div>
+<div class="divider"></div>
+<div class="muted">Character Bible / memori kontinuitas</div>
+<p id="mcCharacterBible" style="white-space:pre-wrap">Belum ada character bible tersimpan.</p>
+<div class="muted">Ringkasan kejadian episode terakhir</div>
+<p id="mcRecap" style="white-space:pre-wrap">Belum ada ringkasan cerita.</p>
+<p id="mcLastVideo" class="muted"></p>
+</div>
+<div class="section-head"><h2>Riwayat Autopilot</h2></div>
+<div class="panel"><div id="mcJobs" class="empty">Belum ada riwayat yang dimuat.</div></div>
+</section>
+
 <!-- SETTINGS -->
 <section class="page" id="settings">
 <h1>Studio <span class="gradient">Settings</span></h1>
@@ -987,7 +1026,7 @@ function updateStats(){
 }
 
 /* ---------- NAVIGATION ---------- */
-const TITLES={dashboard:"Dashboard",image:"Image Studio",video:"Video Studio",clips:"Clip Studio",subtitles:"Subtitle Otomatis",audio:"Voice & Audio Studio",characters:"Character Studio",story:"Story & Episode",prompt:"Prompt Builder",aiStudio:"AI Content Lab",vox:"Vox Auto Producer",trendRadar:"Trend Radar",gallery:"Project Gallery",projects:"Projects",settings:"Settings"};
+const TITLES={dashboard:"Dashboard",image:"Image Studio",video:"Video Studio",clips:"Clip Studio",subtitles:"Subtitle Otomatis",audio:"Voice & Audio Studio",characters:"Character Studio",story:"Story & Episode",prompt:"Prompt Builder",aiStudio:"AI Content Lab",vox:"Vox Auto Producer",trendRadar:"Trend Radar",gallery:"Project Gallery",projects:"Projects",controlCenter:"Autopilot Control Center",settings:"Settings"};
 function setSidebar(open){
  $("sidebar").classList.toggle("open",open);$("backdrop").classList.toggle("open",open);$("menuBtn").setAttribute("aria-expanded",String(open));
 }
@@ -2535,5 +2574,6 @@ resumePendingJobs();
 })();
 </script>
 
+<script src="myuuai-control-center.js"></script>
 </body>
 </html>

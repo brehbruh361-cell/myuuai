@@ -21,6 +21,7 @@ jobs:
         run: |
           node --check worker.js
           node --check youtube-oauth.js
+          node --check myuuai-control-center.js
       - name: Check daily job ID validators
         run: |
           grep -Fq 'if (!/^\d{4}-\d{2}-\d{2}$/.test(day))' worker.js
@@ -28,6 +29,9 @@ jobs:
       - name: Check autopilot Python syntax and free-only boundary
         run: |
           python -m py_compile scripts/autopilot.py
+          grep -Fq 'def inspect_video' scripts/autopilot.py
+          grep -Fq 'quality_report' scripts/autopilot.py
+          grep -Fq 'Cerita orisinal MyuuAI • tanpa tren' scripts/autopilot.py
           grep -Fq 'Secret GitHub MYUUAI_ACCESS_TOKEN belum diisi' scripts/autopilot.py
           grep -Fq 'Salinan video disimpan sebagai artifact' scripts/autopilot.py
           if grep -Eiq 'MAGIC_HOUR_API_KEY|api\.magichour\.ai|ELEVENLABS_API_KEY|/api/(video|image|voice|music|sfx)' scripts/autopilot.py; then
