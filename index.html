@@ -222,6 +222,7 @@ details.final-prompt pre{white-space:pre-wrap;background:#0d0c1d;border:1px soli
 <button class="nav" data-page="story"><span class="ico" aria-hidden="true">▤</span>Story &amp; Episode</button>
 <button class="nav" data-page="prompt"><span class="ico" aria-hidden="true">✧</span>Prompt Builder</button>
 <button class="nav" data-page="aiStudio"><span class="ico" aria-hidden="true">✦</span>AI Content Lab</button>
+<button class="nav" data-page="trendRadar"><span class="ico" aria-hidden="true">↗</span>Trend Radar</button>
 <div class="nav-label">MANAGEMENT</div>
 <button class="nav" data-page="gallery"><span class="ico" aria-hidden="true">▦</span>Project Gallery</button>
 <button class="nav" data-page="projects"><span class="ico" aria-hidden="true">▣</span>Projects</button>
@@ -759,6 +760,21 @@ details.final-prompt pre{white-space:pre-wrap;background:#0d0c1d;border:1px soli
 </div>
 </section>
 
+<!-- TREND RADAR -->
+<section class="page" id="trendRadar">
+<h1>Trend <span class="gradient">Radar</span></h1>
+<p class="muted">Membaca topik yang sedang naik di Google Trends Indonesia, lalu AI mengubahnya menjadi ide Shorts original. Ini bukan ranking trending YouTube.</p>
+<div class="panel">
+ <button class="btn primary" id="runTrendRadar">↗ Analisis tren terbaru</button>
+ <p class="notice" id="trendStatus">Sumber: Google Trends Indonesia RSS. Perlu koneksi internet dan Workers AI.</p>
+ <div id="trendTopics" class="muted"></div>
+</div>
+<div class="panel">
+ <div class="section-head"><h2>Rekomendasi AI</h2><button class="btn secondary" id="copyTrend">Salin analisis</button></div>
+ <pre id="trendAnalysis" style="white-space:pre-wrap;overflow-wrap:anywhere;background:#0d0b1c;border:1px solid var(--line);border-radius:10px;padding:14px;min-height:160px;color:var(--white)">Tekan Analisis tren terbaru.</pre>
+</div>
+</section>
+
 <!-- SETTINGS -->
 <section class="page" id="settings">
 <h1>Studio <span class="gradient">Settings</span></h1>
@@ -917,7 +933,7 @@ function updateStats(){
 }
 
 /* ---------- NAVIGATION ---------- */
-const TITLES={dashboard:"Dashboard",image:"Image Studio",video:"Video Studio",clips:"Clip Studio",subtitles:"Subtitle Otomatis",audio:"Voice & Audio Studio",characters:"Character Studio",story:"Story & Episode",prompt:"Prompt Builder",aiStudio:"AI Content Lab",gallery:"Project Gallery",projects:"Projects",settings:"Settings"};
+const TITLES={dashboard:"Dashboard",image:"Image Studio",video:"Video Studio",clips:"Clip Studio",subtitles:"Subtitle Otomatis",audio:"Voice & Audio Studio",characters:"Character Studio",story:"Story & Episode",prompt:"Prompt Builder",aiStudio:"AI Content Lab",trendRadar:"Trend Radar",gallery:"Project Gallery",projects:"Projects",settings:"Settings"};
 function setSidebar(open){
  $("sidebar").classList.toggle("open",open);$("backdrop").classList.toggle("open",open);$("menuBtn").setAttribute("aria-expanded",String(open));
 }
@@ -1973,6 +1989,24 @@ resumePendingJobs();
  $("ytCheck").onclick=async()=>{try{const r=await fetch(base()+"/api/youtube/status");const d=await r.json();status(d.connected?"Akun YouTube sudah terhubung.":d.configured?"Belum login YouTube.":"Belum konfigurasi Google OAuth di Cloudflare.")}catch(e){status("Gagal cek: "+e.message)}};
  $("ytUpload").onclick=async()=>{try{const f=$("ytVideo").files[0];if(!f)throw Error("Pilih video dulu.");const fd=new FormData();fd.append("video",f);fd.append("title",$("ytTitle").value);fd.append("description",$("ytDesc").value);fd.append("privacyStatus",$("ytPrivacy").value);status("Mengunggah video... jangan tutup halaman.");const r=await fetch(base()+"/api/youtube/upload",{method:"POST",body:fd});const d=await r.json();if(!r.ok||!d.success)throw Error(d.error||"Upload gagal.");$("ytResult").innerHTML="Berhasil: <a target=_blank rel=noopener href="+JSON.stringify(d.url)+">"+d.url+"</a>";status("Upload selesai.")}catch(e){status(e.message)}};
 
+
+ const runTrend=$("runTrendRadar");
+ if(runTrend)runTrend.onclick=async()=>{
+  const status=$("trendStatus"),out=$("trendAnalysis"),topics=$("trendTopics");
+  try{
+   runTrend.disabled=true;status.textContent="Mengambil topik tren Indonesia...";
+   out.textContent="AI sedang menganalisis...";
+   const base=(($("workerUrl")?.value||"").trim().replace(/\\/+$/,""));
+   const r=await fetch(base+"/api/trends");
+   const d=await r.json();if(!r.ok||!d.success)throw Error(d.error||"Analisis tren gagal.");
+   status.textContent="Sumber: "+d.source+" • Diperiksa "+new Date(d.checked_at).toLocaleString();
+   topics.innerHTML="<b>Topik yang terdeteksi:</b><ul>"+d.topics.map(x=>"<li>"+String(x.title).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))+(x.traffic?" — "+x.traffic:"")+"</li>").join("")+"</ul>";
+   out.textContent=d.analysis||"Tidak ada analisis.";
+  }catch(e){status.textContent=e.message;out.textContent="Trend Radar belum berhasil."}
+  finally{runTrend.disabled=false}
+ };
+ const copyTrend=$("copyTrend");
+ if(copyTrend)copyTrend.onclick=async()=>{try{await navigator.clipboard.writeText($("trendAnalysis").textContent);toast("Analisis tren disalin.","success")}catch(e){toast("Gagal menyalin.","error")}};
  const runAI=$("runAIContent");
  if(runAI)runAI.onclick=async()=>{
   const out=$("aiContentOutput"),status=$("aiContentStatus");
