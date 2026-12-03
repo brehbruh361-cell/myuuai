@@ -2378,6 +2378,16 @@ resumePendingJobs();
    ctx.fillStyle="#a69a82";ctx.fillRect(34,1220,652,5);
    ctx.fillStyle="#8a55e9";ctx.fillRect(34,1220,652*Math.min(1,time/duration),5);
    ctx.fillStyle="#655c4b";ctx.font="500 13px system-ui";ctx.fillText("ORIGINAL STORY  •  "+Math.round(time)+"s",38,1250);
+   const subtitleItems=[];
+   plan.beats.forEach((part,partIndex)=>{
+    const sentences=String(part.narration||part.caption||"").match(/[^.!?。！？]+[.!?。！？]?/g)||[String(part.narration||part.caption||"")];
+    const clean=sentences.map(x=>x.trim()).filter(Boolean);
+    const weights=clean.map(x=>(x.match(/\\S+/g)||[]).length),total=weights.reduce((a,b)=>a+b,0)||1;
+    const partStart=partIndex?sceneEnds[partIndex-1]:0,partEnd=sceneEnds[partIndex];let local=partStart;
+    clean.forEach((sentence,j)=>{const end=j===clean.length-1?partEnd:local+(partEnd-partStart)*(weights[j]/total);subtitleItems.push({start:local,end,text:sentence});local=end});
+   });
+   const subtitle=subtitleItems.find(x=>time>=x.start&&time<x.end);
+   if(subtitle){ctx.fillStyle="rgba(20,18,28,.9)";ctx.fillRect(36,1150,648,86);ctx.fillStyle="#fff";ctx.font="700 22px system-ui";ctx.textAlign="center";drawWrapped(ctx,subtitle.text,58,1183,604,27,2);ctx.textAlign="left"}
    const fade=Math.min(1,progress*7,(1-progress)*7);
    if(fade<1){ctx.fillStyle="rgba(238,226,200,"+(1-fade)+")";ctx.fillRect(0,0,720,1280)}
   };
