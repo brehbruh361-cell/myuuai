@@ -1960,7 +1960,7 @@ resumePendingJobs();
 </script>
 
 <style>
-#ytDock{position:fixed;right:14px;bottom:14px;z-index:9999;width:min(360px,calc(100vw - 28px));max-height:calc(100dvh - 110px);overflow-y:auto;overscroll-behavior:contain;background:#17142c;border:1px solid #7654bd;border-radius:16px;padding:14px;box-shadow:0 12px 40px #0009;color:#f6f2ff;font:14px system-ui}#ytDock[hidden]{display:none!important}#ytDockHead{display:flex;align-items:center;justify-content:space-between;gap:10px;position:sticky;top:-14px;margin:-14px -14px 10px;padding:12px 14px;background:#17142c;border-bottom:1px solid #40365e;border-radius:16px 16px 0 0;z-index:2}#ytDockHead h3{margin:0}#ytClose{font-size:22px;line-height:1;padding:5px 10px;background:#30264b!important}#ytReopen{position:fixed;right:14px;bottom:18px;z-index:10000;border:0;border-radius:999px;padding:12px 16px;background:#8958e8;color:#fff;font-weight:700;box-shadow:0 8px 24px #0009}#ytReopen[hidden]{display:none!important}
+#ytDock{position:fixed;right:14px;bottom:14px;z-index:2147483000;isolation:isolate;pointer-events:auto;width:min(360px,calc(100vw - 28px));max-height:calc(100dvh - 110px);overflow-y:auto;overscroll-behavior:contain;background:#17142c;border:1px solid #7654bd;border-radius:16px;padding:14px;box-shadow:0 12px 40px #0009;color:#f6f2ff;font:14px system-ui}#ytDock[hidden]{display:none!important}#ytDockHead{display:flex;align-items:center;justify-content:space-between;gap:10px;position:sticky;top:-14px;margin:-14px -14px 10px;padding:12px 14px;background:#17142c;border-bottom:1px solid #40365e;border-radius:16px 16px 0 0;z-index:2}#ytDockHead h3{margin:0}#ytClose{position:relative;z-index:2147483647;pointer-events:auto;touch-action:manipulation;cursor:pointer;font-size:22px;line-height:1;padding:8px 13px;background:#30264b!important}#ytReopen{position:fixed;right:14px;bottom:18px;z-index:10000;border:0;border-radius:999px;padding:12px 16px;background:#8958e8;color:#fff;font-weight:700;box-shadow:0 8px 24px #0009}#ytReopen[hidden]{display:none!important}
 #ytDock h3{margin:0 0 8px;font-size:16px}#ytDock input,#ytDock textarea,#ytDock select{width:100%;margin:5px 0 9px;padding:9px;border:1px solid #51456f;border-radius:8px;background:#0d0b1c;color:#fff}
 #ytDock button{border:0;border-radius:9px;padding:10px 12px;margin:3px 3px 3px 0;background:#8958e8;color:white;font-weight:700}#ytDock small{color:#bdb4d5}#ytDockStatus{font-size:12px;color:#bdb4d5;margin:6px 0}
 </style>
@@ -1983,6 +1983,8 @@ resumePendingJobs();
  const dock=$("ytDock"),reopen=document.createElement("button");reopen.id="ytReopen";reopen.type="button";reopen.textContent="▶ YouTube Studio";reopen.hidden=true;document.body.appendChild(reopen);
  $("ytClose").onclick=()=>{dock.hidden=true;reopen.hidden=false};
  reopen.onclick=()=>{dock.hidden=false;reopen.hidden=true};
+ // Capture close taps before other page handlers/overlays can swallow them.
+ document.addEventListener("click",e=>{const b=e.target&&e.target.closest?e.target.closest("#ytClose"):null;if(!b)return;e.preventDefault();e.stopPropagation();dock.hidden=true;reopen.hidden=false;},true);
  const status=t=>$("ytDockStatus").textContent=t;
  const base=()=>{const v=($("workerUrl")?.value||"").trim().replace(/\/+$/,"");if(!v)throw Error("Isi Worker URL di Settings dulu.");return v};
  $("ytLogin").onclick=()=>{try{location.href=base()+"/api/youtube/login"}catch(e){status(e.message)}};
