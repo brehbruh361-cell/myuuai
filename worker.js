@@ -674,10 +674,15 @@ export default {
         if (env.DB) {
           try {
             const row = await env.DB.prepare("SELECT enabled FROM autopilot_settings WHERE id='main'").first();
-            autopilot_db = Boolean(row);
-            if (!row) autopilot_db_error = "Tabel autopilot_settings belum berisi baris utama. Terapkan migrasi 0001_autopilot.sql.";
+            if (!row) {
+              autopilot_db_error = "Tabel autopilot_settings belum berisi baris utama. Terapkan migrasi 0001_autopilot.sql.";
+            } else {
+              await env.DB.prepare("SELECT id FROM autopilot_jobs LIMIT 1").first();
+              await env.DB.prepare("SELECT id FROM youtube_tokens LIMIT 1").first();
+              autopilot_db = true;
+            }
           } catch (error) {
-            autopilot_db_error = "Tabel Autopilot belum tersedia. Terapkan migrasi 0001_autopilot.sql.";
+            autopilot_db_error = "Tabel D1 Autopilot atau YouTube belum lengkap. Terapkan migrasi 0001_autopilot.sql.";
           }
         } else {
           autopilot_db_error = "Binding D1 bernama DB belum tersedia.";
