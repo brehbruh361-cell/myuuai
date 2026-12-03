@@ -17,6 +17,30 @@ const TEXT_MODELS = {
   "gpt-oss": "@cf/openai/gpt-oss-20b",
 };
 
+
+async function researchTrends(env) {
+  if (!env.AI) throw new HttpError(501, "Workers AI binding AI belum tersedia.");
+  const feedUrl = "https://trends.google.com/trending/rss?geo=ID";
+  const response = await fetch(feedUrl, { headers: { "User-Agent": "MyuuAI-TrendRadar/1.0" } });
+  if (!response.ok) throw new HttpError(502, "Feed tren Indonesia tidak dapat diakses saat ini.");
+  const xml = await response.text();
+  const items = [...xml.matchAll(/<item>([\\s\\S]*?)<\\/item>/gi)].slice(0, 25).map(m => {
+    const block = m[1];
+    const get = tag => {
+      const hit = block.match(new RegExp("<" + tag + "(?:\\\\s[^>]*)?>([\\\\s\\S]*?)<\\\\/" + tag + ">", "i"));
+      return hit ? hit[1].replace(/<!\\[CDATA\\[|\\]\\]>/g, "").replace(/<[^>]+>/g, "").replace(/&amp;/g, "&").replace(/&quot;/g, '"').trim() : "";
+    };
+    return { title: get("title"), traffic: get("ht:approx_traffic"), published: get("pubDate"), link: get("link") };
+  }).filter(x => x.title);
+  if (!items.length) throw new HttpError(502, "Feed tren belum mengembalikan topik.");
+  const prompt = [
+    { role: "system", content: "Kamu analis tren konten untuk kreator YouTube Shorts Indonesia. Nilai kecocokan topik untuk konten video pendek donghua, drama mini, misteri, komedi, dan storytelling. Jangan menyebut data sebagai tren YouTube karena sumbernya Google Trends. Jangan menjanjikan viral. Berikan 5 ide adaptasi yang orisinal, hook, sudut cerita, dan alasan relevansi. Bedakan fakta feed dengan interpretasi." },
+    { role: "user", content: "Berikut topik Google Trends Indonesia yang sedang naik. Analisis dan urutkan yang paling bisa diadaptasi menjadi Shorts original.\n" + JSON.stringify(items) }
+  ];
+  const result = await env.AI.run(TEXT_MODELS["llama-large"], { messages: prompt, max_tokens: 1800 });
+  return { success: true, source: "Google Trends Indonesia RSS", checked_at: new Date().toISOString(), topics: items, analysis: result?.response || result?.choices?.[0]?.message?.content || "" };
+}
+
 async function generateAIContent(request, env) {
   if (!env.AI) throw new HttpError(501, "Workers AI binding AI belum tersedia.", "ai_binding_missing");
   const body = await request.json().catch(() => null);
@@ -401,6 +425,7 @@ export default {
       if (path.startsWith("/api/youtube/")) { const yt = await handleYouTube(request, env, path); if (yt) { const h = new Headers(yt.headers); for (const [k,v] of Object.entries(cors)) h.set(k,v); return new Response(yt.body,{status:yt.status,headers:h}); } }
       checkAuth(request, env);
       const post = request.method === "POST";
+      if (!post && path === "/api/trends") return json(await researchTrends(env), 200, cors);
       if (post && path === "/api/ai/generate") return json(await generateAIContent(request, env), 200, cors);
       if (post && path === "/api/video") return json(await createVideo(request, env), 200, cors);
       if (post && path === "/api/image") return json(await createImage(request, env), 200, cors);
