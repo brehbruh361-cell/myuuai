@@ -2025,6 +2025,14 @@ resumePendingJobs();
  <button id="ytLogin">Login Google / YouTube</button>
  <button id="ytCheck">Cek status</button>
  <hr style="border-color:#40365e">
+ <h3>MyuuAI Autopilot · Free-first</h3>
+ <small>1 video Shorts per hari. Tidak memakai kredit Magic Hour. Produksi berupa motion-graphics, ilustrasi berlisensi, narasi offline, dan subtitle.</small>
+ <label>Niche / tema channel</label><input id="apNiche" maxlength="300" value="animasi explainer edukatif" placeholder="Contoh: animasi explainer edukatif">
+ <label>Privasi upload otomatis</label><select id="apPrivacy"><option value="private">Private (aman)</option><option value="unlisted">Unlisted</option><option value="public">Public</option></select>
+ <label style="display:flex;align-items:center;gap:8px"><input id="apEnabled" type="checkbox" style="width:auto;margin:0"> Aktifkan autopilot harian</label>
+ <button id="apSave" type="button">Simpan Pengaturan Autopilot</button>
+ <small id="apStatus" aria-live="polite">Memeriksa pengaturan autopilot...</small>
+ <hr style="border-color:#40365e">
  <label>Judul video</label><input id="ytTitle" maxlength="100" placeholder="Judul video">
  <label>Deskripsi</label><textarea id="ytDesc" rows="2" placeholder="Deskripsi video"></textarea>
  <label>Privasi</label><select id="ytPrivacy"><option value="private">Private</option><option value="unlisted">Unlisted</option><option value="public">Public</option></select>
@@ -2056,7 +2064,41 @@ resumePendingJobs();
  const base=()=>{const v=($("workerUrl")?.value||"").trim().replace(/\/+$/,"");if(!v)throw Error("Isi Worker URL di Settings dulu.");return v};
  $("ytLogin").onclick=()=>{try{location.href=base()+"/api/youtube/login"}catch(e){status(e.message)}};
  $("ytCheck").onclick=async()=>{try{const r=await fetch(base()+"/api/youtube/status");const d=await r.json();status(d.connected?"Akun YouTube sudah terhubung.":d.configured?"Belum login YouTube.":"Belum konfigurasi Google OAuth di Cloudflare.")}catch(e){status("Gagal cek: "+e.message)}};
- $("ytUpload").onclick=async()=>{try{const f=$("ytVideo").files[0];if(!f)throw Error("Pilih video dulu.");const fd=new FormData();fd.append("video",f);fd.append("title",$("ytTitle").value);fd.append("description",$("ytDesc").value);fd.append("privacyStatus",$("ytPrivacy").value);status("Mengunggah video... jangan tutup halaman.");const r=await fetch(base()+"/api/youtube/upload",{method:"POST",body:fd});const d=await r.json();if(!r.ok||!d.success)throw Error(d.error||"Upload gagal.");$("ytResult").innerHTML="Berhasil: <a target=_blank rel=noopener href="+JSON.stringify(d.url)+">"+d.url+"</a>";status("Upload selesai.")}catch(e){status(e.message)}};
+ const apStatus=t=>{const el=$("apStatus");if(el)el.textContent=t};
+ async function apRequest(method,body){
+  const token=($("accessToken")?.value||"").trim();
+  const headers=token?{"X-MyuuAI-Token":token}:{};
+  if(body){headers["Content-Type"]="application/json"}
+  const r=await fetch(base()+"/api/autopilot/settings",{method,headers,...(body?{body:JSON.stringify(body)}:{})});
+  const d=await r.json().catch(()=>({}));
+  if(!r.ok||!d.success)throw Error(d.error||"Tidak bisa membaca pengaturan Autopilot.");
+  return d;
+ }
+ async function loadAutopilot(){
+  try{
+   const d=await apRequest("GET");
+   const a=d.settings||{};
+   $("apEnabled").checked=!!a.enabled;
+   $("apNiche").value=a.niche||"animasi explainer edukatif";
+   $("apPrivacy").value=a.privacy_status||"private";
+   const last=(d.recent_jobs||[])[0];
+   apStatus(last?("Status terakhir: "+last.status+(last.error?" · "+last.error:"")):"Belum ada video yang diproses.");
+  }catch(e){apStatus("Belum siap: "+e.message)}
+ }
+ $("apSave").onclick=async()=>{
+  const b=$("apSave");b.disabled=true;apStatus("Menyimpan pengaturan...");
+  try{
+   const d=await apRequest("POST",{
+    enabled:$("apEnabled").checked,
+    niche:$("apNiche").value.trim()||"animasi explainer edukatif",
+    privacy_status:$("apPrivacy").value
+   });
+   apStatus("Tersimpan. Autopilot "+(d.settings.enabled?"AKTIF":"NONAKTIF")+" · 1 Shorts per hari.");
+  }catch(e){apStatus("Gagal simpan: "+e.message)}
+  finally{b.disabled=false}
+ };
+ loadAutopilot();
+ $("ytUpload").onclick=async()=>{try{const f=$("ytVideo").files[0];if(!f)throw Error("Pilih video dulu.");const fd=new FormData();fd.append("video",f);fd.append("title",$("ytTitle").value);fd.append("description",$("ytDesc").value);fd.append("privacyStatus",$("ytPrivacy").value);const token=($("accessToken")?.value||"").trim();status("Mengunggah video... jangan tutup halaman.");const r=await fetch(base()+"/api/youtube/upload",{method:"POST",headers:token?{"X-MyuuAI-Token":token}:{},body:fd});const d=await r.json();if(!r.ok||!d.success)throw Error(d.error||"Upload gagal.");$("ytResult").innerHTML="Berhasil: <a target=_blank rel=noopener href="+JSON.stringify(d.url)+">"+d.url+"</a>";status("Upload selesai.")}catch(e){status(e.message)}};
 
 
  const copyTrend=$("copyTrend");
