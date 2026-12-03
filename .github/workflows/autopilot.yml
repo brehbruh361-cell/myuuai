@@ -1,0 +1,46 @@
+name: MyuuAI Free Autopilot
+
+on:
+  schedule:
+    - cron: "0 3 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: myuuai-free-autopilot
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  make-short:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      MYUUAI_WORKER_URL: ${{ vars.MYUUAI_WORKER_URL || 'https://muhmusin13.workers.dev' }}
+      MYUUAI_ACCESS_TOKEN: ${{ secrets.MYUUAI_ACCESS_TOKEN }}
+    steps:
+      - name: Checkout MyuuAI
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install free rendering tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg fonts-dejavu-core espeak-ng
+          python -m pip install --upgrade pip
+          python -m pip install requests pillow piper-tts
+
+      - name: Verify renderer
+        run: |
+          python --version
+          ffmpeg -version | head -n 1
+          python -c "import requests, PIL; print('Python dependencies OK')"
+
+      - name: Run daily autopilot
+        run: python scripts/autopilot.py
