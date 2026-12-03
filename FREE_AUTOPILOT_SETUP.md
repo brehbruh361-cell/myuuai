@@ -38,6 +38,8 @@ GitHub repository > Settings > Secrets and variables > Actions > New repository 
 
 Never put this secret in source code, a public variable, or a chat message.
 
+Also open MyuuAI > Settings, paste the same value into the app's **Access Token** field, and save settings. This lets the dashboard read and save protected autopilot settings.
+
 Optional repository variable:
 - `MYUUAI_WORKER_URL` = the actual Worker URL, for example `https://muhmusin13.workers.dev`.
 
