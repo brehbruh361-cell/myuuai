@@ -21,6 +21,10 @@ jobs:
         run: |
           node --check worker.js
           node --check youtube-oauth.js
+      - name: Check daily job ID validators
+        run: |
+          grep -Fq 'if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(day))' worker.js
+          grep -Fq 'if (!/^daily-\\d{4}-\\d{2}-\\d{2}$/.test(id) || !status)' worker.js
       - name: Check autopilot Python syntax
         run: python -m py_compile scripts/autopilot.py
       - name: Parse JavaScript in dashboard script blocks
