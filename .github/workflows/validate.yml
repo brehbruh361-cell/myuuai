@@ -38,7 +38,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y ffmpeg fonts-dejavu-core espeak-ng
-          python -m pip install requests pillow
+          python -m pip install -r requirements-autopilot.txt
       - name: Render a sample motion-graphics Short offline
         run: |
           python - <<'PY'
