@@ -669,6 +669,19 @@ export default {
     const path = url.pathname.replace(/\/+$/, "") || "/";
     try {
       if (path === "/api/health") {
+        let autopilot_db = false;
+        let autopilot_db_error = null;
+        if (env.DB) {
+          try {
+            const row = await env.DB.prepare("SELECT enabled FROM autopilot_settings WHERE id='main'").first();
+            autopilot_db = Boolean(row);
+            if (!row) autopilot_db_error = "Tabel autopilot_settings belum berisi baris utama. Terapkan migrasi 0001_autopilot.sql.";
+          } catch (error) {
+            autopilot_db_error = "Tabel Autopilot belum tersedia. Terapkan migrasi 0001_autopilot.sql.";
+          }
+        } else {
+          autopilot_db_error = "Binding D1 bernama DB belum tersedia.";
+        }
         return json({
           success: true,
           name: "MyuuAI Worker",
@@ -677,7 +690,9 @@ export default {
             magic_hour_key_count: getMagicHourKeys(env).length,
             elevenlabs_sfx: Boolean(env.ELEVENLABS_API_KEY),
             workers_ai_subtitle: Boolean(env.AI),
+            autopilot_db,
           },
+          autopilot_db_error,
           auth_required: Boolean(env.APP_ACCESS_TOKEN),
         }, 200, cors);
       }
