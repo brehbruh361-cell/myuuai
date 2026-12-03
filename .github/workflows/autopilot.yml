@@ -46,11 +46,19 @@ jobs:
       - name: Run daily autopilot
         run: python scripts/autopilot.py
 
-      - name: Preserve rendered Short for review or upload retry
-        if: always()
+      - name: Keep video only when production or upload fails
+        if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: myuuai-short-${{ github.run_number }}
+          name: myuuai-failed-short-${{ github.run_number }}
           path: artifacts/*.mp4
           if-no-files-found: ignore
-          retention-days: 7
+          retention-days: 1
+
+      - name: Remove local video after successful upload
+        if: success()
+        run: |
+          if [ -d artifacts ]; then
+            rm -f artifacts/*.mp4
+            rmdir artifacts 2>/dev/null || true
+          fi
