@@ -26,7 +26,7 @@ jobs:
           import re
           html = Path("index.html").read_text(encoding="utf-8")
           blocks = re.findall(r"<script[^>]*>(.*?)</script>", html, re.S | re.I)
-          Path("/tmp/myuuai-inline.js").write_text("\\n;\\n".join(blocks), encoding="utf-8")
+          Path("/tmp/myuuai-inline.js").write_text("\n;\n".join(blocks), encoding="utf-8")
           print(f"Extracted {len(blocks)} inline script blocks")
           PY
           node --check /tmp/myuuai-inline.js
