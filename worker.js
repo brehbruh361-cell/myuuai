@@ -42,7 +42,7 @@ async function researchTrends(env) {
     if (!response.ok) throw new HttpError(response.status === 403 ? 502 : response.status, "YouTube Data API gagal: " + (data.error?.message || "Periksa API key dan YouTube Data API v3."));
     for (const video of data.items || []) {
       const duration = video.contentDetails?.duration || "";
-      const match = duration.match(/^PT(?:(\\d+)H)?(?:(\\d+)M)?(?:(\\d+)S)?$/);
+      const match = duration.match(/^PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/);
       const seconds = match ? (Number(match[1] || 0) * 3600 + Number(match[2] || 0) * 60 + Number(match[3] || 0)) : 0;
       all.push({
         id: video.id,
