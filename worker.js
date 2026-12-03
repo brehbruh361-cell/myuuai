@@ -295,7 +295,7 @@ async function claimAutopilotRun(request, env) {
   if (!env.DB) throw new HttpError(501, "Database D1 belum tersedia untuk Autopilot.");
   const body = await request.json().catch(() => ({}));
   const day = String(body.day || "");
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(day)) throw new HttpError(400, "Tanggal run harus YYYY-MM-DD.");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) throw new HttpError(400, "Tanggal run harus YYYY-MM-DD.");
   const settings = await env.DB.prepare(
     "SELECT enabled FROM autopilot_settings WHERE id='main'"
   ).first();
@@ -318,7 +318,7 @@ async function finishAutopilotRun(request, env) {
   const body = await request.json().catch(() => null);
   const id = String(body?.id || "");
   const status = body?.status === "complete" ? "complete" : body?.status === "failed" ? "failed" : "";
-  if (!/^daily-\\d{4}-\\d{2}-\\d{2}$/.test(id) || !status) throw new HttpError(400, "ID atau status job tidak valid.");
+  if (!/^daily-\d{4}-\d{2}-\d{2}$/.test(id) || !status) throw new HttpError(400, "ID atau status job tidak valid.");
   const resultText = body.result ? JSON.stringify(body.result).slice(0, 12000) : null;
   const errorText = typeof body.error === "string" ? body.error.slice(0, 2000) : null;
   const updated = await env.DB.prepare(
