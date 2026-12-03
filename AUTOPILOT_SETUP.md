@@ -20,3 +20,7 @@ The Worker requires these Cloudflare secrets:
 
 ## Current limits
 This is the persistent account-storage foundation, not the complete autonomous content pipeline. The daily scheduler, trend research, original script/video generation, quality checks, retries, and analytics feedback loop must be implemented and tested before enabling unattended public publishing. The current manual upload endpoint retains its 64 MB request limit. Keep autopilot disabled and privacy private until those stages are complete.
+
+
+## AI Content Lab
+The Worker exposes `POST /api/ai/generate` through the Workers AI binding. The dashboard offers generators for ideas, short scripts, hooks, storyboards, image prompts, video prompts, and YouTube metadata. Three selectable text models are configured in the Worker: Llama 3.2 3B, Llama 3.3 70B Fast, and OpenAI GPT-OSS 20B. Model availability and usage are subject to the Cloudflare account and current model catalog. Media generation remains on the existing Magic Hour image/video/voice/music endpoints and optional ElevenLabs SFX integration; those providers may consume credits.
