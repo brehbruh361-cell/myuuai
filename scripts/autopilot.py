@@ -281,18 +281,91 @@ def draw_scene(plan: dict, beat: dict, index: int, image_file: Path | None, out_
             image_file = None
     if not image_file or not image_file.exists():
         d = ImageDraw.Draw(canvas, "RGBA")
-        # Locally drawn cinematic 2D stickman scene: no external image API.
+        # Scene-specific local vector backgrounds: no image API or paid generator.
         mode = index % 5
-        horizon = 790
-        d.rectangle((60,430,660,920), fill=(18,25,42,255))
-        for j in range(6):
-            bx=70+j*100; bh=100+((j*47+index*29)%160)
-            d.rectangle((bx,horizon-bh,bx+72,horizon), fill=(31+j*2,43+j*2,65+j*2,255))
-            for wy in range(horizon-bh+18,horizon-12,35):
-                d.rectangle((bx+12,wy,bx+21,wy+12),fill=(*accent,110))
-                d.rectangle((bx+42,wy,bx+51,wy+12),fill=(255,255,255,75))
-        d.rectangle((60,horizon,660,920),fill=(37,43,59,255))
-        d.polygon([(360,450),(230,900),(520,900)],fill=(*accent,24))
+        scene_text = " ".join([
+            str(plan.get("title", "")),
+            str(beat.get("caption", "")),
+            str(beat.get("narration", "")),
+            str(beat.get("image_prompt", "")),
+        ]).lower()
+        if any(word in scene_text for word in ("stasiun", "kereta", "train", "platform")):
+            theme = "station"
+        elif any(word in scene_text for word in ("bayangan", "shadow", "menara jam", "clock tower")):
+            theme = "shadows"
+        elif any(word in scene_text for word in ("toko", "paket", "kasir", "shop", "store")):
+            theme = "shop"
+        elif any(word in scene_text for word in ("balapan", "lomba", "kendaraan", "langit", "race", "floating island")):
+            theme = "sky"
+        elif any(word in scene_text for word in ("pulau", "pantai", "kompas", "laut", "island", "beach")):
+            theme = "island"
+        else:
+            theme = "city"
+
+        d.rounded_rectangle((60,430,660,920),radius=28,fill=(18,25,42,255))
+        # Different environments are drawn from the selected story/scene prompt.
+        if theme == "station":
+            d.rectangle((60,700,660,920),fill=(38,47,66,255))
+            d.rounded_rectangle((100,525,620,785),radius=24,fill=(35,54,78,255),outline=(180,205,230,220),width=5)
+            for wx in (145,255,365,475):
+                d.rounded_rectangle((wx,565,wx+78,660),radius=12,fill=(110,190,220,220),outline=(220,235,245,240),width=4)
+            d.polygon([(100,785),(620,785),(660,920),(60,920)],fill=(72,76,88,255))
+            d.line((60,850,660,850),fill=(225,190,110,230),width=7)
+            d.line((85,890,635,890),fill=(180,195,210,210),width=5)
+            d.rounded_rectangle((170,455,550,510),radius=15,fill=(8,14,28,230))
+            d.text((360,482),"STASIUN TERAKHIR",font=font(20,True),fill=(255,255,255),anchor="mm")
+        elif theme == "shadows":
+            d.rectangle((60,760,660,920),fill=(33,38,62,255))
+            for j in range(5):
+                bx=75+j*112; bh=110+((j*53+index*17)%180)
+                d.rectangle((bx,760-bh,bx+84,760),fill=(30,35,58,255))
+                for wy in range(760-bh+18,745,35):
+                    d.rectangle((bx+15,wy,bx+25,wy+12),fill=(*accent,180))
+                    d.rectangle((bx+48,wy,bx+58,wy+12),fill=(255,255,255,110))
+            d.rectangle((300,520,415,785),fill=(45,48,76,255))
+            d.polygon([(285,540),(357,455),(430,540)],fill=(80,73,112,255))
+            d.ellipse((520,465,590,535),fill=(255,225,160,220))
+            d.polygon([(170,800),(260,800),(320,920),(130,920)],fill=(5,8,22,230))
+            d.polygon([(440,795),(505,795),(570,920),(395,920)],fill=(5,8,22,230))
+        elif theme == "shop":
+            d.rectangle((60,760,660,920),fill=(68,49,55,255))
+            d.rectangle((95,480,625,760),fill=(43,35,51,255),outline=(196,145,95,230),width=8)
+            for sy in (565,655):
+                d.line((110,sy,610,sy),fill=(215,178,130,230),width=8)
+                for sx in (145,245,345,445,545):
+                    d.rounded_rectangle((sx,sy-68,sx+48,sy-12),radius=8,fill=(*accent,190),outline=(255,235,210,180),width=3)
+            d.rounded_rectangle((130,770,570,840),radius=12,fill=(128,82,60,255),outline=(235,195,145,220),width=5)
+            d.rectangle((280,695,440,775),fill=(190,132,85,255),outline=(255,225,175,240),width=4)
+            d.line((360,695,360,775),fill=(95,54,36,255),width=4)
+            d.ellipse((520,465,590,535),fill=(255,216,135,230))
+        elif theme == "sky":
+            d.rectangle((60,790,660,920),fill=(45,62,91,255))
+            for cx,cy,rad in ((150,545,54),(480,505,65),(330,650,42)):
+                d.ellipse((cx-rad,cy-rad,cx+rad,cy+rad),fill=(218,231,248,220))
+                d.ellipse((cx-rad-28,cy+8,cx+rad+22,cy+rad+42),fill=(218,231,248,220))
+            d.polygon([(95,790),(240,720),(365,790),(505,720),(640,790),(640,875),(95,875)],fill=(47,94,86,255))
+            d.line((90,870,640,870),fill=(255,225,125,220),width=7)
+            for fx in (150,530):
+                d.line((fx,520,fx,690),fill=(245,245,255,220),width=5)
+                d.polygon([(fx,522),(fx+58,545),(fx,568)],fill=(*accent,240))
+        elif theme == "island":
+            d.rectangle((60,650,660,920),fill=(29,112,145,255))
+            for wy in (700,750,800,850):
+                d.arc((80,wy-20,640,wy+45),0,180,fill=(140,220,235,220),width=5)
+            d.polygon([(60,740),(180,670),(300,730),(410,650),(660,730),(660,920),(60,920)],fill=(184,154,102,255))
+            d.rectangle((285,555,435,785),fill=(32,39,55,255),outline=(255,220,145,255),width=8)
+            d.arc((315,575,405,750),180,360,fill=(255,220,145,230),width=5)
+            d.ellipse((470,485,535,550),fill=(255,225,160,230))
+        else:
+            horizon = 790
+            for j in range(6):
+                bx=70+j*100; bh=100+((j*47+index*29)%160)
+                d.rectangle((bx,horizon-bh,bx+72,horizon),fill=(31+j*2,43+j*2,65+j*2,255))
+                for wy in range(horizon-bh+18,horizon-12,35):
+                    d.rectangle((bx+12,wy,bx+21,wy+12),fill=(*accent,150))
+                    d.rectangle((bx+42,wy,bx+51,wy+12),fill=(255,255,255,90))
+            d.rectangle((60,horizon,660,920),fill=(37,43,59,255))
+
         def stick(cx,cy,scale,color,pose):
             sw=max(5,int(9*scale)); head=int(37*scale)
             d.ellipse((cx-head,cy-head,cx+head,cy+head),outline=(*color,255),width=sw)
@@ -308,13 +381,28 @@ def draw_scene(plan: dict, beat: dict, index: int, image_file: Path | None, out_
             d.line((cx,cy+int(65*scale),*arms[1]),fill=(*color,255),width=sw)
             d.line((hip[0],hip[1],cx-int(58*scale),cy+int(255*scale)),fill=(*color,255),width=sw)
             d.line((hip[0],hip[1],cx+int(58*scale),cy+int(255*scale)),fill=(*color,255),width=sw)
-        stick(285,610,0.82,(250,250,255),mode)
-        stick(465,650,0.68,accent,1 if mode in (0,3) else 2)
-        for j in range(14):
-            xx=85+((j*43+index*31)%540); yy=470+((j*67+index*19)%420)
-            d.ellipse((xx,yy,xx+5,yy+5),fill=(*accent,140))
+
+        hero_x = (230,275,215,325,280)[mode]
+        friend_x = (465,490,460,435,485)[mode]
+        stick(hero_x,610,0.82,(250,250,255),mode)
+        stick(friend_x,645,0.68,(105,180,255),1 if mode in (0,3) else 2)
+        if "merah" in scene_text or "rival" in scene_text:
+            stick(545,635,0.56,(255,112,130),3 if mode in (1,4) else 2)
+        # Small action streaks reinforce movement and give each panel a distinct beat.
+        for j in range(5):
+            sx=95+((j*91+index*57)%490)
+            sy=500+((j*73+index*39)%300)
+            d.line((sx,sy,sx+34,sy-12),fill=(*accent,110),width=3)
         d.rounded_rectangle((90,850,630,900),radius=16,fill=(8,12,27,225))
-        d.text((360,875),["PERTEMUAN","RAHASIA","KONFLIK","KEJUTAN","AKSI"][mode],font=font(22,True),fill=(255,255,255),anchor="mm")
+        labels = {
+            "station":"STASIUN TENGAH MALAM",
+            "shadows":"KOTA TANPA BAYANGAN",
+            "shop":"TOKO TENGAH MALAM",
+            "sky":"BALAPAN DI LANGIT",
+            "island":"PULAU MISTERIUS",
+            "city":"PETUALANGAN BARU",
+        }
+        d.text((360,875),labels[theme],font=font(20,True),fill=(255,255,255),anchor="mm")
     d = ImageDraw.Draw(canvas, "RGBA")
     d.rounded_rectangle((54, 890, 666, 938), radius=18, fill=(9,12,27,225))
     d.text((76, 903), "SERIAL STICKMAN  •  ORIGINAL STORY", font=font(16, True), fill=(255,255,255,240))
