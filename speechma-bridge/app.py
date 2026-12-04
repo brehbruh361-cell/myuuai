@@ -6,10 +6,12 @@ from pydantic import BaseModel, Field
 from speechma import SpeechmaClient
 
 app = FastAPI(title="MyuuAI Speechma Bridge")
-origins = [x.strip() for x in os.getenv("MYUUAI_CORS_ORIGINS", "http://localhost:").split(",") if x.strip()]
+origins = [x.strip() for x in os.getenv("MYUUAI_CORS_ORIGINS", "http://localhost:8765,http://127.0.0.1:8765").split(",") if x.strip()]
 app.add_middleware(CORSMiddleware, allow_origins=origins or ["http://localhost:8765"], allow_methods=["POST", "GET", "OPTIONS"], allow_headers=["Authorization", "Content-Type"])
 client = SpeechmaClient()
 TOKEN = os.getenv("MYUUAI_SPEECHMA_TOKEN", "")
+if not TOKEN:
+    raise RuntimeError("Set MYUUAI_SPEECHMA_TOKEN before starting the bridge.")
 
 class TTSRequest(BaseModel):
     text: str = Field(min_length=1, max_length=20000)
