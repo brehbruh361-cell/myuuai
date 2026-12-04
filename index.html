@@ -786,18 +786,18 @@ details.final-prompt pre{white-space:pre-wrap;background:#0d0c1d;border:1px soli
   <h3>1. Brief Produksi</h3>
   <div class="field"><label for="voxTopic">Topik video</label><textarea id="voxTopic" rows="4" placeholder="Contoh: Bagaimana mesin jahit bekerja dan mengapa jarumnya tidak kusut?"></textarea></div>
   <div class="grid2">
-   <div class="field"><label for="voxDuration">Durasi target</label><select id="voxDuration"><option value="30">30 detik</option><option value="45">45 detik</option><option value="60" selected>60 detik</option><option value="90">90 detik</option><option value="120">120 detik</option></select></div>
+   <div class="field"><label for="voxDuration">Durasi target</label><select id="voxDuration"><option value="30">30 detik</option><option value="45">45 detik</option><option value="60" selected>60 detik</option><option value="90">90 detik</option><option value="120" disabled>120 detik · belum didukung mesin video gratis 8 adegan</option></select></div>
    <div class="field"><label for="voxLanguage">Bahasa narasi</label><select id="voxLanguage"><option>Bahasa Indonesia</option><option>English</option><option>中文 Mandarin</option></select></div>
   </div>
   <div class="field"><label for="voxCharacterBible">Character Bible / konsistensi karakter</label><textarea id="voxCharacterBible" rows="3" placeholder="Contoh: Raka stickman putih dengan garis hitam, aksen biru di dada; Biru stickman biru, lebih pendek; pertahankan bentuk dan warna di semua adegan."></textarea><div class="hint">Isi penampilan, warna, sifat, pakaian, dan hubungan karakter agar AI menjaga konsistensi 8 adegan.</div></div>
   <div class="field"><label for="voxCharacter">Karakter suara</label><select id="voxCharacter"><option value="">Suara default laki-laki</option></select></div>
-  <div class="field"><label for="voxVoiceSelect">Pilih suara Magic Hour</label><div class="grid2"><select id="voxVoiceSelect"><option value="">Memuat daftar suara...</option></select><button class="btn secondary" type="button" id="voxLoadVoices">Muat suara</button></div><input id="voxVoiceId" placeholder="Voice ID terpilih" readonly><div class="hint" id="voxVoiceHint">Daftar suara diambil otomatis dari akun Magic Hour yang terhubung ke Worker.</div></div>
+  <div class="field"><label>Narator gratis</label><p class="hint">Gemini 2.5 Flash TTS · suara narasi dibuat dari script dengan Secret GEMINI_API_KEY. Tidak memakai Voice API Magic Hour.</p><div hidden><select id="voxVoiceSelect"><option value="">Gemini TTS</option></select><button type="button" id="voxLoadVoices">Muat suara</button><input id="voxVoiceId" value=""></div><span id="voxVoiceHint" hidden></span></div>
   <div class="field"><label for="voxStyle">Gaya visual</label><input id="voxStyle" value="Professional 2D flat-vector explainer animation, clean bold outlines, expressive cartoon presenter, pastel mint cream sky-blue and soft coral palette, layered parallax backgrounds, fluid object and character motion, polished educational animation"></div>
-  <div class="field"><label for="voxVideoModel">Mesin pembuat video</label><select id="voxVideoModel"><option value="ltx-2.5">Magic Hour · LTX 2.5 (berbayar/kredit)</option><option value="agnes-video-2.5-flash">Agnes Video 2.5 Flash (kuota/promosi gratis jika tersedia)</option></select><div class="hint">Pilih mesin video sebelum produksi. Agnes perlu Secret AGNES_API_KEY di Worker; kuota/promosi gratis dapat berubah. Magic Hour memakai kredit. Keduanya menghasilkan video AI asli, bukan slideshow.</div></div>
-  <label class="checkline"><input type="checkbox" id="voxMusic"> Buat musik latar AI (opsional, dapat memakai kredit tambahan)</label>
+  <div class="field"><label for="voxVideoModel">Mesin pembuat video</label><select id="voxVideoModel"><option value="agnes-video-2.5-flash" selected>Agnes Video 2.5 Flash · VIDEO AI gratis</option></select><div class="hint">Jalur ini hanya memakai Agnes Text-to-Video asli (720P, 4–12 detik per klip), bukan gambar/slide. Perlu Secret AGNES_API_KEY. Akses gratis adalah promosi terbatas dan antrean/rate limit dapat berlaku; tidak ada fallback ke generator berbayar.</div></div>
+  <label class="checkline"><input type="checkbox" id="voxMusic" disabled> Musik AI dinonaktifkan pada jalur gratis (agar tidak memakai kredit provider lain)</label>
   <div class="notice warn">Setiap adegan dibuat sebagai video bergerak lewat Text-to-Video. Perkiraan kredit video ditampilkan sebelum job dikirim. Akses dan batas durasi bergantung paket serta saldo akun; estimasi bukan jaminan job dapat dibuat. Subtitle karaoke diselaraskan dari timestamp per kata pada audio hasil TTS.</div>
   <button class="btn primary" id="voxGenerate">✦ Generate Video AI</button>
-  <p class="notice" id="voxStatus" aria-live="polite">Isi topik; Gemini TTS dicoba lebih dulu, Magic Hour menjadi fallback bila Voice ID tersedia.</p>
+  <p class="notice" id="voxStatus" aria-live="polite">Isi topik. Jalur gratis: Agnes untuk VIDEO AI, Gemini Flash untuk narasi, Groq Whisper untuk timestamp subtitle perkata.</p>
   <div class="divider"></div>
   <h3>Rencana Adegan</h3>
   <p class="notice" id="voxSelectedSkills">Skill aktif akan dipilih otomatis dari Skill Library berdasarkan brief.</p>
@@ -2533,10 +2533,10 @@ resumePendingJobs();
  function getClipDurations(plan, totalDuration){
   const total=Math.ceil(totalDuration);
   const weights=(plan.beats||[]).map(b=>Math.max(1,Number(b.duration_seconds)||1));
-  if(weights.length!==8||total<8||total>120)throw new Error("Durasi video harus 8–120 detik untuk delapan adegan.");
+  if(weights.length!==8||total<8||total>96)throw new Error("Mesin video gratis Agnes mendukung maksimum 96 detik untuk 8 klip. Pilih durasi 90 detik atau kurang.");
   const sum=weights.reduce((a,b)=>a+b,0);
   const raw=weights.map(w=>total*w/sum);
-  const durations=raw.map(x=>Math.max(1,Math.floor(x)));
+  const durations=raw.map(x=>Math.max(4,Math.floor(x)));
   let diff=total-durations.reduce((a,b)=>a+b,0);
   const order=raw.map((x,i)=>({i,remainder:x-Math.floor(x)})).sort((a,b)=>b.remainder-a.remainder);
   for(let k=0;diff>0;k++,diff--)durations[order[k%order.length].i]++;
@@ -2723,13 +2723,7 @@ resumePendingJobs();
     voiceBlob=geminiVoice.blob;
     byId("voxPluginStatus").textContent+=" Gemini TTS berhasil dipakai.";
    }catch(geminiError){
-    if(!voice)throw new Error("Gemini TTS gagal dan belum ada Voice ID cadangan. "+geminiError.message);
-    setStatus("Gemini TTS gagal; memakai Voice ID cadangan...");
-    const voiceForm=new FormData();voiceForm.append("text",plan.narration);
-    voiceForm.append("voice_id",voice);voiceForm.append("language",byId("voxLanguage").value);
-    voiceForm.append("character_name",character?character.name:"MyuuAI Narrator");
-    const voiceResult=await createMedia(db.settings.routeVoice,voiceForm,"audio","audio","Voice fallback: "+plan.title,plan.narration,setStatus);
-    voiceBlob=voiceResult.blob;
+    throw new Error("Gemini TTS gratis gagal. Pastikan Secret GEMINI_API_KEY aktif dan kuota gratis Google AI Studio tersedia. Tidak ada fallback berbayar yang dipanggil. "+geminiError.message);
    }
    const voiceBuffer=await audioCtx.decodeAudioData(await voiceBlob.arrayBuffer());
    const targetDuration=Number(voiceBuffer.duration)||0;
