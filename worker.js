@@ -286,7 +286,7 @@ async function generateGeminiTts(request, env, cors) {
   if (!text) throw new HttpError(400, "Teks narasi kosong.");
   const voice = /^[A-Za-z0-9_-]{1,40}$/.test(String(body?.voice || "")) ? String(body.voice) : "Kore";
   const model = "gemini-2.5-flash-preview-tts";
-  const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent, {
+  const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent", {
     method: "POST",
     headers: { "Content-Type": "application/json", "x-goog-api-key": key },
     body: JSON.stringify({
@@ -722,7 +722,7 @@ async function transcribeWords(request, env) {
   if (!audio || audio.length < 100 || audio.length > 18 * 1024 * 1024 || !/^[A-Za-z0-9+/]+={0,2}$/.test(audio)) {
     throw new HttpError(400, "Audio untuk sinkronisasi subtitle tidak valid atau terlalu besar.");
   }
-  const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-transcribe:generateContent, {
+  const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-transcribe:generateContent", {
     method: "POST",
     headers: { "Content-Type": "application/json", "x-goog-api-key": key },
     body: JSON.stringify({
