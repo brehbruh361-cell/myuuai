@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """MyuuAI free-first daily Shorts autopilot.
 
-Uses Cloudflare Workers AI for the script/plan, Wikimedia Commons for reusable
-licensed stills when available, Piper offline Indonesian TTS, Pillow and FFmpeg
-for motion-graphic assembly, then the connected MyuuAI Worker for YouTube upload.
+Uses Cloudflare Workers AI for story planning, Indonesian Edge Neural TTS with
+Piper/eSpeak fallbacks, optional free Agnes Video 2.5 Flash generation, and a
+frame-by-frame 2D stickman renderer with timed subtitles before YouTube upload.
 No Magic Hour, ElevenLabs, or paid video-generation API is called here.
 """
 from __future__ import annotations
