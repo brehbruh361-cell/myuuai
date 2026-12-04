@@ -20,6 +20,7 @@ jobs:
       - name: Check Worker JavaScript syntax
         run: |
           node --check worker.js
+          node --check mcp-plugins.js
           node --check code-agent.js
           node --check skill-radar.js
           node --check youtube-oauth.js
