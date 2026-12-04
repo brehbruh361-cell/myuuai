@@ -2872,8 +2872,18 @@ resumePendingJobs();
    if(method===0)plain=compressed;
    else if(method===8){
     if(typeof DecompressionStream==="undefined")throw Error("Browser belum mendukung ekstraksi ZIP DEFLATE. Gunakan Chrome terbaru di HP.");
-    try{const stream=new Blob([compressed]).stream().pipeThrough(new DecompressionStream("deflate-raw"));plain=new Uint8Array(await new Response(stream).arrayBuffer())}
-    catch(_){throw Error("Gagal mengekstrak "+name+". Pastikan ZIP tidak rusak.")}
+    try{
+     const reader=new Blob([compressed]).stream().pipeThrough(new DecompressionStream("deflate-raw")).getReader();
+     const chunks=[];let expanded=0;
+     while(true){
+      const part=await reader.read();if(part.done)break;
+      expanded+=part.value.byteLength;
+      if(expanded>plainSize||expanded>98304){await reader.cancel();throw Error("Ukuran hasil ekstrak tidak sesuai batas: "+name)}
+      chunks.push(part.value);
+     }
+     plain=new Uint8Array(expanded);let cursor=0;
+     chunks.forEach(chunk=>{plain.set(chunk,cursor);cursor+=chunk.byteLength});
+    }catch(error){throw Error("Gagal mengekstrak "+name+": "+error.message)}
    }else{skipped++;total-=plainSize;continue}
    if(plain.length!==plainSize||zipCrc32(plain)!==crc)throw Error("Isi file tidak cocok/checksum gagal: "+name);
    let content;try{content=new TextDecoder("utf-8",{fatal:true}).decode(plain)}catch(_){skipped++;total-=plainSize;continue}
