@@ -8,6 +8,7 @@ No Magic Hour, ElevenLabs, or paid video-generation API is called here.
 """
 from __future__ import annotations
 
+import base64
 import html
 import math
 import struct
@@ -438,7 +439,102 @@ def ensure_piper(workdir: Path) -> tuple[str, Path]:
 
 
 def synthesize_voice(narration: str, workdir: Path) -> Path:
-    """Prefer Indonesian Edge Neural voices; keep a real offline fallback."""
+    """Use expressive Gemini TTS first, then Edge Neural and offline fallbacks."""
+    output = workdir / "narration-gemini.wav"
+    gemini_key = os.getenv("GEMINI_API_KEY", "").strip()
+
+    # Official Gemini TTS has a free API tier and controllable narration style.
+    if gemini_key and os.getenv("MYUUAI_FORCE_LOCAL_TTS", "0") != "1":
+        try:
+            voice = os.getenv("MYUUAI_GEMINI_TTS_VOICE", "Fenrir").strip() or "Fenrir"
+            payload = {
+                "model": "gemini-3.8-flash-tts",
+                "input": [{
+                    "type": "user_input",
+                    "content": [{
+                        "type": "text",
+                        "text": narration,
+                        "annotations": [{
+                            "type": "speech_metadata",
+                            "style": (
+                                "Native Bahasa Indonesia storyteller. Warm, lively, expressive and "
+                                "cinematic, with natural conversational pacing, clear pronunciation, "
+                                "varied intonation and short dramatic pauses. Sound like a skilled "
+                                "human narrator, not a robotic announcement. Clean dry studio voice."
+                            ),
+                        }],
+                    }],
+                }],
+                "response_format": {"type": "audio", "mime_type": "audio/wav", "sample_rate": 24000},
+                "generation_config": {"speech_config": [{"voice": voice}]},
+            }
+            response = SESSION.post(
+                "https://generativelanguage.googleapis.com/v1beta/interactions",
+                headers={"x-goog-api-key": gemini_key, "Content-Type": "application/json"},
+                json=payload, timeout=240,
+            )
+            if not response.ok:
+                raise RuntimeError(f"Gemini TTS HTTP {response.status_code}: {response.text[:350]}")
+            data = response.json()
+            audio_b64 = (data.get("output_audio") or {}).get("data")
+            if not audio_b64:
+                for step in data.get("steps", []):
+                    if step.get("type") != "model_output":
+                        continue
+                    for part in step.get("content", []):
+                        if part.get("type") == "audio" and part.get("data"):
+                            audio_b64 = part["data"]
+            if not audio_b64:
+                raise RuntimeError("Gemini tidak mengembalikan audio WAV.")
+            audio_bytes = base64.b64decode(audio_b64)
+            if len(audio_bytes) < 20000 or audio_bytes[:4] != b"RIFF":
+                raise RuntimeError("Audio Gemini kosong atau format WAV tidak valid.")
+            output.write_bytes(audio_bytes)
+            duration = probe_duration(output)
+            if duration < 8:
+                raise RuntimeError(f"Audio Gemini terlalu pendek ({duration:.1f} detik).")
+
+            # Whisper on Cloudflare Workers AI supplies real segment timestamps for captions.
+            try:
+                transcription = api(
+                    "POST", "/api/subtitle",
+                    json_body={
+                        "audio_base64": base64.b64encode(audio_bytes).decode("ascii"),
+                        "language": "id",
+                    },
+                    timeout=240,
+                )
+                segments = [
+                    {
+                        "type": "WhisperSegment",
+                        "start": float(s.get("start") or 0),
+                        "end": float(s.get("end") or 0),
+                        "text": safe_text(s.get("text"), 500),
+                    }
+                    for s in (transcription.get("segments") or [])
+                    if float(s.get("end") or 0) > float(s.get("start") or 0) and safe_text(s.get("text"), 500)
+                ]
+                if segments:
+                    (workdir / "narration-edge.jsonl").write_text(
+                        "".join(json.dumps(s, ensure_ascii=False) + "\n" for s in segments),
+                        encoding="utf-8",
+                    )
+                    log(f"SUBTITLE ALIGNMENT: Whisper mengembalikan {len(segments)} segmen bertimestamp.")
+                else:
+                    log("SUBTITLE ALIGNMENT: Whisper tidak mengembalikan segmen; memakai timing adegan.")
+            except Exception as align_error:
+                log("Whisper timing gagal; subtitle memakai timing fallback: " + str(align_error)[:180])
+
+            (workdir / "tts-provider.txt").write_text(
+                f"Google Gemini 3.8 Flash TTS ({voice}; Bahasa Indonesia; 24kHz)",
+                encoding="utf-8",
+            )
+            log(f"TTS PRIMARY: Gemini 3.8 Flash TTS, voice {voice}, durasi {duration:.1f} detik.")
+            return output
+        except Exception as exc:
+            output.unlink(missing_ok=True)
+            log("Gemini Neural TTS gagal; mencoba Edge Neural: " + str(exc)[:220])
+
     requested = os.getenv("MYUUAI_TTS_VOICE", "id-ID-ArdiNeural").strip()
     voices = list(dict.fromkeys([requested, "id-ID-ArdiNeural", "id-ID-GadisNeural"]))
     rate = os.getenv("MYUUAI_TTS_RATE", "+8%").strip()
@@ -475,11 +571,10 @@ def synthesize_voice(narration: str, workdir: Path) -> Path:
                         f"Microsoft Edge Neural TTS ({voice_name}; {rate}; {pitch}; {metadata_count} word boundaries)",
                         encoding="utf-8",
                     )
-                    log(f"TTS PRIMARY: Edge Neural {voice_name}; {duration:.1f} detik; {metadata_count} batas kata.")
-                    # Keep the metadata at the stable path expected by make_ass().
                     (workdir / "narration-edge.jsonl").write_text(
                         edge_meta.read_text(encoding="utf-8"), encoding="utf-8"
                     )
+                    log(f"TTS FALLBACK: Edge Neural {voice_name}; {duration:.1f} detik; {metadata_count} batas kata.")
                     return edge_audio
                 except Exception as voice_error:
                     edge_audio.unlink(missing_ok=True)
@@ -489,20 +584,20 @@ def synthesize_voice(narration: str, workdir: Path) -> Path:
             log("Edge Neural TTS tidak tersedia; memakai fallback offline: " + str(exc)[:200])
 
     piper = shutil.which("piper")
-    output = workdir / "narration-fallback.wav"
+    fallback = workdir / "narration-fallback.wav"
     if piper:
         try:
             model_path, _ = ensure_piper(workdir)
             result = subprocess.run(
                 [piper, "--model", model_path, "--length_scale", "0.92",
                  "--noise_scale", "0.58", "--noise_w", "0.72",
-                 "--output_file", output.as_posix()],
+                 "--output_file", fallback.as_posix()],
                 input=narration, text=True, capture_output=True, timeout=300,
             )
-            if result.returncode == 0 and output.exists() and output.stat().st_size > 10000:
+            if result.returncode == 0 and fallback.exists() and fallback.stat().st_size > 10000:
                 (workdir / "tts-provider.txt").write_text("Piper Indonesian offline fallback", encoding="utf-8")
                 log("TTS FALLBACK: Piper Bahasa Indonesia offline.")
-                return output
+                return fallback
             log("Piper tidak berhasil: " + (result.stderr[-500:] if result.stderr else "unknown"))
         except Exception as exc:
             log("Piper model tidak tersedia: " + str(exc)[:180])
@@ -511,12 +606,12 @@ def synthesize_voice(narration: str, workdir: Path) -> Path:
     if espeak:
         log("TTS LAST FALLBACK: eSpeak offline Bahasa Indonesia.")
         subprocess.run(
-            [espeak, "-v", "id", "-s", "170", "-w", output.as_posix(), narration],
+            [espeak, "-v", "id", "-s", "170", "-w", fallback.as_posix(), narration],
             check=True, timeout=180, capture_output=True,
         )
         (workdir / "tts-provider.txt").write_text("eSpeak Indonesian emergency fallback", encoding="utf-8")
-        return output
-    raise RuntimeError("TTS gagal: Edge Neural, Piper, dan eSpeak tidak tersedia.")
+        return fallback
+    raise RuntimeError("TTS gagal: Gemini, Edge Neural, Piper, dan eSpeak tidak tersedia.")
 
 def probe_duration(path: Path) -> float:
     result = subprocess.run(
@@ -678,10 +773,18 @@ Format: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text
 """
     cues: list[tuple[float, float, str]] = []
     word_events = []
+    whisper_segments = []
     if metadata_path and metadata_path.exists():
         for raw in metadata_path.read_text(encoding="utf-8").splitlines():
             try:
                 event = json.loads(raw)
+                if event.get("type") == "WhisperSegment":
+                    start = float(event.get("start") or 0)
+                    end = float(event.get("end") or 0)
+                    text_value = safe_text(event.get("text"), 500)
+                    if text_value and end > start:
+                        whisper_segments.append((start, end, text_value))
+                    continue
                 if event.get("type") != "WordBoundary":
                     continue
                 word = safe_text(event.get("text"), 80)
@@ -692,7 +795,10 @@ Format: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text
             except (ValueError, TypeError, AttributeError):
                 continue
 
-    if word_events:
+    if whisper_segments:
+        cues.extend(whisper_segments)
+        log(f"SUBTITLE: {len(whisper_segments)} segmen Whisper dengan timestamp audio asli dipakai.")
+    elif word_events:
         group = []
         for event in word_events:
             candidate = group + [event]
