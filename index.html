@@ -2930,8 +2930,15 @@ resumePendingJobs();
     const card=document.createElement("div");card.className="item";
     const title=document.createElement("b");title.textContent=skill.name+" · "+String(skill.status||"pending_review").toUpperCase();
     const desc=document.createElement("p");desc.textContent=(skill.description||"Tanpa deskripsi")+" · "+skill.repo+" · "+(skill.skill_path||"SKILL.md")+" · lisensi "+(skill.license||"unknown");
-    const link=document.createElement("a");link.href=skill.url;link.target="_blank";link.rel="noopener";link.textContent="Lihat sumber GitHub";
-    card.append(title,desc,link);
+    if(String(skill.source||"").toLowerCase().includes("local zip")){
+     const localLabel=document.createElement("span");localLabel.className="muted";localLabel.textContent="Diimpor dari penyimpanan perangkat";
+     card.append(title,desc,localLabel);
+     const previewLocal=document.createElement("button");previewLocal.className="btn secondary";previewLocal.textContent="Lihat SKILL.md";
+     previewLocal.onclick=async()=>{previewLocal.disabled=true;try{const data=await call("/api/skills/local?id="+encodeURIComponent(skill.id));const main=(data.files||[]).find(x=>x.path===skill.skill_path);$("skillZipSkillPreview").textContent=main?("// "+main.path+"\\n\\n"+main.content):"SKILL.md tidak tersedia";$("skillZipStatus").textContent="Preview skill tersimpan: "+skill.name+" · "+(data.files||[]).length+" file";}catch(e){setStatus("caSkillStatus","Gagal membuka skill lokal: "+e.message)}finally{previewLocal.disabled=false}};
+     card.append(previewLocal);
+    }else{
+     const link=document.createElement("a");link.href=skill.url;link.target="_blank";link.rel="noopener";link.textContent="Lihat sumber GitHub";card.append(title,desc,link);
+    }
     if(skill.status==="active"){
      const pickLabel=document.createElement("label");pickLabel.style.cssText="display:flex;align-items:center;gap:10px;margin:12px 0;font-weight:700";
      const pick=document.createElement("input");pick.type="checkbox";pick.checked=pickedSkills.has(skill.id);pick.disabled=!pick.checked&&pickedSkills.size>=5;
