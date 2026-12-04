@@ -20,6 +20,8 @@ jobs:
       - name: Check Worker JavaScript syntax
         run: |
           node --check worker.js
+          node --check code-agent.js
+          node --check skill-radar.js
           node --check youtube-oauth.js
           node --check myuuai-control-center.js
       - name: Check daily job ID validators
