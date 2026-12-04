@@ -904,7 +904,7 @@ details.final-prompt pre{white-space:pre-wrap;background:#0d0c1d;border:1px soli
   <div id="caPickedSkills" class="muted">Belum ada skill dipilih · AI akan memilih otomatis.</div>
   <div class="toolbar"><button class="btn secondary" id="caClearPicked">Hapus pilihan</button><span class="muted" id="caPickedCount">0 / 5</span></div>
  </div>
- <p class="muted">Tambahkan repo GitHub yang memiliki SKILL.md, scan katalog, lalu periksa dan aktifkan skill. Skill aktif dipakai sebagai panduan teks oleh Code Agent, AI Content Lab, dan Manual Animation Studio; file kode di dalam repo skill tidak dieksekusi.</p>
+ <p class="muted">Import ZIP langsung dari penyimpanan HP atau tambahkan repo GitHub. Periksa isi SKILL.md, lalu aktifkan. Skill lokal dan GitHub bisa dipakai Code Agent, AI Content Lab, MCP planner, Auto Pilot, dan Manual Animation Studio. File kode hanya dibaca sebagai referensi, tidak pernah dieksekusi.</p>
  <div class="field"><label for="caSkillRepo">URL GitHub skill atau owner/repo</label><input id="caSkillRepo" placeholder="contoh: https://github.com/owner/video-animation-skill"></div>
  <div class="toolbar">
   <button class="btn primary" id="caAddSkill">＋ Tambahkan skill</button>
@@ -2338,8 +2338,7 @@ resumePendingJobs();
    const card=document.createElement("div");card.className="item";
    const title=document.createElement("b");title.textContent=s.name+" · "+s.status;
    const desc=document.createElement("p");desc.textContent=(s.description||"Tanpa deskripsi")+" | ★ "+s.stars+" | forks "+s.forks+" | skor "+s.score+" | lisensi "+(s.license||"unknown");
-   const link=document.createElement("a");link.href=s.url;link.target="_blank";link.rel="noopener";link.textContent=s.repo+" · lihat GitHub";
-   card.append(title,desc,link);
+   if(String(s.source||"").toLowerCase().includes("local zip")){const local=document.createElement("span");local.className="muted";local.textContent="📦 Skill lokal dari ZIP · "+s.skill_path;card.append(title,desc,local)}else{const link=document.createElement("a");link.href=s.url;link.target="_blank";link.rel="noopener";link.textContent=s.repo+" · lihat GitHub";card.append(title,desc,link)}
    if(s.status==="pending_review"){
     const activate=document.createElement("button");activate.className="btn primary";activate.textContent="Setujui skill";
     activate.onclick=async()=>{activate.disabled=true;try{await call("/api/skills/status",{id:s.id,status:"active"});await load()}catch(e){status.textContent=e.message;activate.disabled=false}};
