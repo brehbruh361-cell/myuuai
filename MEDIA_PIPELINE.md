@@ -11,7 +11,7 @@ The Manual Studio path is a true Text-to-Video pipeline, separate from the free 
 5. Assembly: the browser combines the eight actual video clips, narration, optional music, scene labels, and word-by-word karaoke subtitles into a vertical 720×1280 WebM.
 6. Quality gates: all eight assets must decode as video, each clip must cover its planned scene duration, the total clip timeline must cover the audio, and word timing must be available and sufficiently aligned. Failed checks stop production rather than replacing video with a still image or guessed captions.
 
-Manual Text-to-Video uses Magic Hour credits. The estimate endpoint reports provider estimates only; it does not verify account balance, plan eligibility, or guarantee that a job will be accepted. LTX 2.5 supports 480p, 720p, and 1080p, but the Manual Studio currently requests 480p for compatibility. Longer clips or higher-quality plans may have account-specific restrictions.
+Manual Studio Magic Hour Text-to-Video uses Magic Hour credits. Its estimate endpoint reports provider estimates only; it does not verify account balance, plan eligibility, or guarantee that a job will be accepted. Agnes Video 2.5 Flash uses the separate AGNES_API_KEY secret and its free promotion/quota can change; MyuuAI does not guarantee $0 cost. LTX 2.5 supports 480p, 720p, and 1080p, but the Manual Studio currently requests 480p for compatibility. Longer clips or higher-quality plans may have account-specific restrictions.
 
 ## Free Autopilot renderer
 
