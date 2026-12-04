@@ -756,7 +756,7 @@ def _subtitle_wrap(text: str, max_width: int = 620) -> str:
 
 def make_ass(plan: dict, beat_durations: list[float], path: Path,
              metadata_path: Path | None = None) -> None:
-    """Use actual Edge word-boundary timestamps; otherwise estimate per scene."""
+    """Use Whisper segment timestamps, Edge word boundaries, or safe per-scene timing."""
     header = """[Script Info]
 ScriptType: v4.00+
 PlayResX: 720
@@ -966,8 +966,8 @@ def generator_health_check() -> dict:
     ))
     if missing:
         raise RuntimeError("Generator tidak siap: " + ", ".join(missing))
-    if not status["edge_neural_tts"]:
-        log("HEALTH MONITOR: Edge Neural TTS tidak terpasang; akan memakai fallback offline.")
+    if not status["gemini_tts_key"] and not status["edge_neural_tts"]:
+        log("HEALTH MONITOR: Gemini/Edge Neural TTS tidak siap; akan memakai fallback offline.")
     return status
 
 
