@@ -19,9 +19,10 @@ The deploy workflow publishes worker.js and the static assets described by wrang
 
 - APP_ACCESS_TOKEN
 - MAGIC_HOUR_API_KEY (or MAGIC_HOUR_API_KEYS)
+- AGNES_API_KEY (optional, enables Agnes Video 2.5 Flash)
 - GEMINI_API_KEY
 
-The Gemini API key is used for Manual Studio TTS and word-level subtitle alignment. Magic Hour credentials are used for LTX 2.5 Text-to-Video.
+The Gemini API key is used for Manual Studio TTS and word-level subtitle alignment. Magic Hour credentials are used for LTX 2.5 Text-to-Video. Agnes credentials are used only when Agnes Video 2.5 Flash is selected.
 
 ## Production verification
 
