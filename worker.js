@@ -311,7 +311,10 @@ async function claimAutopilotRun(request, env) {
   const result = await env.DB.prepare(
     "INSERT INTO autopilot_jobs (id,status,kind,payload,created_at,updated_at,run_after) VALUES (?,'running','youtube-short',?,?,?,?) " +
     "ON CONFLICT(id) DO UPDATE SET status='running',payload=excluded.payload,error=NULL,updated_at=excluded.updated_at " +
-    "WHERE autopilot_jobs.status='failed' OR (autopilot_jobs.status='running' AND autopilot_jobs.updated_at < ?)"
+    "WHERE autopilot_jobs.status='failed' OR (autopilot_jobs.status='running' AND autopilot_jobs.updated_at < ?) " +
+    "OR (autopilot_jobs.status='complete' AND (json_extract(autopilot_jobs.result, '$.duration_seconds') IS NULL " +
+    "OR CAST(json_extract(autopilot_jobs.result, '$.duration_seconds') AS REAL) < 55 " +
+    "OR CAST(json_extract(autopilot_jobs.result, '$.duration_seconds') AS REAL) > 110))"
   ).bind(id, payload, now, now, now, staleBefore).run();
   const claimed = Number(result.meta?.changes || 0) > 0;
   return { success: true, enabled: true, claimed, id, reason: claimed ? null : "already_claimed_or_completed" };
