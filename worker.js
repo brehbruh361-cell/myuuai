@@ -993,6 +993,7 @@ export default {
             workers_ai_subtitle: Boolean(env.AI),
             gemini_tts: Boolean(env.GEMINI_API_KEY),
             groq_word_timestamps: Boolean(env.GROQ_API_KEY),
+            agnes_video: Boolean(env.AGNES_API_KEY),
             autopilot_db,
             r2_media: Boolean(env.MYUUAI_MEDIA),
           },
