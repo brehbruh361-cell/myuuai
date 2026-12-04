@@ -107,7 +107,7 @@
         "D1: " + (services.autopilot_db ? "siap untuk memori serial dan antrean" : (health.autopilot_db_error || "belum siap")) + "\n" +
         "Magic Hour keys: " + (services.magic_hour_key_count || 0) + " terdeteksi (khusus generator manual)\n" +
         "ElevenLabs SFX: " + (services.elevenlabs_sfx ? "terkonfigurasi" : "opsional / tidak dipasang") + "\n" +
-        "Jalur autopilot gratis: Workers AI → Piper/eSpeak lokal → stickman lokal → FFmpeg.");
+        "Jalur autopilot: Workers AI → Edge Neural TTS (Piper/eSpeak cadangan) → animasi 2D stickman frame-per-frame → subtitle sinkron → FFmpeg. Agnes Video 2.5 Flash opsional dan hanya saat diaktifkan.");
 
       const outcomes = await Promise.allSettled([
         request("/api/autopilot/settings"),
