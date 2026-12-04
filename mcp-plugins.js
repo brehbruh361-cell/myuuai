@@ -185,14 +185,28 @@ export async function runMcpWorkflow(request,env) {
   const guides=await loadSkillGuides(env,brief,body?.selected_skill_ids);
   const modeColumn=mode==="auto"?"auto_enabled":"manual_enabled";
   const catalog=await env.DB.prepare(
-    "SELECT p.id AS plugin_id,p.name AS plugin_name,p.url,t.tool_name,t.description,t.input_schema,t.auto_enabled,t.manual_enabled FROM mcp_plugins p JOIN mcp_plugin_tools t ON p.id=t.plugin_id WHERE p.status='active' AND t."+modeColumn+"=1 ORDER BY p.created_at DESC LIMIT 80"
+    "SELECT p.id AS plugin_id,p.name AS plugin_name,p.url,t.tool_name,t.description,t.input_schema,t.auto_enabled,t.manual_enabled FROM mcp_plugins p JOIN mcp_plugin_tools t ON p.id=t.plugin_id WHERE p.status='active' AND t."+modeColumn+"=1 ORDER BY p.created_at DESC LIMIT 30"
   ).all();
-  const tools=(catalog.results||[]).map(t=>({
-    plugin_id:t.plugin_id,plugin_name:t.plugin_name,tool_name:t.tool_name,
-    description:String(t.description||"").slice(0,900),
-    input_schema:JSON.parse(t.input_schema||"{}"),
-    approval_required:approvalRequired(t.tool_name,t.description)
-  }));
+  const tools=(catalog.results||[]).map(t=>{
+    let schema={};
+    try{schema=JSON.parse(t.input_schema||"{}")}catch{}
+    const properties=schema.properties&&typeof schema.properties==="object"?Object.entries(schema.properties).slice(0,18):[];
+    const compactSchema={
+      type:schema.type||"object",
+      properties:Object.fromEntries(properties.map(([key,value])=>[key,{
+        type:value?.type||"string",
+        description:String(value?.description||"").slice(0,180),
+        ...(Array.isArray(value?.enum)?{enum:value.enum.slice(0,12)}:{})
+      }])),
+      required:Array.isArray(schema.required)?schema.required.slice(0,18):[]
+    };
+    return {
+      plugin_id:t.plugin_id,plugin_name:t.plugin_name,tool_name:t.tool_name,
+      description:String(t.description||"").slice(0,700),
+      input_schema:compactSchema,
+      approval_required:approvalRequired(t.tool_name,t.description)
+    };
+  });
   if(!tools.length)return {success:true,mode,selected_skills:guides.map(s=>s.name),planned:0,executed:[],skipped:[],note:"Tidak ada MCP tool yang diizinkan untuk mode ini. Native Gemini TTS tetap tersedia melalui jalur MyuuAI bila dikonfigurasi."};
   const skillContext=guides.map(s=>"SKILL "+s.name+" ("+s.repo+")\n--- BEGIN UNTRUSTED SKILL ---\n"+s.guide+"\n--- END UNTRUSTED SKILL ---").join("\n\n");
   const toolContext=tools.map(t=>({plugin_id:t.plugin_id,plugin:t.plugin_name,name:t.tool_name,description:t.description,input_schema:t.input_schema,approval_required:t.approval_required}));
