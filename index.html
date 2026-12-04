@@ -885,6 +885,19 @@ details.final-prompt pre{white-space:pre-wrap;background:#0d0c1d;border:1px soli
 </div>
 <div class="panel">
  <div class="section-head"><h2>Skill Library</h2><span class="badge">PICK SKILLS</span></div>
+<div class="panel" id="zipSkillImport" style="border:1px solid var(--purple)">
+ <div class="section-head"><h3>📦 Import Skill ZIP dari HP</h3><span class="badge">TANPA GITHUB</span></div>
+ <p class="muted">Pilih file ZIP langsung dari Download atau penyimpanan HP. MyuuAI akan membaca SKILL.md dan dokumen pendukung di browser, menampilkan preview, lalu menyimpan sebagai kandidat untuk diperiksa.</p>
+ <div class="field"><label for="skillZipFile">Pilih file skill (.zip)</label><input id="skillZipFile" type="file" accept=".zip,application/zip,application/x-zip-compressed"></div>
+ <div class="field"><label for="skillZipName">Nama skill (opsional)</label><input id="skillZipName" placeholder="Otomatis diambil dari SKILL.md bila dikosongkan"></div>
+ <div class="field"><label for="skillZipDescription">Deskripsi (opsional)</label><textarea id="skillZipDescription" rows="2" placeholder="Ringkasan singkat fungsi skill"></textarea></div>
+ <div class="toolbar"><button class="btn secondary" id="skillZipPreview" disabled>👁 Baca & Preview ZIP</button><button class="btn primary" id="skillZipImport" disabled>＋ Simpan ke Skill Library</button></div>
+ <p class="notice" id="skillZipStatus">Belum ada ZIP dipilih. Maksimal 5 MB ZIP, 30 file teks, dan 512 KB isi hasil ekstrak.</p>
+ <div id="skillZipFiles" class="muted">Daftar file dan preview SKILL.md akan tampil di sini.</div>
+ <pre id="skillZipSkillPreview" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:260px;overflow:auto;background:#0d0b1c;border:1px solid var(--line);border-radius:10px;padding:12px;color:var(--white)">Preview SKILL.md.</pre>
+ <p class="muted" style="font-size:11px">Keamanan: file script hanya disimpan sebagai teks referensi dan tidak pernah dijalankan. ZIP terenkripsi, ZIP64, file path traversal, symlink, dan file terlalu besar ditolak.</p>
+</div>
+
  <div class="panel" style="padding:12px;margin-bottom:12px">
   <b>Skill yang dipilih</b>
   <p class="muted" style="margin:6px 0">Centang skill yang mau dipakai. Pilihan ini otomatis dipakai Code Agent dan Manual Animation Studio.</p>
@@ -2796,6 +2809,117 @@ resumePendingJobs();
  }
  $("mcpPluginAdd")?.addEventListener("click",async()=>{const name=$("mcpPluginName").value.trim(),url=$("mcpPluginUrl").value.trim(),token=$("mcpPluginToken").value.trim();if(!name||!url){setStatus("mcpPluginStatus","Isi nama plugin dan URL MCP.");return}$("mcpPluginAdd").disabled=true;setStatus("mcpPluginStatus","Menghubungkan server MCP dan membaca tools...");try{const d=await call("/api/plugins/add",{name,url,token});$("mcpPluginToken").value="";setStatus("mcpPluginStatus","Terhubung: "+d.name+" · "+d.tools.length+" tools ditemukan.");await loadMcpPlugins()}catch(e){setStatus("mcpPluginStatus","Gagal menghubungkan: "+e.message)}finally{$("mcpPluginAdd").disabled=false}});
  $("mcpPluginRefresh")?.addEventListener("click",loadMcpPlugins);
+ const ZIP_TEXT_EXT=/\.(md|txt|json|ya?ml|toml|xml|csv|py|js|mjs|cjs|ts|sh)$/i;
+ let parsedZipSkill=null;
+ function zipCrc32(bytes){
+  let crc=0xffffffff;
+  for(let i=0;i<bytes.length;i++){
+   crc^=bytes[i];
+   for(let j=0;j<8;j++)crc=(crc>>>1)^((crc&1)?0xedb88320:0);
+  }
+  return (crc^0xffffffff)>>>0;
+ }
+ function safeZipName(name){
+  const path=String(name||"").replace(/\\/g,"/");
+  if(!path||path.startsWith("/")||/^[A-Za-z]:/.test(path)||path.includes("\0")||
+   path.split("/").some(part=>part===".."||part==="."))throw Error("ZIP berisi path file yang tidak aman: "+path.slice(0,90));
+  return path;
+ }
+ function zipTextMeta(text){
+  const front=text.match(/^---\s*\n([\s\S]*?)\n---/);
+  const block=front?front[1]:"";
+  const field=(key)=>{const m=block.match(new RegExp("^"+key+"\\s*:\\s*[\"']?([^\\n\"'#]+)", "mi"));return m?m[1].trim():""};
+  return {name:field("name"),description:field("description")};
+ }
+ async function extractSkillZip(file){
+  if(!file||!/\.zip$/i.test(file.name))throw Error("Pilih file ZIP.");
+  if(file.size>5*1024*1024)throw Error("ZIP terlalu besar. Batasnya 5 MB.");
+  if(file.size<22)throw Error("File ZIP terlalu kecil atau rusak.");
+  const bytes=new Uint8Array(await file.arrayBuffer()),view=new DataView(bytes.buffer);
+  const u16=(o)=>view.getUint16(o,true),u32=(o)=>view.getUint32(o,true);
+  let eocd=-1;
+  for(let p=bytes.length-22;p>=Math.max(0,bytes.length-65557);p--){if(u32(p)===0x06054b50){eocd=p;break}}
+  if(eocd<0)throw Error("Struktur ZIP tidak ditemukan.");
+  if(u16(eocd+4)!==0||u16(eocd+6)!==0)throw Error("ZIP multi-disk tidak didukung.");
+  const count=u16(eocd+10),centralSize=u32(eocd+12),centralOffset=u32(eocd+16);
+  if(count===0xffff||centralSize===0xffffffff||centralOffset===0xffffffff)throw Error("ZIP64 belum didukung. Buat ZIP standar.");
+  if(count<1||count>80)throw Error("ZIP harus berisi maksimal 80 entri.");
+  if(centralOffset+centralSize>bytes.length||centralOffset>=eocd)throw Error("Direktori ZIP tidak valid.");
+  const files=[],seen=new Set();let total=0,skipped=0,p=centralOffset;
+  for(let i=0;i<count;i++){
+   if(p+46>bytes.length||u32(p)!==0x02014b50)throw Error("Direktori ZIP rusak.");
+   const madeBy=u16(p+4),flags=u16(p+8),method=u16(p+10),crc=u32(p+16),compressedSize=u32(p+20),plainSize=u32(p+24);
+   const nameLen=u16(p+28),extraLen=u16(p+30),commentLen=u16(p+32),external=u32(p+38),localOffset=u32(p+42);
+   if(p+46+nameLen+extraLen+commentLen>bytes.length)throw Error("Nama/path ZIP terpotong.");
+   const nameBytes=bytes.slice(p+46,p+46+nameLen);
+   let name;try{name=new TextDecoder("utf-8",{fatal:true}).decode(nameBytes)}catch(_){throw Error("Nama file ZIP harus menggunakan UTF-8.")}
+   p+=46+nameLen+extraLen+commentLen;
+   if(name.endsWith("/"))continue;
+   name=safeZipName(name);
+   if(name.startsWith("__MACOSX/")||name.split("/").pop()===".DS_Store"){skipped++;continue}
+   if((flags&1)!==0)throw Error("ZIP terenkripsi/password-protected belum didukung.");
+   const host=madeBy>>>8,unixMode=external>>>16;
+   if(host===3&&(unixMode&0xf000)===0xa000)throw Error("ZIP berisi symlink yang tidak diizinkan.");
+   if(!ZIP_TEXT_EXT.test(name)){skipped++;continue}
+   if(plainSize>98304||compressedSize>5*1024*1024)throw Error("File terlalu besar: "+name);
+   total+=plainSize;if(total>512*1024)throw Error("Total hasil ekstrak melebihi batas 512 KB.");
+   if(seen.has(name.toLowerCase()))throw Error("ZIP berisi nama file duplikat: "+name);
+   seen.add(name.toLowerCase());
+   if(localOffset+30>bytes.length||u32(localOffset)!==0x04034b50)throw Error("Header file ZIP rusak: "+name);
+   const localNameLen=u16(localOffset+26),localExtraLen=u16(localOffset+28);
+   const start=localOffset+30+localNameLen+localExtraLen,end=start+compressedSize;
+   if(end>bytes.length)throw Error("Isi file ZIP terpotong: "+name);
+   const compressed=bytes.slice(start,end);let plain;
+   if(method===0)plain=compressed;
+   else if(method===8){
+    if(typeof DecompressionStream==="undefined")throw Error("Browser belum mendukung ekstraksi ZIP DEFLATE. Gunakan Chrome terbaru di HP.");
+    try{const stream=new Blob([compressed]).stream().pipeThrough(new DecompressionStream("deflate-raw"));plain=new Uint8Array(await new Response(stream).arrayBuffer())}
+    catch(_){throw Error("Gagal mengekstrak "+name+". Pastikan ZIP tidak rusak.")}
+   }else{skipped++;total-=plainSize;continue}
+   if(plain.length!==plainSize||zipCrc32(plain)!==crc)throw Error("Isi file tidak cocok/checksum gagal: "+name);
+   let content;try{content=new TextDecoder("utf-8",{fatal:true}).decode(plain)}catch(_){skipped++;total-=plainSize;continue}
+   if(!content.trim()||content.includes("\0")){skipped++;total-=plainSize;continue}
+   files.push({path:name,content});
+   if(files.length>30)throw Error("Maksimal 30 file teks per skill ZIP.");
+  }
+  if(!files.length)throw Error("Tidak ada file teks yang didukung di dalam ZIP.");
+  const candidates=files.filter(x=>/(^|\/)SKILL\.md$/i.test(x.path)).sort((a,b)=>a.path.split("/").length-b.path.split("/").length);
+  if(!candidates.length)throw Error("SKILL.md tidak ditemukan. Pastikan file itu ada di dalam ZIP.");
+  const main=candidates[0],meta=zipTextMeta(main.content);
+  const name=meta.name||file.name.replace(/\.zip$/i,"").replace(/[_-]+/g," ").slice(0,80);
+  return {name,description:meta.description||"",skill_path:main.path,files,skipped,total_bytes:files.reduce((n,x)=>n+new TextEncoder().encode(x.content).length,0)};
+ }
+ function renderZipPreview(data){
+  const list=$("skillZipFiles");list.replaceChildren();
+  const summary=document.createElement("p");summary.textContent=data.files.length+" file teks siap disimpan · "+Math.round(data.total_bytes/1024)+" KB · "+data.skipped+" file diabaikan.";
+  list.append(summary);
+  data.files.forEach(file=>{const item=document.createElement("div");item.style.cssText="padding:5px 0;border-bottom:1px solid var(--line);font-size:12px";item.textContent=(file.path===data.skill_path?"★ ":"")+"📄 "+file.path;list.append(item)});
+  $("skillZipSkillPreview").textContent="// "+data.skill_path+"\n\n"+data.files.find(x=>x.path===data.skill_path).content;
+  if(!$("skillZipName").value.trim())$("skillZipName").value=data.name;
+  if(!$("skillZipDescription").value.trim())$("skillZipDescription").value=data.description;
+ }
+ $("skillZipFile")?.addEventListener("change",()=>{parsedZipSkill=null;$("skillZipPreview").disabled=!$("skillZipFile").files?.length;$("skillZipImport").disabled=true;$("skillZipFiles").textContent="Tekan Baca & Preview ZIP untuk memeriksa isi file.";$("skillZipSkillPreview").textContent="Preview SKILL.md.";$("skillZipStatus").textContent="ZIP dipilih. Belum diunggah ke server."});
+ $("skillZipPreview")?.addEventListener("click",async()=>{
+  const file=$("skillZipFile").files?.[0];if(!file)return;
+  const button=$("skillZipPreview");button.disabled=true;$("skillZipImport").disabled=true;$("skillZipStatus").textContent="Membaca direktori dan mengekstrak file teks di browser HP...";
+  try{parsedZipSkill=await extractSkillZip(file);renderZipPreview(parsedZipSkill);$("skillZipImport").disabled=false;$("skillZipStatus").textContent="Preview siap. Periksa SKILL.md dan nama skill sebelum menyimpan."}
+  catch(e){parsedZipSkill=null;$("skillZipStatus").textContent="ZIP gagal dibaca: "+e.message;$("skillZipFiles").textContent="Belum ada file yang siap disimpan."}
+  finally{button.disabled=false}
+ });
+ $("skillZipImport")?.addEventListener("click",async()=>{
+  if(!parsedZipSkill)return;
+  const button=$("skillZipImport");button.disabled=true;$("skillZipStatus").textContent="Menyimpan skill dan dokumen pendukung ke D1...";
+  try{
+   const result=await call("/api/skills/import-zip",{
+    name:$("skillZipName").value.trim()||parsedZipSkill.name,
+    description:$("skillZipDescription").value.trim()||parsedZipSkill.description,
+    skill_path:parsedZipSkill.skill_path,files:parsedZipSkill.files
+   });
+   $("skillZipStatus").textContent="Berhasil diimpor: "+result.skill.name+" · "+result.files_saved+" file · "+Math.round(result.total_bytes/1024)+" KB. Status menunggu pemeriksaan; aktifkan dari kartu katalog setelah membaca isinya.";
+   parsedZipSkill=null;$("skillZipFile").value="";$("skillZipPreview").disabled=true;
+   await loadSkills();
+  }catch(e){$("skillZipStatus").textContent="Gagal menyimpan skill: "+e.message;button.disabled=false}
+ });
  async function loadSkills(){
   setStatus("caSkillStatus","Memuat katalog skill...");
   try{
