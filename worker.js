@@ -266,15 +266,9 @@ async function generateVoxPlan(request, env) {
   ];
   const fallbackTargetWords = Math.ceil(duration * 1.85 / 8);
   const fallbackNarration = fallbackSources.map(source => {
-    const sentences = source.match(/[^.!?]+[.!?]+/g) || [source];
-    const chosen = [];
-    let words = 0;
-    while (sentences.length && words < fallbackTargetWords) {
-      const sentence = sentences.shift().trim();
-      chosen.push(sentence);
-      words += sentence.split(/\s+/).filter(Boolean).length;
-    }
-    return chosen.join(" ");
+    const words = source.split(/\s+/).filter(Boolean).slice(0, fallbackTargetWords);
+    const narration = words.join(" ").replace(/[,:;]$/, "");
+    return /[.!?]$/.test(narration) ? narration : narration + ".";
   });
   let parsed = parsePlanJSON(raw);
   if (parsed && parsed.plan && typeof parsed.plan === "object") parsed = parsed.plan;
