@@ -68,3 +68,13 @@ GEMINI TTS FOR MANUAL STUDIO
 - Autopilot already uses the GitHub Actions secret GEMINI_API_KEY as its first TTS provider, then Edge Neural and offline fallbacks.
 - Manual Animation Studio calls Worker route POST /api/voice/gemini. Add the same API key separately as a Cloudflare Worker secret named GEMINI_API_KEY to enable it there.
 - Manual Studio falls back to the configured Magic Hour voice when Gemini TTS is unavailable and a Voice ID is selected.
+
+
+LOCAL SKILL ZIP IMPORT
+- In AI Code Agent > Skill Library, choose a .zip directly from device storage. No GitHub URL is required.
+- The browser parses standard ZIP central directories and supports stored (0) and DEFLATE (8) entries using DecompressionStream("deflate-raw").
+- Limits: 5 MB archive, 80 ZIP entries, 30 supported text files, 98,304 bytes per file, 512 KB extracted text total.
+- SKILL.md is required. Markdown, text, JSON, YAML, TOML, XML, CSV, JS/TS/Python/Shell files can be stored as inert text; code is never executed.
+- Encrypted ZIP, ZIP64, symlinks, path traversal, non-UTF-8 filenames/text, and unsupported binary files are rejected or skipped.
+- Imported skills enter pending_review. Inspect SKILL.md then explicitly activate. Local packages and supporting references are loaded by Code Agent, AI Content Lab, MCP planner, and animation planning.
+- Local package file rows are stored in D1 table skill_package_files, created automatically at first import. migrations/0003_skill_zip_import.sql is available for manual schema setup.
