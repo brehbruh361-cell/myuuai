@@ -169,7 +169,7 @@ export async function readLocalSkillPackage(request, env) {
 
 export async function listSkills(env) {
   if (!env.DB) throw new Error("Database D1 belum tersedia.");
-  const rows = await env.DB.prepare("SELECT id,name,repo,description,stars,forks,pushed_at,license,skill_path,url,score,status,source,updated_at FROM skills_catalog ORDER BY score DESC LIMIT 100").all();
+  const rows = await env.DB.prepare("SELECT id,name,repo,description,stars,forks,pushed_at,license,skill_path,url,score,status,source,updated_at FROM skills_catalog ORDER BY CASE WHEN source='Local ZIP import' THEN 1 ELSE 0 END DESC, updated_at DESC, score DESC LIMIT 100").all();
   return { success:true, skills:rows.results || [] };
 }
 export async function setSkillStatus(request, env) {
