@@ -28,6 +28,10 @@ jobs:
           grep -Fq 'loadMcpPlugins' index.html
           node --check code-agent.js
           node --check skill-radar.js
+          node --check skill-store.js
+          grep -Fq "/api/skills/import-zip" worker.js
+          grep -Fq "/api/skills/local" worker.js
+          grep -Fq 'DecompressionStream("deflate-raw")' index.html
           node --check youtube-oauth.js
           node --check myuuai-control-center.js
           grep -Fq '/api/code-agent/tree' worker.js
