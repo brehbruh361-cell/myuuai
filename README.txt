@@ -57,7 +57,7 @@ MCP PLUGIN MANAGER
 - Remote Streamable HTTP MCP servers can be added from the dashboard under AI Code Agent > Plugin Manager.
 - The Worker performs MCP initialize + tools/list + tools/call. HTTPS public server URLs only; static Bearer token is supported.
 - Plugin credentials are encrypted with AES-GCM using a key derived from APP_ACCESS_TOKEN before storage in D1. Keep APP_ACCESS_TOKEN stable or saved plugin credentials cannot be decrypted.
-- Run migrations/0002_mcp_plugins.sql against the existing D1 database before using the Plugin Manager.
+- The Worker creates the MCP tables on first use. migrations/0002_mcp_plugins.sql is kept for deployments that prefer applying schema migrations explicitly.
 - Every discovered tool starts with Manual enabled and Auto disabled. Enable Auto only for tools you trust; permissions are stored per tool.
 - Manual tools can be executed from the dashboard with JSON arguments. Auto permission is stored for future Autopilot orchestration; it does not itself mean every tool is automatically invoked by the current Autopilot renderer.
 - OAuth flows, stdio MCP servers, local MCP servers, and arbitrary shell/code execution are not supported. Use a public HTTPS Streamable HTTP MCP endpoint.
