@@ -8,6 +8,7 @@ from __future__ import annotations
 import math
 import re
 import subprocess
+from functools import lru_cache
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
@@ -36,6 +37,7 @@ def _scene_text(beat: dict) -> str:
     return " ".join(str(beat.get(k, "")) for k in ("caption", "narration", "image_prompt", "motion_direction"))
 
 
+@lru_cache(maxsize=30)
 def _background(theme: str, index: int) -> Image.Image:
     palettes = {
         "station": ((8, 17, 35), (33, 54, 77), (93, 190, 220)),
@@ -222,7 +224,7 @@ def render_keyframe(beat: dict, index: int, progress: float = 0.0) -> Image.Imag
     """Create a clean 9:16 visual frame for the AI video provider or QC."""
     text = _scene_text(beat)
     theme = _theme(text)
-    bg = _background(theme, index)
+    bg = _background(theme, index).copy()  # Cache expensive gradients; draw fresh moving layers per frame.
     d = ImageDraw.Draw(bg, "RGBA")
     action = _action(text)
     # Background clouds/particles shift with time, giving visible independent motion.
@@ -259,7 +261,7 @@ def render_animation_video(beats: list[dict], durations: list[float], output: Pa
         "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "23",
         "-pix_fmt", "yuv420p", "-movflags", "+faststart", output.as_posix(),
     ]
-    process = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+    process = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
                                stderr=subprocess.PIPE)
     try:
         assert process.stdin is not None
