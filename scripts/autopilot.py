@@ -1197,6 +1197,21 @@ def main() -> None:
         except Exception as exc:
             log("AI cerita gagal; memakai storyboard stickman offline: " + str(exc)[:180])
             plan = fallback_story_plan(series, episode)
+        # Execute only MCP tools explicitly approved for Autopilot. Gemini TTS remains native in synthesize_voice().
+        try:
+            plugin_workflow = api("POST", "/api/plugins/workflow", json_body={
+                "mode": "auto",
+                "brief": brief + "\\n\\nSTORYBOARD: " + json.dumps(plan, ensure_ascii=False)[:10000],
+                "selected_skill_ids": plan_data.get("selected_skill_ids", []) if "plan_data" in locals() else [],
+            }, timeout=180)
+            ran_tools = plugin_workflow.get("executed") or []
+            skipped_tools = plugin_workflow.get("skipped") or []
+            log("MCP AUTO: " + (", ".join(x.get("tool_name", "") for x in ran_tools) if ran_tools else "tidak ada tool Auto yang diizinkan/terpilih") + ".")
+            if skipped_tools:
+                log("MCP AUTO skipped: " + "; ".join(x.get("tool_name", "") + " (" + x.get("reason", "") + ")" for x in skipped_tools)[:700])
+        except Exception as plugin_error:
+            log("MCP AUTO tidak tersedia; lanjut dengan provider native: " + str(plugin_error)[:220])
+
         credits = []
         with tempfile.TemporaryDirectory(prefix="myuuai-") as temp:
             workdir = Path(temp)
