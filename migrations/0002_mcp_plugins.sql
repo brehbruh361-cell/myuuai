@@ -15,7 +15,7 @@ CREATE TABLE IF NOT EXISTS mcp_plugin_tools (
   description TEXT NOT NULL DEFAULT '',
   input_schema TEXT NOT NULL DEFAULT '{}',
   auto_enabled INTEGER NOT NULL DEFAULT 0,
-  manual_enabled INTEGER NOT NULL DEFAULT 1,
+  manual_enabled INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (plugin_id, tool_name),
   FOREIGN KEY (plugin_id) REFERENCES mcp_plugins(id) ON DELETE CASCADE
 );
