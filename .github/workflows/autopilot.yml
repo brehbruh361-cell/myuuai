@@ -23,6 +23,8 @@ jobs:
     env:
       MYUUAI_WORKER_URL: ${{ vars.MYUUAI_WORKER_URL || 'https://myuuai.muhmusin13.workers.dev' }}
       MYUUAI_ACCESS_TOKEN: ${{ secrets.MYUUAI_ACCESS_TOKEN }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      MYUUAI_GEMINI_TTS_VOICE: Fenrir
       MYUUAI_TTS_VOICE: id-ID-ArdiNeural
       MYUUAI_TTS_RATE: '+8%'
       MYUUAI_TTS_PITCH: '+1Hz'
