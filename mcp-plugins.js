@@ -1,3 +1,5 @@
+import { loadSkillGuide } from "./skill-store.js";
+
 // MyuuAI MCP Plugin Manager
 // Remote Streamable HTTP MCP servers. Tokens are encrypted at rest with APP_ACCESS_TOKEN.
 const MCP_VERSION = "2025-03-26";
@@ -171,12 +173,8 @@ async function loadSkillGuides(env, brief, requestedIds) {
   const chosen=requested.length?ranked.filter(s=>requested.includes(s.id)):ranked.sort((a,b)=>b.fit-a.fit||Number(b.score||0)-Number(a.score||0)).slice(0,3);
   const guides=[];
   for(const s of chosen){
-    if(!s.repo||!s.skill_path)continue;
-    try{
-      const path=s.skill_path.split("/").map(encodeURIComponent).join("/");
-      const res=await fetch("https://raw.githubusercontent.com/"+s.repo+"/HEAD/"+path,{signal:AbortSignal.timeout(12000)});
-      if(res.ok){const guide=(await res.text()).slice(0,7000);if(guide.trim())guides.push({id:s.id,name:s.name,repo:s.repo,guide})}
-    }catch{}
+    const loaded=await loadSkillGuide(env,s,7000);
+    if(loaded?.guide?.trim())guides.push({id:s.id,name:s.name,repo:s.repo,guide:loaded.guide});
   }
   return guides;
 }
