@@ -1,6 +1,10 @@
 name: MyuuAI Free Autopilot
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/autopilot.yml"
   schedule:
     # Jakarta time (UTC+7): 10:17, 10:47, 11:17, then retry windows 12:47, 13:17, and 13:47 WIB.
     # Worker D1 claim blocks duplicates after a completed upload and permits retry only for failed/stale jobs.
@@ -21,6 +25,7 @@ permissions:
 
 jobs:
   make-short:
+    if: github.event_name != 'push' || contains(github.event.head_commit.message, '[run-autopilot]')
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
