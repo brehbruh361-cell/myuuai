@@ -906,7 +906,7 @@ async function getStatus(url, env) {
   const type = url.searchParams.get("type");
   const id = url.searchParams.get("id");
   if (type === "agnes-video") {
-    if (!id || !/^[\\w-]{3,120}$/.test(id)) throw new HttpError(400, "Agnes video ID tidak valid.");
+    if (!id || /^[\w-]{3,120}$/.test(id) === false) throw new HttpError(400, "Agnes video ID tidak valid.");
     return getAgnesVideoStatus(id, env);
   }
   if (!["video", "image", "audio"].includes(type)) throw new HttpError(400, "Parameter type harus video, image, atau audio.");
