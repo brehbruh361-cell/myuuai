@@ -189,10 +189,10 @@ async function generateVoxPlan(request, env) {
   const system = [
     isStickmanStory
       ? "Kamu adalah penulis sekaligus sutradara serial fiksi pendek MyuuAI. Buat cerita animasi stickman 2D sinematik, bukan explainer, bukan infografis. Jaga kesinambungan karakter, lokasi, dan konflik sesuai brief."
-      : "Kamu adalah sutradara video explainer MyuuAI. Rancang video original bergaya Vox paper-collage: potongan kertas, foto/ilustrasi editorial, label tipografi, layer, diagram visual, dan pergerakan kamera yang jelas.",
+      : "Kamu adalah sutradara animasi explainer 2D MyuuAI. Rancang video original seperti explainer animasi profesional: ilustrasi vektor 2D yang benar-benar hidup, bentuk geometris bersih, garis tebal konsisten, palet pastel mint/krem/biru/merah muda, presenter kartun yang konsisten, mesin dan objek yang bergerak secara fisik, potongan kamera dinamis, layer parallax, dan transisi yang halus. Jangan membuat photo slideshow, kolase foto diam, storyboard statis, atau sekadar zoom pada gambar.",
     "Jawab hanya JSON valid tanpa markdown. Jangan menyalin video atau naskah pihak lain. Untuk fiksi, buat alur original dan konsisten; jangan menyajikan fiksi sebagai fakta.",
     "Struktur JSON wajib: {title, description, duration_seconds, music_prompt, beats:[{duration_seconds,narration,caption,image_prompt,motion_direction}]}",
-    "Buat tepat 8 beat. Total durasi beat harus sama dengan durasi target. Narasi Bahasa Indonesia harus alami, sekitar 135–180 kata total untuk video 75 detik. Setiap beat berisi dialog/narasi 15–24 kata, dan setiap caption ringkas maksimal 8 kata. Setiap image_prompt wajib menggambarkan aksi yang terlihat di adegan, komposisi, ekspresi dan latar spesifik. Untuk serial stickman: hanya karakter stickman 2D dengan kepala bulat, badan dan anggota tubuh garis sederhana; jaga warna, bentuk, dan proporsi tokoh yang disebut brief. Tiap beat harus menunjukkan aksi berbeda dan bisa digambar. Hindari panel infografis, teks di gambar, watermark, dan karakter realistis. Background berwarna dan sinematik. Prompt vertikal 9:16. motion_direction menjelaskan aksi karakter serta gerak kamera."
+    "Buat tepat 8 beat. Total durasi beat harus sama dengan durasi target. Narasi Bahasa Indonesia harus alami dan cukup untuk durasi yang diminta. Setiap beat berisi narasi yang cocok dengan aksi visual. Setiap caption ringkas maksimal 8 kata. image_prompt menjelaskan komposisi, desain objek, gerakan awal dan akhir adegan secara spesifik. Untuk explainer: setiap beat harus berupa satu shot animasi vektor 2D yang bergerak terus-menerus; objek utama benar-benar beroperasi (misalnya roda gigi berputar, benang bergerak, jarum naik-turun, kain bergeser, air mengalir, komponen terbuka/tertutup), bukan hanya diberi efek zoom. Gunakan karakter presenter kartun yang sama bila dibutuhkan, garis tebal rapi, palet pastel mint/krem/biru/merah muda, bayangan lembut, layer parallax, dan gerak kamera sinematik. Setiap motion_direction wajib menyebut gerakan objek/anggota tubuh secara konkret, urutan aksi, gerak kamera, dan keadaan akhir shot. Untuk serial stickman: hanya karakter stickman 2D kepala bulat dengan tubuh dan anggota tubuh garis sederhana; jaga warna, bentuk, dan proporsi tokoh. Hindari teks di gambar, watermark, montase foto statis, dan storyboard still. Prompt vertikal 9:16."
   ].join(" ");
   const user = "TOPIK: " + topic + "\nDURASI TARGET: " + duration + " detik\nBAHASA: " + language +
     "\nGAYA VISUAL: " + visualStyle +
@@ -688,6 +688,95 @@ async function transcribe(request, env) {
   return { success: true, text: r.text || "", segments, language: r.transcription_info?.language || null };
 }
 
+
+async function transcribeWords(request, env) {
+  const key = String(env.GEMINI_API_KEY || "").trim();
+  if (!key) throw new HttpError(503, "Pasang Secret GEMINI_API_KEY di Cloudflare untuk subtitle karaoke per kata.");
+  const body = await request.json().catch(() => null);
+  const audio = String(body?.audio_base64 || "");
+  const mime = ["audio/wav","audio/mpeg","audio/mp3","audio/ogg","audio/m4a"].includes(String(body?.mime_type || ""))
+    ? String(body.mime_type) : "audio/wav";
+  if (!audio || audio.length < 100 || audio.length > 18 * 1024 * 1024 || !/^[A-Za-z0-9+/]+={0,2}$/.test(audio)) {
+    throw new HttpError(400, "Audio untuk sinkronisasi subtitle tidak valid atau terlalu besar.");
+  }
+  const payload = {
+    model: "gemini-3.5-transcribe",
+    input: [{ type: "audio", data: audio, mime_type: mime }],
+    generation_config: {
+      transcription_config: {
+        language_codes: ["id-ID"],
+        mode: { type: "verbatim", timestamp_granularities: ["word"] }
+      }
+    }
+  };
+  const response = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
+    method: "POST",
+    headers: {
+      "x-goog-api-key": key,
+      "Content-Type": "application/json",
+      "Api-Revision": "2026-05-20"
+    },
+    body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(120000)
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const message = String(result.error?.message || result.message || "Gemini Transcribe gagal.").slice(0, 500);
+    throw new HttpError(response.status === 429 ? 429 : 502, "Sinkronisasi kata Gemini gagal: " + message);
+  }
+  const words = [];
+  for (const step of result.steps || []) {
+    for (const content of step.content || []) {
+      for (const annotation of content.annotations || []) {
+        if (annotation.type !== "word_info") continue;
+        const start = Number.parseFloat(String(annotation.start_offset || "").replace(/s$/i, ""));
+        const end = Number.parseFloat(String(annotation.end_offset || "").replace(/s$/i, ""));
+        const text = String(annotation.text || "").trim();
+        if (text && Number.isFinite(start) && Number.isFinite(end) && end > start) {
+          words.push({ text, start, end, speaker: annotation.speaker || null });
+        }
+      }
+    }
+  }
+  if (!words.length) throw new HttpError(502, "Gemini tidak mengembalikan timestamp per kata. Video dibatalkan agar subtitle tidak asal menebak waktu.");
+  words.sort((a, b) => a.start - b.start);
+  return { success: true, text: String(result.output_text || ""), words, model: "gemini-3.5-transcribe" };
+}
+
+async function estimateVideoCredits(request, env) {
+  const body = await request.json().catch(() => null);
+  const model = String(body?.model || "ltx-2.5");
+  const resolution = String(body?.resolution || "480p");
+  const durations = Array.isArray(body?.durations) ? body.durations.map(Number) : [];
+  if (!["ltx-2.5"].includes(model)) throw new HttpError(400, "Model video belum diaktifkan untuk jalur Text-to-Video.");
+  if (resolution !== "480p") throw new HttpError(400, "Jalur generator default menggunakan resolusi 480p untuk kompatibilitas Free plan.");
+  if (!durations.length || durations.length > 8 || durations.some(x => !Number.isInteger(x) || x < 1 || x > 60)) {
+    throw new HttpError(400, "Daftar durasi video harus berisi 1–8 klip, masing-masing 1–60 detik.");
+  }
+  const estimates = await Promise.all(durations.map(async seconds => {
+    const query = new URLSearchParams({
+      tool: "text-to-video",
+      end_seconds: String(seconds),
+      model,
+      resolution,
+      audio: "false"
+    });
+    const estimate = await mh(env, "/v1/estimate/video?" + query.toString());
+    const credits = Number(estimate.estimated_credits);
+    if (!Number.isFinite(credits) || credits < 0) throw new HttpError(502, "Magic Hour tidak mengembalikan perkiraan kredit yang valid.");
+    return { seconds, estimated_credits: credits };
+  }));
+  return {
+    success: true,
+    model,
+    resolution,
+    clips: estimates,
+    total_seconds: durations.reduce((sum, seconds) => sum + seconds, 0),
+    estimated_credits: estimates.reduce((sum, row) => sum + row.estimated_credits, 0),
+    note: "Estimasi tidak memotong kredit dan tidak memeriksa saldo atau kelayakan paket. Saldo/akses diperiksa saat job dibuat."
+  };
+}
+
 async function getStatus(url, env) {
   const type = url.searchParams.get("type");
   const id = url.searchParams.get("id");
@@ -791,6 +880,7 @@ export default {
       }
       checkAuth(request, env);
       if ((path === "/api/plugins" || path.startsWith("/api/plugins/") || path === "/api/voice/gemini" ||
+           path === "/api/video/estimate" || path === "/api/subtitle/words" ||
            path === "/api/skills/import-zip" || path === "/api/skills/local") && !env.APP_ACCESS_TOKEN) {
         throw new HttpError(503, "Pasang Secret APP_ACCESS_TOKEN di Cloudflare Worker sebelum menggunakan Plugin Manager, Gemini TTS, atau import Skill ZIP.", "plugin_auth_required");
       }
@@ -826,6 +916,8 @@ export default {
       if (!post && path === "/api/trends") return json(await researchTrends(env), 200, cors);
       if (post && path === "/api/ai/generate") return json(await generateAIContent(request, env), 200, cors);
       if (post && path === "/api/vox/plan") return json(await generateVoxPlan(request, env), 200, cors);
+      if (post && path === "/api/video/estimate") return json(await estimateVideoCredits(request, env), 200, cors);
+      if (post && path === "/api/subtitle/words") return json(await transcribeWords(request, env), 200, cors);
       if (post && path === "/api/video") return json(await createVideo(request, env), 200, cors);
       if (post && path === "/api/image") return json(await createImage(request, env), 200, cors);
       if (post && path === "/api/voice") return json(await createVoice(request, env), 200, cors);
