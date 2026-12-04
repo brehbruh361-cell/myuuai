@@ -205,39 +205,104 @@ async function generateVoxPlan(request, env) {
   // Free-first model can be selected explicitly by the autopilot. Default to the smaller model.
   const modelKey = typeof body.model === "string" && TEXT_MODELS[body.model]
     ? body.model : "llama-small";
-  const result = await env.AI.run(TEXT_MODELS[modelKey], {
-    messages: [{ role: "system", content: system }, { role: "user", content: user }],
-    max_tokens: modelKey === "llama-small" ? 2600 : 3500
-  });
-  const raw = String(result?.response || result?.choices?.[0]?.message?.content || "");
+  let raw = "";
+  try {
+    const result = await env.AI.run(TEXT_MODELS[modelKey], {
+      messages: [{ role: "system", content: system }, { role: "user", content: user }],
+      max_tokens: modelKey === "llama-small" ? 4200 : 5200
+    });
+    raw = String(result?.response || result?.choices?.[0]?.message?.content || "");
+  } catch (error) {
+    console.warn("MyuuAI Vox primary planner failed:", String(error).slice(0, 240));
+  }
   const parsePlanJSON = text => {
-    const source = String(text || "").replace(/```(?:json)?/gi, "").trim();
-    const start = source.indexOf("{"), end = source.lastIndexOf("}");
-    if (start < 0 || end <= start) return null;
-    try { return JSON.parse(source.slice(start, end + 1)); } catch { return null; }
+    const source = String(text || "").trim();
+    const startAt = source.indexOf("{");
+    if (startAt < 0) return null;
+    let depth = 0, inString = false, escaped = false;
+    for (let i = startAt; i < source.length; i++) {
+      const ch = source[i];
+      if (inString) {
+        if (escaped) escaped = false;
+        else if (ch === "\\") escaped = true;
+        else if (ch.charCodeAt(0) === 34) inString = false;
+        continue;
+      }
+      if (ch.charCodeAt(0) === 34) inString = true;
+      else if (ch === "{") depth++;
+      else if (ch === "}" && --depth === 0) {
+        try { return JSON.parse(source.slice(startAt, i + 1)); } catch { return null; }
+      }
+    }
+    return null;
   };
+  const parseNumberedScenes = text => {
+    const clean = String(text || "").replace(/\r/g, "").trim();
+    const re = /(?:^|\n)\s*(?:adegan\s*)?(\d{1,2})[.)]\s*(?:(\d+(?:\.\d+)?)\s*(?:detik|seconds?|s)\b)?/gim;
+    const matches = [...clean.matchAll(re)].filter(m => Number(m[1]) >= 1 && Number(m[1]) <= 12);
+    if (matches.length < 4) return [];
+    const label = (chunk, names) => {
+      const next = "(?=\\n\\s*(?:Narasi|Dialog|Voice.?over|Caption|Visual|Prompt(?: visual)?|Motion|Gerakan|Kamera|Aksi)\\s*:|$)";
+      const pattern = new RegExp("(?:^|\\n)\\s*(?:" + names + ")\\s*:\\s*([\\s\\S]*?)" + next, "i");
+      return (chunk.match(pattern)?.[1] || "").replace(/\s+/g, " ").trim();
+    };
+    return matches.slice(0, 8).map((m, i) => {
+      const chunk = clean.slice(m.index, i + 1 < matches.length ? matches[i + 1].index : clean.length);
+      return { duration_seconds: Number(m[2]) || duration / 8, narration: label(chunk, "Narasi|Dialog|Voice.?over"), caption: label(chunk, "Caption"), image_prompt: label(chunk, "Visual|Prompt(?: visual)?|Aksi"), motion_direction: label(chunk, "Motion|Gerakan|Kamera") };
+    });
+  };
+  const fallbackNarration = [
+    "Pernahkah kamu bertanya bagaimana " + topic + " bisa terjadi? Di video ini, kita akan melihatnya dari awal.",
+    "Pertama, kita kenali bagian-bagian utama dan peran masing-masing sebelum proses dimulai.",
+    "Perhatikan bagaimana bagian pertama bergerak, lalu memicu perubahan pada bagian berikutnya.",
+    "Gerakan kecil ini penting karena setiap langkah saling terhubung dalam satu rangkaian.",
+    "Saat proses berjalan, perubahan berikutnya mulai terlihat dan hasilnya semakin mudah dipahami.",
+    "Sekarang bandingkan kondisi awal dengan hasil setelah seluruh langkah bekerja bersama.",
+    "Dari sini, kita bisa merangkum " + topic + " tanpa melewatkan urutan pentingnya.",
+    "Itulah gambaran singkatnya. Ikuti MyuuAI untuk penjelasan berikutnya."
+  ];
   let parsed = parsePlanJSON(raw);
+  if (parsed && parsed.plan && typeof parsed.plan === "object") parsed = parsed.plan;
   if (!parsed || !Array.isArray(parsed.beats) || parsed.beats.length !== 8) {
-    // Retry once with a larger model to repair malformed JSON or incomplete scene plans.
     try {
       const repair = await env.AI.run(TEXT_MODELS["llama-large"], {
         messages: [
-          { role: "system", content: "Perbaiki output rencana animasi menjadi JSON valid saja. Jangan menambah markdown. Wajib tepat 8 beats; setiap beat wajib punya duration_seconds, narration, caption, image_prompt, motion_direction. Pertahankan topik, gaya, karakter dan informasi dari output sumber." },
-          { role: "user", content: "Durasi target " + duration + " detik. Character Bible: " + characterBible + "\nOutput yang harus diperbaiki:\n" + raw.slice(0, 14000) }
+          { role: "system", content: "Keluarkan satu objek JSON valid saja tanpa markdown. Wajib title, description, duration_seconds, music_prompt, dan tepat 8 beats. Setiap beat wajib duration_seconds, narration, caption, image_prompt, motion_direction. Narasi bahasa Indonesia lengkap." },
+          { role: "user", content: "Topik: " + topic + "\nDurasi: " + duration + " detik\nGaya: " + visualStyle + "\nKarakter: " + characterBible + "\nUbah output berikut menjadi JSON yang diminta. Jika kosong, buat rencana baru.\n" + raw.slice(0, 10000) }
         ],
-        max_tokens: 3500
+        max_tokens: 5200
       });
       const repaired = String(repair?.response || repair?.choices?.[0]?.message?.content || "");
       parsed = parsePlanJSON(repaired);
+      if (parsed && parsed.plan && typeof parsed.plan === "object") parsed = parsed.plan;
+      if ((!parsed || !Array.isArray(parsed.beats) || parsed.beats.length !== 8) && repaired) {
+        const repairedScenes = parseNumberedScenes(repaired);
+        if (repairedScenes.length) parsed = Object.assign({}, parsed || {}, { beats: repairedScenes });
+      }
     } catch (error) {
       console.warn("MyuuAI Vox JSON repair retry failed:", String(error).slice(0, 240));
     }
   }
-  if (!parsed || !Array.isArray(parsed.beats) || parsed.beats.length !== 8) {
-    throw new HttpError(502, "AI belum mengembalikan storyboard 8 adegan dalam JSON valid setelah satu kali percobaan perbaikan. Coba lagi atau sederhanakan brief.");
+  let sourceBeats = parsed && Array.isArray(parsed.beats) ? parsed.beats.slice(0, 8) : [];
+  if (sourceBeats.length < 8) {
+    const textScenes = parseNumberedScenes(raw);
+    if (textScenes.length > sourceBeats.length) sourceBeats = textScenes;
   }
-  const sourceBeats = Array.isArray(parsed.beats) ? parsed.beats.slice(0, 8) : [];
-  if (sourceBeats.length !== 8) throw new HttpError(502, "Rencana Vox belum berisi 8 adegan. Coba generate lagi.");
+  if (sourceBeats.length < 8) {
+    const plain = String(raw || "").replace(/\r/g, " ").trim();
+    const sentences = (plain.match(/[^.!?]+[.!?]+/g) || []).map(x => x.trim()).filter(x => x.length > 18);
+    while (sourceBeats.length < 8 && sentences.length) {
+      const take = Math.max(1, Math.ceil(sentences.length / (8 - sourceBeats.length)));
+      const narration = sentences.splice(0, take).join(" ").slice(0, 650);
+      sourceBeats.push({ narration, caption: narration.split(/\s+/).slice(0, 7).join(" ") });
+    }
+  }
+  while (sourceBeats.length < 8) {
+    const i = sourceBeats.length;
+    sourceBeats.push({ narration: fallbackNarration[i], caption: fallbackNarration[i].split(/\s+/).slice(0, 7).join(" ") });
+  }
+  sourceBeats = sourceBeats.slice(0, 8);
+  parsed = parsed && typeof parsed === "object" ? parsed : {};
   const weights = sourceBeats.map(b => Math.max(1, Number(b.duration_seconds) || duration / 8));
   const totalWeight = weights.reduce((a, b) => a + b, 0);
   const extraSeconds = duration - sourceBeats.length * 3;
@@ -250,15 +315,20 @@ async function generateVoxPlan(request, env) {
     const secs = 3 + extra;
     return {
       duration_seconds: secs,
-      narration: String(b.narration || "").slice(0, 1100),
-      caption: String(b.caption || b.narration || "").slice(0, 120),
-      image_prompt: String(b.image_prompt || "").slice(0, 1800),
-      motion_direction: String(b.motion_direction || "Slow cinematic push-in with layered paper parallax.").slice(0, 500)
+      narration: String(b.narration || fallbackNarration[i]).slice(0, 650),
+      caption: String(b.caption || b.narration || fallbackNarration[i]).trim().split(/\s+/).slice(0, 8).join(" ").slice(0, 120),
+      image_prompt: String(b.image_prompt || ("Vertical 9:16 animated shot about " + topic + "; " + ["establishing wide shot","character discovers the key object","close-up of the main components","the process begins with clear movement","show the central action step by step","show the result and its effect","reveal the full process in context","strong final visual and closing pose"][i])).slice(0, 1800),
+      motion_direction: String(b.motion_direction || ["Camera slowly pushes in as the scene is revealed.","Character turns and points toward the main subject.","Camera tracks across the parts as they enter frame.","Main object starts moving with visible cause and effect.","Parts move in sequence while the camera follows.","The result appears and the camera arcs around it.","Camera pulls back to show the complete process.","Character gestures to the viewer as the scene resolves."][i]).slice(0, 500)
     };
   });
-  const narration = beats.map(b => b.narration).join(" ").trim();
-  if (!narration || narration.length > 4700 || beats.some(b => !b.image_prompt)) {
-    throw new HttpError(502, "Naskah Vox belum lengkap atau terlalu panjang. Coba generate lagi.");
+  let narration = beats.map(b => b.narration).join(" ").trim();
+  if (narration.length > 4700) {
+    const maxPerBeat = Math.floor(4700 / 8);
+    beats.forEach(b => { b.narration = b.narration.slice(0, maxPerBeat); });
+    narration = beats.map(b => b.narration).join(" ").trim();
+  }
+  if (!narration || beats.some(b => !b.image_prompt || !b.motion_direction)) {
+    throw new HttpError(502, "Rencana produksi cadangan tidak lengkap. Periksa ketersediaan Workers AI.");
   }
   return {
     success: true,
@@ -593,7 +663,7 @@ async function createAgnesVideo(request, env, form, prompt, duration, aspect) {
     const msg = data.error?.message || data.message || data.detail || "Agnes menolak permintaan video.";
     throw new HttpError(res.status, "Agnes Video: " + msg, data.code || "agnes_video_error");
   }
-  const id = data.video_id || data.id;
+  const id = data.video_id || data.id || data.task_id;
   if (!id) throw new HttpError(502, "Agnes tidak mengembalikan video_id. Job tidak dapat dipantau.");
   return { success: true, id: String(id), job_type: "agnes-video", provider: "agnes", model: body.model, credits_charged: null, note: "Periksa kuota/promosi gratis Agnes di akun provider; ketersediaan dapat berubah." };
 }
@@ -769,58 +839,29 @@ async function transcribe(request, env) {
 
 
 async function transcribeWords(request, env) {
-  const key = String(env.GEMINI_API_KEY || "").trim();
-  if (!key) throw new HttpError(503, "Pasang Secret GEMINI_API_KEY di Cloudflare untuk subtitle perkata.");
+  const key = String(env.GROQ_API_KEY || "").trim();
+  if (!key) throw new HttpError(503, "Pasang Secret GROQ_API_KEY (gratis) di Cloudflare untuk timestamp subtitle per kata.");
   const body = await request.json().catch(() => null);
   const audio = String(body?.audio_base64 || "");
-  const mime = ["audio/wav","audio/mpeg","audio/mp3","audio/ogg","audio/m4a"].includes(String(body?.mime_type || ""))
-    ? String(body.mime_type) : "audio/wav";
-  if (!audio || audio.length < 100 || audio.length > 18 * 1024 * 1024 || !/^[A-Za-z0-9+/]+={0,2}$/.test(audio)) {
-    throw new HttpError(400, "Audio untuk sinkronisasi subtitle tidak valid atau terlalu besar.");
-  }
-  const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-transcribe:generateContent", {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "x-goog-api-key": key },
-    body: JSON.stringify({
-      contents: [{
-        role: "user",
-        parts: [{ inlineData: { mimeType: mime, data: audio } }]
-      }],
-      generationConfig: {
-        audioTranscriptionConfig: {
-          wordTimestamp: true,
-          languageCodes: ["id-ID"],
-          mode: "VERBATIM"
-        }
-      }
-    }),
-    signal: AbortSignal.timeout(180000)
-  });
+  const mime = ["audio/wav","audio/mpeg","audio/mp3","audio/ogg","audio/m4a","audio/webm","audio/mp4"].includes(String(body?.mime_type || "")) ? String(body.mime_type) : "audio/wav";
+  if (!audio || audio.length < 100 || audio.length > 18 * 1024 * 1024 || !/^[A-Za-z0-9+/]+={0,2}$/.test(audio)) throw new HttpError(400, "Audio untuk sinkronisasi subtitle tidak valid atau terlalu besar.");
+  let bytes;
+  try { bytes = Uint8Array.from(atob(audio), ch => ch.charCodeAt(0)); } catch { throw new HttpError(400, "Data audio base64 tidak valid."); }
+  const upload = new FormData();
+  upload.append("file", new Blob([bytes], { type: mime }), mime.includes("mpeg") ? "narration.mp3" : "narration.wav");
+  upload.append("model", "whisper-large-v3-turbo");
+  upload.append("language", "id");
+  upload.append("response_format", "verbose_json");
+  upload.append("timestamp_granularities[]", "word");
+  const response = await fetch("https://api.groq.com/openai/v1/audio/transcriptions", { method: "POST", headers: { Authorization: "Bearer " + key }, body: upload, signal: AbortSignal.timeout(180000) });
   const result = await response.json().catch(() => ({}));
   if (!response.ok) {
-    const message = String(result.error?.message || "Gemini Transcribe gagal.").slice(0, 500);
-    throw new HttpError(response.status === 429 ? 429 : 502, "Sinkronisasi kata Gemini gagal: " + message);
+    const message = String(result.error?.message || result.message || "Groq Whisper gagal.").slice(0, 450);
+    throw new HttpError(response.status === 429 ? 429 : 502, "Sinkronisasi kata Groq gagal: " + message);
   }
-  const words = [];
-  const parseSeconds = value => {
-    if (typeof value === "number" && Number.isFinite(value)) return value;
-    const match = String(value || "").trim().match(/^([0-9]+(?:\.[0-9]+)?)s?$/i);
-    return match ? Number(match[1]) : NaN;
-  };
-  for (const part of result.candidates?.[0]?.content?.parts || []) {
-    const transcription = part.audioTranscription || part.audio_transcription || {};
-    for (const item of transcription.words || []) {
-      const start = parseSeconds(item.startOffset ?? item.start_offset ?? item.startTime ?? item.start_time);
-      const end = parseSeconds(item.endOffset ?? item.end_offset ?? item.endTime ?? item.end_time);
-      const word = String(item.word || item.text || "").trim();
-      if (word && Number.isFinite(start) && Number.isFinite(end) && end > start) words.push({ text: word, start, end });
-    }
-  }
-  if (!words.length) {
-    throw new HttpError(502, "Gemini Transcribe tidak mengembalikan timestamp kata. Video dibatalkan; subtitle tidak akan dibuat dari perkiraan.");
-  }
-  words.sort((a, b) => a.start - b.start);
-  return { success: true, text: String(result.candidates?.[0]?.content?.parts?.map(p => (p.audioTranscription || p.audio_transcription || {}).text || "").join(" ") || ""), words, model: "gemini-3.5-transcribe" };
+  const words = (Array.isArray(result.words) ? result.words : []).map(item => ({ text: String(item.word || item.text || "").trim(), start: Number(item.start), end: Number(item.end) })).filter(item => item.text && Number.isFinite(item.start) && Number.isFinite(item.end) && item.end > item.start).sort((a, b) => a.start - b.start);
+  if (!words.length) throw new HttpError(502, "Groq Whisper tidak mengembalikan timestamp per kata. Video dihentikan agar subtitle tidak dibuat berdasarkan perkiraan.");
+  return { success: true, text: String(result.text || words.map(w => w.text).join(" ")), words, model: "whisper-large-v3-turbo", provider: "groq" };
 }
 
 async function estimateVideoCredits(request, env) {
@@ -947,6 +988,7 @@ export default {
             elevenlabs_sfx: Boolean(env.ELEVENLABS_API_KEY),
             workers_ai_subtitle: Boolean(env.AI),
             gemini_tts: Boolean(env.GEMINI_API_KEY),
+            groq_word_timestamps: Boolean(env.GROQ_API_KEY),
             autopilot_db,
             r2_media: Boolean(env.MYUUAI_MEDIA),
           },
