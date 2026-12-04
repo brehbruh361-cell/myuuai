@@ -427,7 +427,7 @@ async function finishAutopilotRun(request, env) {
 }
 
 const VIDEO_MODELS = ["ltx-2.5", "seedance-2.0-fast", "wan-3.0", "kling-2.6", "default"];
-const DOWNLOAD_HOST_SUFFIXES = ["magichour.ai", "cloudfront.net"];
+const DOWNLOAD_HOST_SUFFIXES = ["magichour.ai", "cloudfront.net", "agnes-ai.com"];
 
 class HttpError extends Error {
   constructor(status, message, code) {
@@ -568,11 +568,61 @@ function str(form, key, fallback = "") {
   return typeof v === "string" ? v.trim() : fallback;
 }
 
+async function createAgnesVideo(request, env, form, prompt, duration, aspect) {
+  const key = String(env.AGNES_API_KEY || "").trim();
+  if (!key) throw new HttpError(501, "Provider Agnes belum tersambung. Tambahkan Secret AGNES_API_KEY di Cloudflare Worker.", "missing_agnes_key");
+  if (duration < 4 || duration > 12) throw new HttpError(422, "Agnes Video Flash menerima klip 4–12 detik. Atur durasi adegan dalam rentang itu.");
+  const body = {
+    model: "agnes-video-2.5-flash",
+    prompt,
+    mode: "text",
+    seconds: String(duration),
+    size: "720P",
+    aspect_ratio: aspect,
+    n: 1
+  };
+  const res = await fetch("https://apihub.agnes-ai.com/v1/videos", {
+    method: "POST",
+    headers: { Authorization: "Bearer " + key, "Content-Type": "application/json", Accept: "application/json" },
+    body: JSON.stringify(body)
+  });
+  const raw = await res.text();
+  let data;
+  try { data = raw ? JSON.parse(raw) : {}; } catch { data = { message: raw.slice(0, 300) }; }
+  if (!res.ok) {
+    const msg = data.error?.message || data.message || data.detail || "Agnes menolak permintaan video.";
+    throw new HttpError(res.status, "Agnes Video: " + msg, data.code || "agnes_video_error");
+  }
+  const id = data.video_id || data.id;
+  if (!id) throw new HttpError(502, "Agnes tidak mengembalikan video_id. Job tidak dapat dipantau.");
+  return { success: true, id: String(id), job_type: "agnes-video", provider: "agnes", model: body.model, credits_charged: null, note: "Periksa kuota/promosi gratis Agnes di akun provider; ketersediaan dapat berubah." };
+}
+
+async function getAgnesVideoStatus(id, env) {
+  const key = String(env.AGNES_API_KEY || "").trim();
+  if (!key) throw new HttpError(501, "Secret AGNES_API_KEY belum dipasang di Worker.");
+  const q = new URLSearchParams({ video_id: id, model_name: "agnes-video-2.5-flash" });
+  const res = await fetch("https://apihub.agnes-ai.com/agnesapi?" + q.toString(), {
+    headers: { Authorization: "Bearer " + key, Accept: "application/json" }
+  });
+  const raw = await res.text();
+  let data;
+  try { data = raw ? JSON.parse(raw) : {}; } catch { data = { message: raw.slice(0, 300) }; }
+  if (!res.ok) throw new HttpError(res.status, "Gagal memeriksa job Agnes: " + (data.message || data.error?.message || res.statusText));
+  const state = String(data.status || "").toLowerCase();
+  const status = state === "completed" || state === "complete" || state === "success" ? "complete"
+    : state === "failed" || state === "error" ? "error"
+    : state === "canceled" || state === "cancelled" ? "canceled"
+    : state || "queued";
+  return { success: true, id, status, url: data.url || data.video_url || data.output?.url || null, error: data.error?.message || data.message || (status === "error" ? "Job Agnes gagal." : null), provider: "agnes" };
+}
+
 async function createVideo(request, env) {
   const form = await request.formData();
   const prompt = str(form, "prompt");
   const mode = str(form, "mode", "text");
-  const model = VIDEO_MODELS.includes(str(form, "model")) ? str(form, "model") : "ltx-2.5";
+  const requestedModel = str(form, "model");
+  const model = VIDEO_MODELS.includes(requestedModel) ? requestedModel : "ltx-2.5";
   const duration = Math.round(Number(str(form, "duration", "5")));
   const resolution = str(form, "resolution", "480p");
   const supportedResolutions = {
@@ -588,6 +638,12 @@ async function createVideo(request, env) {
     throw new HttpError(422, `Resolusi ${resolution} tidak didukung model ${model}.`);
   }
 
+  if (requestedModel === "agnes-video-2.5-flash") {
+    if (mode !== "text") throw new HttpError(422, "Agnes Video Flash pada integrasi ini memakai mode Text-to-Video.");
+    if (!prompt) throw new HttpError(400, "Prompt video wajib diisi.");
+    const aspect = ["16:9", "9:16", "1:1", "4:3", "3:4", "21:9"].includes(str(form, "aspect_ratio")) ? str(form, "aspect_ratio") : "9:16";
+    return createAgnesVideo(request, env, form, prompt, duration, aspect);
+  }
   if (mode === "reference") {
     const image = form.get("image");
     if (!(image instanceof File)) throw new HttpError(400, "Gambar referensi wajib untuk Image to Video.");
@@ -804,6 +860,10 @@ async function estimateVideoCredits(request, env) {
 async function getStatus(url, env) {
   const type = url.searchParams.get("type");
   const id = url.searchParams.get("id");
+  if (type === "agnes-video") {
+    if (!id || !/^[\\w-]{3,120}$/.test(id)) throw new HttpError(400, "Agnes video ID tidak valid.");
+    return getAgnesVideoStatus(id, env);
+  }
   if (!["video", "image", "audio"].includes(type)) throw new HttpError(400, "Parameter type harus video, image, atau audio.");
   if (!id || !/^[\w-]{3,80}$/.test(id)) throw new HttpError(400, "Job ID tidak valid.");
   const r = await mh(env, `/v1/${type}-projects/${encodeURIComponent(id)}`);
