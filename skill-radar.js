@@ -93,6 +93,68 @@ export async function addSkillFromRepo(request, env) {
   return { success:true, added:!saved.existed, status:"pending_review", skill:saved.skill,
     note:"Skill tersimpan sebagai kandidat. Periksa lalu aktifkan; instruksi SKILL.md tidak menjalankan kode eksternal." };
 }
+
+const LOCAL_SKILL_EXTENSIONS = /\.(md|txt|json|ya?ml|toml|xml|csv|py|js|mjs|cjs|ts|sh)$/i;
+function validateLocalSkillPath(value) {
+  const path = String(value || "").replace(/\\/g, "/");
+  if (!path || path.length > 220 || path.startsWith("/") || /^[A-Za-z]:/.test(path) ||
+      path.split("/").some(part => !part || part === "." || part === "..") ||
+      path.includes("\\0") || !LOCAL_SKILL_EXTENSIONS.test(path)) {
+    throw new Error("Path file skill tidak aman atau jenis filenya tidak didukung: " + path.slice(0,80));
+  }
+  return path;
+}
+async function ensureLocalSkillTable(env) {
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS skill_package_files (skill_id TEXT NOT NULL,path TEXT NOT NULL,content TEXT NOT NULL,byte_size INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(skill_id,path),FOREIGN KEY(skill_id) REFERENCES skills_catalog(id) ON DELETE CASCADE)").run();
+}
+export async function importZipSkill(request, env) {
+  if (!env.DB) throw new Error("Database D1 belum tersedia.");
+  await ensureLocalSkillTable(env);
+  const body = await request.json().catch(() => null);
+  if (!body || !Array.isArray(body.files)) throw new HttpError(400,"Isi ZIP skill tidak valid.");
+  if (body.files.length < 1 || body.files.length > 30) throw new HttpError(400,"Paket skill harus berisi 1–30 file teks yang didukung.");
+  const files = [];
+  const seen = new Set();
+  let totalBytes = 0;
+  for (const item of body.files) {
+    const path = validateLocalSkillPath(item?.path);
+    if (seen.has(path.toLowerCase())) throw new HttpError(400,"ZIP berisi path file duplikat: " + path);
+    seen.add(path.toLowerCase());
+    const content = String(item?.content || "");
+    const bytes = new TextEncoder().encode(content).byteLength;
+    if (!content.trim() || content.includes("\\0") || bytes > 98304) throw new HttpError(400,"File kosong, terlalu besar, atau bukan teks yang aman: " + path);
+    totalBytes += bytes;
+    if (totalBytes > 512 * 1024) throw new HttpError(413,"Total konten skill lebih besar dari 512 KB.");
+    files.push({path,content,bytes});
+  }
+  let requestedPath = "";
+  if (typeof body.skill_path === "string") requestedPath = validateLocalSkillPath(body.skill_path);
+  const skillFile = files.find(file => file.path.toLowerCase() === requestedPath.toLowerCase()) ||
+    files.filter(file => /(^|\/)skill\.md$/i.test(file.path)).sort((a,b)=>a.path.split("/").length-b.path.split("/").length)[0];
+  if (!skillFile) throw new HttpError(400,"File SKILL.md tidak ditemukan di dalam ZIP.");
+  const skillText = skillFile.content.slice(0, 12000);
+  const frontName = skillText.match(/^---\\s*\\n[\\s\\S]*?^name:\\s*["']?([^\\n"'#]+)["']?/m)?.[1]?.trim();
+  const frontDescription = skillText.match(/^---\\s*\\n[\\s\\S]*?^description:\\s*["']?([^\\n"'#]+)["']?/m)?.[1]?.trim();
+  const name = String(body.name || frontName || skillFile.path.split("/").slice(-2,-1)[0] || "Imported Skill").trim().slice(0,80);
+  const description = String(body.description || frontDescription || "Skill diimpor dari ZIP penyimpanan lokal.").trim().slice(0,500);
+  if (!name) throw new HttpError(400,"Nama skill tidak valid.");
+  const id = "local-" + crypto.randomUUID();
+  await env.DB.prepare(
+    "INSERT INTO skills_catalog (id,name,repo,description,stars,forks,pushed_at,license,skill_path,url,score,status,source,updated_at) VALUES (?,?,?,?,0,0,NULL,'user-supplied',?,?,0,'pending_review','Local ZIP import',?)"
+  ).bind(id,name,"local/"+id,description,skillFile.path,"local://"+id,new Date().toISOString()).run();
+  const statements = files.map(file => env.DB.prepare(
+    "INSERT INTO skill_package_files (skill_id,path,content,byte_size) VALUES (?,?,?,?)"
+  ).bind(id,file.path,file.content,file.bytes));
+  if (typeof env.DB.batch === "function") await env.DB.batch(statements);
+  else for (const statement of statements) await statement.run();
+  return {
+    success:true,added:true,status:"pending_review",
+    skill:{id,name,repo:"local/"+id,description,skill_path:skillFile.path,url:"local://"+id,source:"Local ZIP import"},
+    files_saved:files.length,total_bytes:totalBytes,
+    note:"Skill diimpor sebagai teks. Periksa SKILL.md sebelum mengaktifkan. File script tidak pernah dieksekusi."
+  };
+}
+
 export async function listSkills(env) {
   if (!env.DB) throw new Error("Database D1 belum tersedia.");
   const rows = await env.DB.prepare("SELECT id,name,repo,description,stars,forks,pushed_at,license,skill_path,url,score,status,source,updated_at FROM skills_catalog ORDER BY score DESC LIMIT 100").all();
