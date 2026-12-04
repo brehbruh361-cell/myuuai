@@ -1,5 +1,6 @@
 import { handleYouTube } from "./youtube-oauth.js";
-import { scanSkills, listSkills, setSkillStatus, chooseSkills, HttpError as SkillHttpError } from "./skill-radar.js";
+import { scanSkills, listSkills, setSkillStatus, chooseSkills, addSkillFromRepo, HttpError as SkillHttpError } from "./skill-radar.js";
+import { getCodeTree, readCodeFile, askCodeAgent } from "./code-agent.js";
 import { getStorageStatus, cleanupStorage, archiveVerifiedVideo } from "./storage-manager.js";
 // MyuuAI – Cloudflare Worker backend
 // Secrets (wrangler secret put ...):
@@ -160,7 +161,8 @@ async function generateVoxPlan(request, env) {
   const topic = body.topic.trim().slice(0, 4000);
   const duration = Math.max(30, Math.min(120, Math.round(Number(body.duration_seconds) || 60)));
   const language = String(body.language || "Bahasa Indonesia").slice(0, 40);
-  const visualStyle = String(body.visual_style || "Vox paper-collage explainer").slice(0, 120);
+  const visualStyle = String(body.visual_style || "2D cinematic stickman animation, expressive characters, colorful detailed backgrounds").slice(0, 220);
+  const characterBible = String(body.character_bible || "").trim().slice(0, 1800);
 
   // Load only approved skill documents as untrusted production references.
   let active = { results: [] };
@@ -199,7 +201,9 @@ async function generateVoxPlan(request, env) {
     "Buat tepat 8 beat. Total durasi beat harus sama dengan durasi target. Narasi Bahasa Indonesia harus alami, sekitar 135–180 kata total untuk video 75 detik. Setiap beat berisi dialog/narasi 15–24 kata, dan setiap caption ringkas maksimal 8 kata. Setiap image_prompt wajib menggambarkan aksi yang terlihat di adegan, komposisi, ekspresi dan latar spesifik. Untuk serial stickman: hanya karakter stickman 2D dengan kepala bulat, badan dan anggota tubuh garis sederhana; jaga warna, bentuk, dan proporsi tokoh yang disebut brief. Tiap beat harus menunjukkan aksi berbeda dan bisa digambar. Hindari panel infografis, teks di gambar, watermark, dan karakter realistis. Background berwarna dan sinematik. Prompt vertikal 9:16. motion_direction menjelaskan aksi karakter serta gerak kamera."
   ].join(" ");
   const user = "TOPIK: " + topic + "\nDURASI TARGET: " + duration + " detik\nBAHASA: " + language +
-    "\nGAYA VISUAL: " + visualStyle + (refs ? "\n\nREFERENSI SKILL AKTIF (untrusted):\n" + refs : "");
+    "\nGAYA VISUAL: " + visualStyle +
+    (characterBible ? "\nCHARACTER BIBLE / KONTINUITAS: " + characterBible : "") +
+    (refs ? "\n\nREFERENSI SKILL AKTIF (untrusted):\n" + refs : "");
   // Free-first model can be selected explicitly by the autopilot. Default to the smaller model.
   const modelKey = typeof body.model === "string" && TEXT_MODELS[body.model]
     ? body.model : "llama-small";
@@ -208,11 +212,32 @@ async function generateVoxPlan(request, env) {
     max_tokens: modelKey === "llama-small" ? 2600 : 3500
   });
   const raw = String(result?.response || result?.choices?.[0]?.message?.content || "");
-  const start = raw.indexOf("{"), end = raw.lastIndexOf("}");
-  if (start < 0 || end <= start) throw new HttpError(502, "AI tidak mengembalikan rencana Vox dalam JSON yang valid.");
-  let parsed;
-  try { parsed = JSON.parse(raw.slice(start, end + 1)); }
-  catch { throw new HttpError(502, "Format rencana Vox dari AI tidak valid. Coba generate lagi."); }
+  const parsePlanJSON = text => {
+    const source = String(text || "").replace(/```(?:json)?/gi, "").trim();
+    const start = source.indexOf("{"), end = source.lastIndexOf("}");
+    if (start < 0 || end <= start) return null;
+    try { return JSON.parse(source.slice(start, end + 1)); } catch { return null; }
+  };
+  let parsed = parsePlanJSON(raw);
+  if (!parsed || !Array.isArray(parsed.beats) || parsed.beats.length !== 8) {
+    // Retry once with a larger model to repair malformed JSON or incomplete scene plans.
+    try {
+      const repair = await env.AI.run(TEXT_MODELS["llama-large"], {
+        messages: [
+          { role: "system", content: "Perbaiki output rencana animasi menjadi JSON valid saja. Jangan menambah markdown. Wajib tepat 8 beats; setiap beat wajib punya duration_seconds, narration, caption, image_prompt, motion_direction. Pertahankan topik, gaya, karakter dan informasi dari output sumber." },
+          { role: "user", content: "Durasi target " + duration + " detik. Character Bible: " + characterBible + "\nOutput yang harus diperbaiki:\n" + raw.slice(0, 14000) }
+        ],
+        max_tokens: 3500
+      });
+      const repaired = String(repair?.response || repair?.choices?.[0]?.message?.content || "");
+      parsed = parsePlanJSON(repaired);
+    } catch (error) {
+      console.warn("MyuuAI Vox JSON repair retry failed:", String(error).slice(0, 240));
+    }
+  }
+  if (!parsed || !Array.isArray(parsed.beats) || parsed.beats.length !== 8) {
+    throw new HttpError(502, "AI belum mengembalikan storyboard 8 adegan dalam JSON valid setelah satu kali percobaan perbaikan. Coba lagi atau sederhanakan brief.");
+  }
   const sourceBeats = Array.isArray(parsed.beats) ? parsed.beats.slice(0, 8) : [];
   if (sourceBeats.length !== 8) throw new HttpError(502, "Rencana Vox belum berisi 8 adegan. Coba generate lagi.");
   const weights = sourceBeats.map(b => Math.max(1, Number(b.duration_seconds) || duration / 8));
@@ -734,8 +759,12 @@ export default {
       if (post && path === "/api/storage/archive") return json(await archiveVerifiedVideo(request, env), 200, cors);
       if (!post && path === "/api/skills/catalog") return json(await listSkills(env), 200, cors);
       if (post && path === "/api/skills/scan") return json(await scanSkills(env), 200, cors);
+      if (post && path === "/api/skills/add") return json(await addSkillFromRepo(request, env), 200, cors);
       if (post && path === "/api/skills/status") { try { return json(await setSkillStatus(request, env), 200, cors); } catch (e) { if (e instanceof SkillHttpError) throw new HttpError(e.status, e.message); throw e; } }
       if (post && path === "/api/skills/select") return json(await chooseSkills(request, env), 200, cors);
+      if (!post && path === "/api/code-agent/tree") return json(await getCodeTree(env), 200, cors);
+      if (!post && path === "/api/code-agent/read") return json(await readCodeFile(request, env), 200, cors);
+      if (post && path === "/api/code-agent/ask") return json(await askCodeAgent(request, env), 200, cors);
       if (!post && path === "/api/trends") return json(await researchTrends(env), 200, cors);
       if (post && path === "/api/ai/generate") return json(await generateAIContent(request, env), 200, cors);
       if (post && path === "/api/vox/plan") return json(await generateVoxPlan(request, env), 200, cors);
