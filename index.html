@@ -2772,13 +2772,14 @@ resumePendingJobs();
      const name=document.createElement("b");name.textContent=tool.tool_name;
      const desc=document.createElement("p");desc.className="muted";desc.textContent=tool.description||"Tidak ada deskripsi";
      const modes=document.createElement("div");modes.className="toolbar";
+     let manualAllowed=!!tool.manual_enabled;
      [["auto_enabled","Izinkan Auto"],["manual_enabled","Izinkan Manual"]].forEach(([key,label])=>{
       const wrap=document.createElement("label");wrap.style.cssText="display:flex;align-items:center;gap:6px;font-size:12px";
       const cb=document.createElement("input");cb.type="checkbox";cb.checked=!!tool[key];
-      cb.addEventListener("change",async()=>{cb.disabled=true;try{await call("/api/plugins/policy",{plugin_id:plugin.plugin_id,tool_name:tool.tool_name,mode:key,enabled:cb.checked});setStatus("mcpPluginStatus","Izin "+label+" disimpan untuk "+tool.tool_name)}catch(e){cb.checked=!cb.checked;setStatus("mcpPluginStatus",e.message)}finally{cb.disabled=false}});
+      cb.addEventListener("change",async()=>{cb.disabled=true;const next=cb.checked;try{await call("/api/plugins/policy",{plugin_id:plugin.plugin_id,tool_name:tool.tool_name,mode:key,enabled:next});if(key==="manual_enabled"){manualAllowed=next;if(typeof run!=="undefined")run.disabled=!manualAllowed}setStatus("mcpPluginStatus","Izin "+label+" disimpan untuk "+tool.tool_name)}catch(e){cb.checked=!next;setStatus("mcpPluginStatus",e.message)}finally{cb.disabled=false}});
       wrap.append(cb,document.createTextNode(label));modes.append(wrap);
      });
-     const run=document.createElement("button");run.className="btn secondary";run.textContent="▶ Jalankan Manual";
+     const run=document.createElement("button");run.className="btn secondary";run.textContent="▶ Jalankan Manual";run.disabled=!manualAllowed;
      run.addEventListener("click",async()=>{run.disabled=true;setStatus("mcpPluginStatus","Menjalankan "+tool.tool_name+"...");try{let args={};const raw=$("mcpManualToolArgs").value.trim();if(raw)args=JSON.parse(raw);const result=await call("/api/plugins/execute",{plugin_id:plugin.plugin_id,tool_name:tool.tool_name,mode:"manual",arguments:args});setStatus("mcpPluginStatus","Tool selesai: "+tool.tool_name);const out=document.createElement("pre");out.style.cssText="white-space:pre-wrap;overflow-wrap:anywhere;max-height:300px;overflow:auto";out.textContent=JSON.stringify(result.result,null,2);row.append(out)}catch(e){setStatus("mcpPluginStatus","Gagal menjalankan tool: "+e.message)}finally{run.disabled=false}});
      row.append(name,desc,modes,run);card.append(row);
     });
