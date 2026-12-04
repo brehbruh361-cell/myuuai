@@ -2444,7 +2444,7 @@ resumePendingJobs();
  }
  async function loadVideo(blob){
   const url=URL.createObjectURL(blob),video=document.createElement("video");
-  video.src=url;video.muted=true;video.loop=true;video.playsInline=true;video.preload="auto";
+  video.src=url;video.muted=true;video.loop=false;video.playsInline=true;video.preload="auto";
   try{await waitMetadata(video);if(video.readyState<2)await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(new Error("Frame video belum siap.")),30000);video.addEventListener("loadeddata",()=>{clearTimeout(timer);resolve()},{once:true});video.addEventListener("error",()=>{clearTimeout(timer);reject(new Error("Video tidak bisa didekode."))},{once:true})});return{source:video,url:url,kind:"video"}}
   catch(e){URL.revokeObjectURL(url);throw e}
  }
@@ -2511,7 +2511,7 @@ resumePendingJobs();
   if(durations.some(x=>x>60))throw new Error("Satu adegan melebihi batas durasi LTX 2.5 (60 detik).");
   return durations;
  }
- async function renderVox(plan,assets,voiceBlob,musicBlob,audioCtx,wordTimings){
+ async function renderVox(plan,assets,voiceBlob,musicBlob,audioCtx,wordTimings,clipDurations){
   if(!Array.isArray(assets)||assets.length!==8||assets.some(a=>a.kind!=="video")) {
    throw new Error("Render dibatalkan: semua delapan adegan wajib berupa klip video AI, bukan gambar.");
   }
@@ -2524,13 +2524,17 @@ resumePendingJobs();
   const musicBuffer=musicBlob?await audioCtx.decodeAudioData(await musicBlob.arrayBuffer()):null;
   const duration=Number(voiceBuffer.duration)||0;
   if(duration<8||duration>120)throw new Error("Durasi audio narasi harus 8–120 detik.");
-  const sceneEnds=[];let videoTotal=0;
+  if(!Array.isArray(clipDurations)||clipDurations.length!==8)throw new Error("Timeline delapan klip tidak valid.");
+  const sceneEnds=[];let plannedTotal=0;
   assets.forEach((asset,index)=>{
-   const clipDuration=Number(asset.source.duration);
+   const clipDuration=Number(asset.source.duration),planned=Number(clipDurations[index]);
    if(!Number.isFinite(clipDuration)||clipDuration<1)throw new Error("Klip AI adegan "+(index+1)+" tidak memiliki durasi video yang valid.");
-   videoTotal+=clipDuration;sceneEnds.push(videoTotal);
+   if(!Number.isFinite(planned)||planned<1||clipDuration<planned-0.35){
+    throw new Error("Durasi video adegan "+(index+1)+" ("+clipDuration.toFixed(2)+" dtk) lebih pendek dari slot adegan ("+planned+" dtk). Render dihentikan agar tidak mengulang atau membekukan klip.");
+   }
+   plannedTotal+=planned;sceneEnds.push(plannedTotal);
   });
-  if(videoTotal<duration-0.35)throw new Error("Total durasi delapan klip AI ("+videoTotal.toFixed(2)+" detik) lebih pendek dari audio ("+duration.toFixed(2)+" detik). Render dihentikan agar video tidak membeku menjadi gambar diam.");
+  if(plannedTotal<duration-0.35)throw new Error("Total durasi klip yang direncanakan lebih pendek dari audio. Render dihentikan.");
   sceneEnds[sceneEnds.length-1]=duration;
   const destination=audioCtx.createMediaStreamDestination();
   const voiceSource=audioCtx.createBufferSource(),voiceGain=audioCtx.createGain();
@@ -2759,7 +2763,7 @@ resumePendingJobs();
     musicBlob=musicResult.blob;
    }
    setStatus("8/8 Menyelaraskan video, suara, dan subtitle karaoke per kata...");
-   finalBlob=await renderVox(plan,assets,voiceBlob,musicBlob,audioCtx,wordTimings);
+   finalBlob=await renderVox(plan,assets,voiceBlob,musicBlob,audioCtx,wordTimings,durations);
    const entry=addGallery({name:plan.title,type:"video",prompt:"AI TEXT-TO-VIDEO • "+topic,status:"complete",mime:finalBlob.type});
    await storeEntryBlob(entry,finalBlob);
    const finalUrl=URL.createObjectURL(finalBlob);
