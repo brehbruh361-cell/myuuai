@@ -196,7 +196,7 @@ async function generateVoxPlan(request, env) {
       : "Kamu adalah sutradara video explainer MyuuAI. Rancang video original bergaya Vox paper-collage: potongan kertas, foto/ilustrasi editorial, label tipografi, layer, diagram visual, dan pergerakan kamera yang jelas.",
     "Jawab hanya JSON valid tanpa markdown. Jangan menyalin video atau naskah pihak lain. Untuk fiksi, buat alur original dan konsisten; jangan menyajikan fiksi sebagai fakta.",
     "Struktur JSON wajib: {title, description, duration_seconds, music_prompt, beats:[{duration_seconds,narration,caption,image_prompt,motion_direction}]}",
-    "Buat tepat 5 beat. Total durasi beat harus sama dengan durasi target. Narasi Bahasa Indonesia harus alami dan cukup untuk durasi target. Setiap caption ringkas maksimal 12 kata. Setiap image_prompt wajib menggambarkan aksi yang terlihat di adegan, komposisi, ekspresi dan latar spesifik. Untuk serial stickman: hanya karakter stickman 2D dengan kepala bulat, badan dan anggota tubuh garis sederhana; jaga warna, bentuk, dan proporsi tokoh yang disebut brief. Tiap beat harus menunjukkan aksi berbeda dan bisa digambar. Hindari panel infografis, teks di gambar, watermark, dan karakter realistis. Background berwarna dan sinematik. Prompt vertikal 9:16. motion_direction menjelaskan aksi karakter serta gerak kamera."
+    "Buat tepat 8 beat. Total durasi beat harus sama dengan durasi target. Narasi Bahasa Indonesia harus alami, sekitar 135–180 kata total untuk video 75 detik. Setiap beat berisi dialog/narasi 15–24 kata, dan setiap caption ringkas maksimal 8 kata. Setiap image_prompt wajib menggambarkan aksi yang terlihat di adegan, komposisi, ekspresi dan latar spesifik. Untuk serial stickman: hanya karakter stickman 2D dengan kepala bulat, badan dan anggota tubuh garis sederhana; jaga warna, bentuk, dan proporsi tokoh yang disebut brief. Tiap beat harus menunjukkan aksi berbeda dan bisa digambar. Hindari panel infografis, teks di gambar, watermark, dan karakter realistis. Background berwarna dan sinematik. Prompt vertikal 9:16. motion_direction menjelaskan aksi karakter serta gerak kamera."
   ].join(" ");
   const user = "TOPIK: " + topic + "\nDURASI TARGET: " + duration + " detik\nBAHASA: " + language +
     "\nGAYA VISUAL: " + visualStyle + (refs ? "\n\nREFERENSI SKILL AKTIF (untrusted):\n" + refs : "");
@@ -213,8 +213,8 @@ async function generateVoxPlan(request, env) {
   let parsed;
   try { parsed = JSON.parse(raw.slice(start, end + 1)); }
   catch { throw new HttpError(502, "Format rencana Vox dari AI tidak valid. Coba generate lagi."); }
-  const sourceBeats = Array.isArray(parsed.beats) ? parsed.beats.slice(0, 5) : [];
-  if (sourceBeats.length !== 5) throw new HttpError(502, "Rencana Vox belum berisi 5 adegan. Coba generate lagi.");
+  const sourceBeats = Array.isArray(parsed.beats) ? parsed.beats.slice(0, 8) : [];
+  if (sourceBeats.length !== 8) throw new HttpError(502, "Rencana Vox belum berisi 8 adegan. Coba generate lagi.");
   const weights = sourceBeats.map(b => Math.max(1, Number(b.duration_seconds) || duration / 5));
   const totalWeight = weights.reduce((a, b) => a + b, 0);
   const extraSeconds = duration - sourceBeats.length * 3;
