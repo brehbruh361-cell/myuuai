@@ -155,6 +155,18 @@ export async function importZipSkill(request, env) {
   };
 }
 
+export async function readLocalSkillPackage(request, env) {
+  if (!env.DB) throw new HttpError(503,"Database D1 belum tersedia.");
+  const url = new URL(request.url);
+  const id = String(url.searchParams.get("id") || "");
+  if (!/^local-[a-f0-9-]{20,50}$/i.test(id)) throw new HttpError(400,"ID skill lokal tidak valid.");
+  const skill = await env.DB.prepare("SELECT id,name,repo,skill_path FROM skills_catalog WHERE id=? AND repo LIKE 'local/%'").bind(id).first();
+  if (!skill) throw new HttpError(404,"Skill lokal tidak ditemukan.");
+  await ensureLocalSkillTable(env);
+  const rows = await env.DB.prepare("SELECT path,content,byte_size FROM skill_package_files WHERE skill_id=? ORDER BY path LIMIT 30").bind(id).all();
+  return {success:true,skill:{id:skill.id,name:skill.name,skill_path:skill.skill_path},files:rows.results||[]};
+}
+
 export async function listSkills(env) {
   if (!env.DB) throw new Error("Database D1 belum tersedia.");
   const rows = await env.DB.prepare("SELECT id,name,repo,description,stars,forks,pushed_at,license,skill_path,url,score,status,source,updated_at FROM skills_catalog ORDER BY score DESC LIMIT 100").all();
