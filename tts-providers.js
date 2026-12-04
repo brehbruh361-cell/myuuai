@@ -16,7 +16,7 @@
   const endpoint=url.replace(/\/+$/,"")+"/tts";
   const headers={"Content-Type":"application/json"};
   if(token)headers.Authorization="Bearer "+token;
-  const response=await fetch(endpoint,{method:"POST",headers,body:JSON.stringify({text,voice:"voice-109"})});
+  const response=await fetch(endpoint,{method:"POST",headers,body:JSON.stringify({text,voice:"voice-118"})});
   if(!response.ok)throw new Error("Speechma bridge HTTP "+response.status+": "+(await response.text()).slice(0,250));
   const blob=await response.blob();
   if(!blob.size)throw new Error("Speechma mengembalikan audio kosong.");
