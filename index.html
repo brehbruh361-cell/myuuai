@@ -2510,7 +2510,6 @@ resumePendingJobs();
   const musicBuffer=musicBlob?await audioCtx.decodeAudioData(await musicBlob.arrayBuffer()):null;
   const duration=Number(voiceBuffer.duration)||0;
   if(duration<8||duration>120)throw new Error("Durasi audio narasi harus 8–120 detik.");
-  if(videoTotal<duration-0.35)throw new Error("Total durasi klip video tidak mencukupi durasi suara.");
   const sceneEnds=[];let videoTotal=0;
   assets.forEach((asset,index)=>{
    const clipDuration=Number(asset.source.duration);
