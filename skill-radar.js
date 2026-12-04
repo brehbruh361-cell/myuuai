@@ -13,16 +13,11 @@ function score(repo) {
   const freshness = Math.max(0, 30 - ageDays) / 30;
   return Math.round((Math.log10(stars + 1) * 18) + (Math.log10(forks + 1) * 8) + freshness * 25);
 }
-function skillPath(items) {
-  const found = (items || []).find(x => x.type === "file" && /^SKILL\.md$/i.test(x.name));
-  return found?.path || null;
-}
 async function github(url, token) {
   const res = await fetch(url, { headers: { ...headers, ...(token ? {Authorization:"Bearer "+token} : {}) } });
   if (!res.ok) {
     const detail = await res.text().catch(() => "");
     if (res.status === 403 || res.status === 429) {
-      const remaining = res.headers.get("X-RateLimit-Remaining");
       const reset = res.headers.get("X-RateLimit-Reset");
       const resetText = reset ? " Coba lagi setelah " + new Date(Number(reset) * 1000).toLocaleTimeString("id-ID") + "." : "";
       throw new Error(token
@@ -33,53 +28,73 @@ async function github(url, token) {
   }
   return res.json();
 }
+function repoSlug(value) {
+  const repo = String(value || "").trim().replace(/^https?:\/\/(www\.)?github\.com\//i, "").replace(/\.git$/i, "").replace(/^\/+|\/+$/g, "");
+  if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo)) throw new Error("Masukkan URL GitHub atau owner/repo yang valid.");
+  return repo;
+}
+async function findSkill(repo, branch, token) {
+  const tree = await github("https://api.github.com/repos/"+repo+"/git/trees/"+encodeURIComponent(branch)+"?recursive=1", token);
+  const candidates = (tree.tree || []).filter(x => x.type === "blob" && /(^|\/)SKILL\.md$/i.test(x.path || ""));
+  candidates.sort((a,b) => a.path.split("/").length - b.path.split("/").length || a.path.localeCompare(b.path));
+  return candidates[0]?.path || null;
+}
+async function saveSkill(env, repoData, path, source) {
+  const repo = repoData.full_name;
+  const id = repo.toLowerCase();
+  const skill = {
+    id, name: repoData.name || repo.split("/")[1], repo,
+    description: String(repoData.description || "").slice(0,500),
+    stars: Number(repoData.stargazers_count || 0), forks: Number(repoData.forks_count || 0),
+    pushed_at: repoData.pushed_at || null, license: repoData.license?.spdx_id || "unknown",
+    skill_path: path, url: repoData.html_url,
+    score: score(repoData), status: "pending_review", source
+  };
+  const exists = await env.DB.prepare("SELECT id FROM skills_catalog WHERE id=?").bind(id).first();
+  await env.DB.prepare(`INSERT INTO skills_catalog
+    (id,name,repo,description,stars,forks,pushed_at,license,skill_path,url,score,status,source,updated_at)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+    ON CONFLICT(id) DO UPDATE SET name=excluded.name,description=excluded.description,
+    stars=excluded.stars,forks=excluded.forks,pushed_at=excluded.pushed_at,
+    license=excluded.license,skill_path=excluded.skill_path,url=excluded.url,
+    score=excluded.score,source=excluded.source,updated_at=excluded.updated_at`)
+    .bind(skill.id,skill.name,skill.repo,skill.description,skill.stars,skill.forks,skill.pushed_at,
+      skill.license,skill.skill_path,skill.url,skill.score,skill.status,skill.source,new Date().toISOString()).run();
+  return { skill, existed: Boolean(exists) };
+}
 export async function scanSkills(env) {
-  if (!env.DB) throw new Error("D1 binding DB belum tersedia.");
+  if (!env.DB) throw new Error("Database D1 belum tersedia.");
   const found = new Map();
   for (const q of SEARCHES) {
     const data = await github("https://api.github.com/search/repositories?q=" + encodeURIComponent(q) + "&sort=stars&order=desc&per_page=15", env.GITHUB_TOKEN);
-    for (const r of data.items || []) {
-      if (!r.full_name || r.archived || r.disabled) continue;
-      found.set(r.full_name, r);
-    }
+    for (const r of data.items || []) if (r.full_name && !r.archived && !r.disabled) found.set(r.full_name, r);
   }
   let added = 0, updated = 0, skipped = 0;
   for (const r of [...found.values()].slice(0, 15)) {
-    let path = null;
-    try { path = skillPath(await github("https://api.github.com/repos/"+r.full_name+"/contents", env.GITHUB_TOKEN)); }
-    catch { skipped++; continue; }
-    if (!path) { skipped++; continue; }
-    const skill = {
-      id: r.full_name.toLowerCase(),
-      name: r.name || r.full_name.split("/")[1],
-      repo: r.full_name,
-      description: String(r.description || "").slice(0,500),
-      stars: Number(r.stargazers_count || 0),
-      forks: Number(r.forks_count || 0),
-      pushed_at: r.pushed_at || null,
-      license: r.license?.spdx_id || "unknown",
-      skill_path: path,
-      url: r.html_url,
-      score: score(r),
-      status: "pending_review",
-      source: "GitHub repository search"
-    };
-    const exists = await env.DB.prepare("SELECT id FROM skills_catalog WHERE id=?").bind(skill.id).first();
-    await env.DB.prepare(`INSERT INTO skills_catalog
-      (id,name,repo,description,stars,forks,pushed_at,license,skill_path,url,score,status,source,updated_at)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)
-      ON CONFLICT(id) DO UPDATE SET name=excluded.name,description=excluded.description,
-      stars=excluded.stars,forks=excluded.forks,pushed_at=excluded.pushed_at,
-      license=excluded.license,skill_path=excluded.skill_path,url=excluded.url,
-      score=excluded.score,source=excluded.source,updated_at=excluded.updated_at`)
-      .bind(skill.id,skill.name,skill.repo,skill.description,skill.stars,skill.forks,skill.pushed_at,
-        skill.license,skill.skill_path,skill.url,skill.score,skill.status,skill.source,new Date().toISOString()).run();
-    if (exists) updated++; else added++;
+    try {
+      const path = await findSkill(r.full_name, r.default_branch || "main", env.GITHUB_TOKEN);
+      if (!path) { skipped++; continue; }
+      const saved = await saveSkill(env, r, path, "GitHub repository search");
+      if (saved.existed) updated++; else added++;
+    } catch { skipped++; }
   }
   return { success:true, scanned:found.size, added, updated, skipped, checked_at:new Date().toISOString(),
-    note:"Skill baru hanya masuk pending_review. Tidak ada kode pihak ketiga yang dijalankan otomatis." };
+    note:"Skill ditemukan sampai folder bertingkat. Kandidat baru tetap pending_review; SKILL.md dibaca sebagai instruksi, tidak dieksekusi sebagai kode." };
+}
+export async function addSkillFromRepo(request, env) {
+  if (!env.DB) throw new Error("Database D1 belum tersedia.");
+  const body = await request.json().catch(() => null);
+  const repo = repoSlug(body?.repo);
+  const info = await github("https://api.github.com/repos/"+repo, env.GITHUB_TOKEN);
+  if (info.private || info.archived || info.disabled) throw new Error("Repo skill harus publik, aktif, dan tidak diarsipkan.");
+  const path = await findSkill(repo, info.default_branch || "main", env.GITHUB_TOKEN);
+  if (!path) throw new Error("Repo ini tidak memiliki file SKILL.md pada folder mana pun.");
+  const saved = await saveSkill(env, info, path, "Ditambahkan manual oleh pengguna");
+  return { success:true, added:!saved.existed, status:"pending_review", skill:saved.skill,
+    note:"Skill tersimpan sebagai kandidat. Periksa lalu aktifkan; instruksi SKILL.md tidak menjalankan kode eksternal." };
 }
 export async function listSkills(env) {
+  if (!env.DB) throw new Error("Database D1 belum tersedia.");
   const rows = await env.DB.prepare("SELECT id,name,repo,description,stars,forks,pushed_at,license,skill_path,url,score,status,source,updated_at FROM skills_catalog ORDER BY score DESC LIMIT 100").all();
   return { success:true, skills:rows.results || [] };
 }
@@ -96,6 +111,7 @@ export async function setSkillStatus(request, env) {
 export async function chooseSkills(request, env) {
   const body = await request.json().catch(()=>({}));
   const topic = String(body.topic || "").slice(0,1000).toLowerCase();
+  if (!env.DB) return { success:true,topic:String(body.topic||""),selected:[],fallback:"Database skill belum terpasang." };
   const rows = await env.DB.prepare("SELECT id,name,repo,description,stars,score,url FROM skills_catalog WHERE status='active' ORDER BY score DESC LIMIT 50").all();
   const words = topic.split(/[^a-z0-9]+/).filter(w=>w.length>3);
   const ranked = (rows.results || []).map(s=>{
