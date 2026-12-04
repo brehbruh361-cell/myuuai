@@ -24,6 +24,11 @@ jobs:
           node --check skill-radar.js
           node --check youtube-oauth.js
           node --check myuuai-control-center.js
+          grep -Fq '/api/code-agent/tree' worker.js
+          grep -Fq '/api/code-agent/read' worker.js
+          grep -Fq '/api/code-agent/ask' worker.js
+          grep -Fq '/api/skills/add' worker.js
+          grep -Fq 'plan.beats.length!==8' index.html
       - name: Check daily job ID validators
         run: |
           grep -Fq 'if (!/^\d{4}-\d{2}-\d{2}$/.test(day))' worker.js
