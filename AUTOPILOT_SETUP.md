@@ -26,7 +26,7 @@ The GitHub Actions secret `MYUUAI_ACCESS_TOKEN` must match `APP_ACCESS_TOKEN`. T
 ## Current free-first pipeline
 
 The daily production path is implemented in:
-- `.github/workflows/autopilot.yml`: GitHub Actions schedule at 03:00 UTC / 10:00 WIB and manual dispatch.
+- `.github/workflows/autopilot.yml`: GitHub Actions primary schedule at 03:17 UTC / 10:17 WIB, with retries at 03:47 UTC / 10:47 WIB and 04:17 UTC / 11:17 WIB, plus manual dispatch.
 - `scripts/autopilot.py`: selects one of five original story universes (not Google Trends), continues a ten-episode arc with a stable Raka/Biru/Merah character bible, uses an offline fallback story plan when AI planning fails, creates Indonesian offline TTS with Piper/eSpeak fallback, draws stickman scene keyframes with Pillow, adds camera pan/zoom based on the storyboard, burns in approximate word-group captions, runs a local Quality Inspector, uploads to YouTube, and records the result plus episode state in D1.
 - `worker.js`: exposes the protected autopilot settings, claim/finish job routes, Workers AI content planning, and health status.
 - `index.html` + `myuuai-control-center.js`: dashboard and Autopilot Control Center with health, history, story memory, and QC status.
@@ -35,10 +35,11 @@ The workflow does **not** call Magic Hour, ElevenLabs, or paid video-generation 
 
 ## Safety and current limitations
 
-- Autopilot defaults to OFF, one video per day, and Private upload privacy. Enable it deliberately in YouTube Studio.
+- Autopilot defaults to OFF, one video per Jakarta day, and Private upload privacy. Enable it deliberately in YouTube Studio.
 - The analytics feedback loop (CTR, audience retention, and average view duration) is not implemented because the current YouTube OAuth scope is upload-only.
 - The autopilot currently uses one offline narrator voice per episode. Separate role-based dialogue tracks and automatic sound-effects scoring are future enhancements.
 - Quality Inspector checks file presence, video/audio streams, output dimensions, duration, and file size. It does not judge story quality, character identity in every frame, or subtitle correctness.
+- The workflow's backup schedule can retry a job that failed and was recorded as failed. The D1 daily claim prevents two successful uploads for the same Jakarta date.
 - A passing code-validation workflow includes Python/JavaScript syntax checks and a no-credit offline render smoke test. It does not prove that Workers AI or YouTube credentials are currently available.
 
 The autopilot master switch remains OFF until explicitly enabled. Privacy defaults to Private, and the daily target is capped at one. Detailed activation steps are in [FREE_AUTOPILOT_SETUP.md](FREE_AUTOPILOT_SETUP.md).
