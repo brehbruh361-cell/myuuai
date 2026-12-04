@@ -62,3 +62,9 @@ MCP PLUGIN MANAGER
 - Manual tools can be executed from the dashboard with JSON arguments. Auto permission is stored for future Autopilot orchestration; it does not itself mean every tool is automatically invoked by the current Autopilot renderer.
 - OAuth flows, stdio MCP servers, local MCP servers, and arbitrary shell/code execution are not supported. Use a public HTTPS Streamable HTTP MCP endpoint.
 - MCP servers are third-party code/services. Only connect servers you trust and review their tool descriptions before enabling them.
+
+
+GEMINI TTS FOR MANUAL STUDIO
+- Autopilot already uses the GitHub Actions secret GEMINI_API_KEY as its first TTS provider, then Edge Neural and offline fallbacks.
+- Manual Animation Studio calls Worker route POST /api/voice/gemini. Add the same API key separately as a Cloudflare Worker secret named GEMINI_API_KEY to enable it there.
+- Manual Studio falls back to the configured Magic Hour voice when Gemini TTS is unavailable and a Voice ID is selected.
