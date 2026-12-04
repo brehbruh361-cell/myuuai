@@ -2558,7 +2558,7 @@ resumePendingJobs();
   if(!voice){alert("Masukkan Voice ID Magic Hour atau pilih karakter yang sudah memiliki Voice ID.");return}
   const aiMotion=byId("voxMotionMode").value==="ai_motion";
   const withMusic=byId("voxMusic").checked;
-  const warning="Produksi akan mengirim 5 permintaan gambar"+(aiMotion?" + 5 video AI":" + animasi keyframe di browser")+" + 1 voice-over"+(withMusic?" + 1 musik AI":"")+". Provider dapat memotong kredit. Lanjutkan?";
+  const warning="Produksi akan mengirim 8 permintaan gambar"+(aiMotion?" + 8 video AI":" + animasi keyframe di browser")+" + 1 voice-over"+(withMusic?" + 1 musik AI":"")+". Provider dapat memotong kredit. Lanjutkan?";
   if(!confirm(warning))return;
   const old=button.textContent;button.disabled=true;button.textContent="Sedang produksi...";
   byId("voxVideoResult").textContent="Produksi berjalan. Biarkan tab tetap terbuka.";
@@ -2567,29 +2567,30 @@ resumePendingJobs();
    const AudioCtx=window.AudioContext||window.webkitAudioContext;
    if(!AudioCtx)throw new Error("AudioContext tidak tersedia di Chrome HP.");
    audioCtx=new AudioCtx();await audioCtx.resume();
-   setStatus("1/5 Menganalisis topik dan memilih skill aktif...");
+   setStatus("1/6 Menganalisis brief dan memilih skill aktif...");
    const data=await backend("/api/vox/plan",{
     topic:topic,duration_seconds:Number(byId("voxDuration").value),
-    language:byId("voxLanguage").value,visual_style:byId("voxStyle").value
+    language:byId("voxLanguage").value,visual_style:byId("voxStyle").value,
+    character_bible:byId("voxCharacterBible").value.trim()
    });
    const plan=data.plan;
    if(!plan||!Array.isArray(plan.beats)||plan.beats.length!==8)throw new Error("Rencana adegan dari AI tidak lengkap.");
    renderPlan(plan,data.selected_skills||[]);
    byId("voxSelectedSkills").textContent="Skill yang dipakai: "+((data.selected_skills||[]).map(x=>x.name).join(", ")||"Tidak ada skill aktif yang cocok; memakai pipeline bawaan.");
-   setStatus("2/5 Membuat 5 keyframe collage...");
+   setStatus("2/6 Membuat 8 keyframe animasi...");
    const assets=[];
    for(let i=0;i<plan.beats.length;i++){
     const beat=plan.beats[i];
-    setStatus("2/5 Membuat keyframe "+(i+1)+"/5...");
-    const form=new FormData();form.append("prompt",beat.image_prompt+"\\nVertical 9:16 composition. Consistent editorial paper-collage art direction across all five scenes. No readable text, no watermark.");
+    setStatus("2/6 Membuat keyframe "+(i+1)+"/8...");
+    const form=new FormData();form.append("prompt",beat.image_prompt+"\\nVertical 9:16 composition. Match the requested art direction and keep the same character design, body proportions, color accents, and line style across all eight scenes. No readable text, no watermark.");
     form.append("aspect_ratio","9:16");
     const image=await createMedia(db.settings.routeImage,form,"image","image","Manual animation keyframe "+(i+1),beat.image_prompt,setStatus);
     const imageAsset=await loadImage(image.blob);
     if(aiMotion){
-     setStatus("3/5 Menggerakkan adegan "+(i+1)+"/5 dengan AI video...");
+     setStatus("3/6 Menggerakkan adegan "+(i+1)+"/8 dengan AI video...");
      const vf=new FormData();vf.append("mode","reference");
      vf.append("image",new File([image.blob],"vox-scene-"+(i+1)+"."+mimeExt(image.blob.type),{type:image.blob.type||"image/png"}));
-     vf.append("prompt","Animate this exact paper-collage keyframe. "+beat.motion_direction+" Preserve the same objects, character identity, palette and collage layout. Smooth camera motion, no new text, no morphing.");
+     vf.append("prompt","Animate this exact storyboard keyframe in the requested visual style. "+beat.motion_direction+" Preserve character identity, proportions, colors, and scene layout. Smooth camera motion, no new text, no morphing.");
      vf.append("model",byId("voxVideoModel").value);vf.append("resolution",byId("voxVideoModel").value==="kling-2.6"?"720p":"480p");vf.append("duration","5");vf.append("aspect_ratio","9:16");vf.append("audio","false");
      const video=await createMedia(db.settings.routeVideo,vf,"video","video","Vox motion "+(i+1),beat.motion_direction,setStatus);
      const videoAsset=await loadVideo(video.blob);
@@ -2597,29 +2598,29 @@ resumePendingJobs();
      assets.push(videoAsset);
     }else assets.push(imageAsset);
    }
-   setStatus("4/5 Membuat voice-over narasi...");
+   setStatus("4/6 Membuat voice-over narasi...");
    const voiceForm=new FormData();voiceForm.append("text",plan.narration);voiceForm.append("voice_id",voice);
    voiceForm.append("language",byId("voxLanguage").value);voiceForm.append("character_name",character?character.name:"Vox Narrator");
    const voiceResult=await createMedia(db.settings.routeVoice,voiceForm,"audio","audio","Vox voice-over: "+plan.title,plan.narration,setStatus);
    let musicBlob=null;
    if(withMusic){
-    setStatus("4/5 Membuat musik latar...");
+    setStatus("5/6 Membuat musik latar...");
     const musicForm=new FormData();musicForm.append("prompt",plan.music_prompt);musicForm.append("mood","Documentary cinematic");musicForm.append("duration",String(plan.duration_seconds));musicForm.append("instrumental","true");
     const musicResult=await createMedia(db.settings.routeMusic,musicForm,"audio","audio","Vox music: "+plan.title,plan.music_prompt,setStatus);
     musicBlob=musicResult.blob;
    }
-   setStatus("5/5 Menyiapkan komposisi dan subtitle...");
+   setStatus("6/6 Menyiapkan komposisi dan subtitle...");
    finalBlob=await renderVox(plan,assets,voiceResult.blob,musicBlob,audioCtx);
-   const entry=addGallery({name:plan.title,type:"video",prompt:"Vox Auto Producer • "+topic,status:"complete",mime:finalBlob.type});
+   const entry=addGallery({name:plan.title,type:"video",prompt:"Manual Animation Studio • "+topic,status:"complete",mime:finalBlob.type});
    await storeEntryBlob(entry,finalBlob);
    const finalUrl=URL.createObjectURL(finalBlob);
    showMedia("voxVideoResult",finalUrl,"video",entry);
    setStatus("Selesai! Video WebM tersimpan di Project Gallery. Tekan Download pada preview untuk menyimpan ke HP.");
-   toast("Vox video selesai dibuat.","success");
+   toast("Animasi manual selesai dibuat.","success");
   }catch(error){
    byId("voxVideoResult").textContent="Produksi belum selesai: "+(error.message||String(error));
    setStatus("Gagal: "+(error.message||String(error))+". Hasil gambar/job yang sudah selesai tetap ada di Gallery.");
-   toast("Vox Producer gagal: "+(error.message||String(error)),"error");
+   toast("Manual Animation Studio gagal: "+(error.message||String(error)),"error");
   }finally{
    if(audioCtx&&audioCtx.state!=="closed")await audioCtx.close().catch(()=>{});
    button.disabled=false;button.textContent=old;
