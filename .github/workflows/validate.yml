@@ -43,12 +43,17 @@ jobs:
           grep -Fq '/api/skills/add' worker.js
           grep -Fq 'plan.beats.length!==8' index.html
           grep -Fq 'gemini-2.5-flash-preview-tts' worker.js
-          grep -Fq 'gemini-3.5-transcribe:generateContent' worker.js
-          grep -Fq 'wordTimestamp: true' worker.js
+          grep -Fq 'api.groq.com/openai/v1/audio/transcriptions' worker.js
+          grep -Fq 'timestamp_granularities[]' worker.js
+          grep -Fq 'GROQ_API_KEY' worker.js
+          grep -Fq 'parseNumberedScenes' worker.js
+          grep -Fq 'fallbackNarration' worker.js
           grep -Fq 'captionAlignmentScore' index.html
           grep -Fq 'clipDurations' index.html
           grep -Fq 'verifyVideoMotion' index.html
           grep -Fq 'agnes-video-2.5-flash' index.html
+          grep -Fq 'Gemini 2.5 Flash TTS' index.html
+          grep -Fq 'tidak ada fallback berbayar' index.html
           grep -Fq 'async function createAgnesVideo' worker.js
           grep -Fq 'async function getAgnesVideoStatus' worker.js
           grep -Fq 'frame-to-frame pixel changes' MEDIA_PIPELINE.md
