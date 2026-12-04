@@ -3,6 +3,7 @@
 const MCP_VERSION = "2025-03-26";
 const enc = new TextEncoder();
 const dec = new TextDecoder();
+let schemaReady = false;
 
 function pluginError(status, message) { const e = new Error(message); e.status = status; return e; }
 function safePluginUrl(raw) {
@@ -64,7 +65,15 @@ async function connectMcp(url, token) {
 }
 async function ensureTables(env) {
   if (!env.DB) throw pluginError(503, "Database D1 belum tersedia.");
-  await env.DB.prepare("SELECT id FROM mcp_plugins LIMIT 1").first().catch(()=>{throw pluginError(503,"Tabel plugin belum tersedia. Jalankan migrasi 0002_mcp_plugins.sql di D1.");});
+  if (schemaReady) return;
+  try {
+    await env.DB.prepare("CREATE TABLE IF NOT EXISTS mcp_plugins (id TEXT PRIMARY KEY,name TEXT NOT NULL,url TEXT NOT NULL,auth_cipher TEXT,auth_iv TEXT,status TEXT NOT NULL DEFAULT 'active',server_name TEXT,server_version TEXT,created_at TEXT NOT NULL)").run();
+    await env.DB.prepare("CREATE TABLE IF NOT EXISTS mcp_plugin_tools (plugin_id TEXT NOT NULL,tool_name TEXT NOT NULL,description TEXT NOT NULL DEFAULT '',input_schema TEXT NOT NULL DEFAULT '{}',auto_enabled INTEGER NOT NULL DEFAULT 0,manual_enabled INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(plugin_id,tool_name),FOREIGN KEY(plugin_id) REFERENCES mcp_plugins(id) ON DELETE CASCADE)").run();
+    await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_mcp_plugin_tools_auto ON mcp_plugin_tools(auto_enabled)").run();
+    schemaReady = true;
+  } catch (error) {
+    throw pluginError(503, "Gagal menyiapkan tabel Plugin Manager di D1: " + String(error.message || error).slice(0,180));
+  }
 }
 export async function listMcpPlugins(env) {
   await ensureTables(env);
