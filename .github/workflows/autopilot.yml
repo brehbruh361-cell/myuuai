@@ -2,7 +2,10 @@ name: MyuuAI Free Autopilot
 
 on:
   schedule:
+    # Main run: 10:17 WIB. Backup runs retry only if today's job failed.
     - cron: "17 3 * * *"
+    - cron: "47 3 * * *"
+    - cron: "17 4 * * *"
   workflow_dispatch:
 
 concurrency:
@@ -42,6 +45,12 @@ jobs:
           python --version
           ffmpeg -version | head -n 1
           python -c "import requests, PIL; print('Python dependencies OK')"
+
+      - name: Log trigger time
+        run: |
+          echo "GitHub event: $GITHUB_EVENT_NAME"
+          echo "UTC: $(date -u '+%Y-%m-%d %H:%M:%S')"
+          echo "Jakarta: $(TZ=Asia/Jakarta date '+%Y-%m-%d %H:%M:%S %Z')"
 
       - name: Run daily autopilot
         run: python scripts/autopilot.py
