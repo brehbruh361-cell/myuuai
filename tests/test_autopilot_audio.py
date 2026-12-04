@@ -33,14 +33,14 @@ class AutopilotAudioTests(unittest.TestCase):
                 {"type": "WordBoundary", "offset": 2500000, "duration": 2500000, "text": "berlari"},
                 {"type": "WordBoundary", "offset": 5000000, "duration": 3000000, "text": "cepat."},
             ]
-            metadata.write_text("\\n".join(__import__("json").dumps(x) for x in events), encoding="utf-8")
+            metadata.write_text("\n".join(__import__("json").dumps(x) for x in events), encoding="utf-8")
             autopilot.make_ass(
                 {"beats": [{"narration": "Raka berlari cepat.", "caption": "Raka berlari"}]},
                 [8.0], ass_path, metadata_path=metadata,
             )
             subtitle = ass_path.read_text(encoding="utf-8")
             self.assertIn("Raka berlari cepat.", subtitle)
-            self.assertIn(r"{\\fs", subtitle)
+            self.assertIn(r"{\fs", subtitle)
             self.assertIn("0:00:00.00", subtitle)
 
     def test_offline_fallback_story_has_eight_scenes_and_long_narration(self):
