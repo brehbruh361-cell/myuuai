@@ -447,45 +447,62 @@ def synthesize_voice(narration: str, workdir: Path) -> Path:
     if gemini_key and os.getenv("MYUUAI_FORCE_LOCAL_TTS", "0") != "1":
         try:
             voice = os.getenv("MYUUAI_GEMINI_TTS_VOICE", "Fenrir").strip() or "Fenrir"
-            payload = {
-                "model": "gemini-3.8-flash-tts",
-                "input": [{
-                    "type": "user_input",
-                    "content": [{
-                        "type": "text",
-                        "text": narration,
-                        "annotations": [{
-                            "type": "speech_metadata",
-                            "style": (
-                                "Native Bahasa Indonesia storyteller. Warm, lively, expressive and "
-                                "cinematic, with natural conversational pacing, clear pronunciation, "
-                                "varied intonation and short dramatic pauses. Sound like a skilled "
-                                "human narrator, not a robotic announcement. Clean dry studio voice."
-                            ),
-                        }],
+            models = list(dict.fromkeys([
+                os.getenv("MYUUAI_GEMINI_TTS_MODEL", "gemini-3.8-flash-tts").strip(),
+                "gemini-3.8-flash-lite-tts",
+            ]))
+            data = None
+            last_error = None
+            for model_name in models:
+                payload = {
+                    "contents": [{
+                        "role": "user",
+                        "parts": [{
+                            "text": narration,
+                            "speechMetadata": {
+                                "style": (
+                                    "Native Bahasa Indonesia storyteller. Warm, lively, expressive and "
+                                    "cinematic, with natural conversational pacing, clear pronunciation, "
+                                    "varied intonation and short dramatic pauses. Sound like a skilled "
+                                    "human narrator, not a robotic announcement. Clean dry studio voice."
+                                )
+                            }
+                        }]
                     }],
-                }],
-                "response_format": {"type": "audio", "mime_type": "audio/wav", "sample_rate": 24000},
-                "generation_config": {"speech_config": [{"voice": voice}]},
-            }
-            response = SESSION.post(
-                "https://generativelanguage.googleapis.com/v1beta/interactions",
-                headers={"x-goog-api-key": gemini_key, "Content-Type": "application/json"},
-                json=payload, timeout=240,
-            )
-            if not response.ok:
-                raise RuntimeError(f"Gemini TTS HTTP {response.status_code}: {response.text[:350]}")
-            data = response.json()
-            audio_b64 = (data.get("output_audio") or {}).get("data")
+                    "generationConfig": {
+                        "responseModalities": ["AUDIO"],
+                        "speechConfig": {
+                            "voiceConfig": {
+                                "prebuiltVoiceConfig": {"voiceName": voice}
+                            },
+                            "languageCode": "id-ID"
+                        }
+                    }
+                }
+                response = SESSION.post(
+                    f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent",
+                    headers={"x-goog-api-key": gemini_key, "Content-Type": "application/json"},
+                    json=payload, timeout=240,
+                )
+                if response.ok:
+                    data = response.json()
+                    break
+                last_error = f"{model_name} HTTP {response.status_code}: {response.text[:300]}"
+                log("Gemini TTS model tidak tersedia; mencoba model cadangan: " + last_error[:180])
+            if data is None:
+                raise RuntimeError(last_error or "Semua model Gemini TTS gagal.")
+            audio_b64 = None
+            for candidate in data.get("candidates", []):
+                for part in (candidate.get("content") or {}).get("parts", []):
+                    inline = part.get("inlineData") or part.get("inline_data") or {}
+                    if str(inline.get("mimeType") or inline.get("mime_type") or "").startswith("audio/") and inline.get("data"):
+                        audio_b64 = inline["data"]
+                        break
+                if audio_b64:
+                    break
             if not audio_b64:
-                for step in data.get("steps", []):
-                    if step.get("type") != "model_output":
-                        continue
-                    for part in step.get("content", []):
-                        if part.get("type") == "audio" and part.get("data"):
-                            audio_b64 = part["data"]
-            if not audio_b64:
-                raise RuntimeError("Gemini tidak mengembalikan audio WAV.")
+                feedback = data.get("promptFeedback") or {}
+                raise RuntimeError("Gemini tidak mengembalikan audio WAV: " + safe_text(feedback, 240))
             audio_bytes = base64.b64decode(audio_b64)
             if len(audio_bytes) < 20000 or audio_bytes[:4] != b"RIFF":
                 raise RuntimeError("Audio Gemini kosong atau format WAV tidak valid.")
