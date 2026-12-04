@@ -93,14 +93,8 @@ async function loadActiveSkills(env, task, requestedIds) {
     : ranked.sort((a, b) => b.fit - a.fit || Number(b.score || 0) - Number(a.score || 0)).slice(0, 2);
   const guides = [];
   for (const skill of selected) {
-    if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(skill.repo || "") || !skill.skill_path) continue;
-    try {
-      const file = skill.skill_path.split("/").map(encodeURIComponent).join("/");
-      const res = await fetch("https://raw.githubusercontent.com/" + skill.repo + "/HEAD/" + file);
-      if (!res.ok) continue;
-      const guide = (await res.text()).slice(0, 5000);
-      if (guide.trim()) guides.push({ name: skill.name, repo: skill.repo, guide });
-    } catch { /* Skill eksternal yang gagal dimuat dilewati. */ }
+    const loaded = await loadSkillGuide(env, skill, 5000);
+    if (loaded?.guide?.trim()) guides.push({ name: skill.name, repo: skill.repo, guide: loaded.guide });
   }
   return guides;
 }
