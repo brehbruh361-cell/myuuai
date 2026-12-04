@@ -171,7 +171,7 @@ async function generateVoxPlan(request, env) {
       "SELECT id,name,repo,description,skill_path,stars,score FROM skills_catalog WHERE status='active' ORDER BY score DESC LIMIT 20"
     ).all().catch(() => ({ results: [] }));
   }
-  const words = topic.toLowerCase().split(/[^a-z0-9]+/).filter(w => w.length > 3);
+  const words = (topic + " " + visualStyle + " " + characterBible).toLowerCase().split(/[^a-z0-9]+/).filter(w => w.length > 3);
   const chosen = (active.results || []).map(s => {
     const text = (s.name + " " + s.description + " " + s.repo).toLowerCase();
     const fit = words.reduce((n, w) => n + (text.includes(w) ? 1 : 0), 0);
