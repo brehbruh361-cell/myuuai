@@ -2,7 +2,8 @@ name: MyuuAI Free Autopilot
 
 on:
   schedule:
-    # Main run: 10:17 WIB. Backup runs retry only if today's job failed.
+    # Daily schedule uses Jakarta time (UTC+7): 10:17, 10:47, and 11:17 WIB.
+    # Multiple staggered slots provide retry opportunities if GitHub delays a scheduled event.
     - cron: "17 3 * * *"
     - cron: "47 3 * * *"
     - cron: "17 4 * * *"
