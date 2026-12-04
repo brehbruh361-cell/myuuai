@@ -172,11 +172,16 @@ async function generateVoxPlan(request, env) {
     ).all().catch(() => ({ results: [] }));
   }
   const words = (topic + " " + visualStyle + " " + characterBible).toLowerCase().split(/[^a-z0-9]+/).filter(w => w.length > 3);
-  const chosen = (active.results || []).map(s => {
+  const requestedSkillIds = Array.isArray(body.selected_skill_ids)
+    ? [...new Set(body.selected_skill_ids.filter(x => typeof x === "string"))].slice(0, 5) : [];
+  const rankedSkills = (active.results || []).map(s => {
     const text = (s.name + " " + s.description + " " + s.repo).toLowerCase();
     const fit = words.reduce((n, w) => n + (text.includes(w) ? 1 : 0), 0);
     return { ...s, rank: Number(s.score || 0) + fit * 12 };
-  }).sort((a, b) => b.rank - a.rank).slice(0, 2);
+  });
+  const chosen = requestedSkillIds.length
+    ? rankedSkills.filter(s => requestedSkillIds.includes(s.id))
+    : rankedSkills.sort((a, b) => b.rank - a.rank).slice(0, 2);
   const guides = [];
   for (const skill of chosen) {
     if (!skill.repo || !skill.skill_path) continue;
