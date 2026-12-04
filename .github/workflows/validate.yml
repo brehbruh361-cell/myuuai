@@ -48,6 +48,9 @@ jobs:
           grep -Fq 'captionAlignmentScore' index.html
           grep -Fq 'clipDurations' index.html
           grep -Fq 'verifyVideoMotion' index.html
+          grep -Fq 'agnes-video-2.5-flash' index.html
+          grep -Fq 'async function createAgnesVideo' worker.js
+          grep -Fq 'async function getAgnesVideoStatus' worker.js
           grep -Fq 'frame-to-frame pixel changes' MEDIA_PIPELINE.md
           grep -Fq 'assets.some(a=>a.kind!=="video")' index.html
           grep -Fq 'does not use a slideshow fallback' MEDIA_PIPELINE.md
