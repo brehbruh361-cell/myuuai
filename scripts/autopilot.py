@@ -991,7 +991,7 @@ def main() -> None:
         ". Bertindak sebagai AI Director: setiap adegan punya aksi visual berbeda, ekspresi jelas, gerak kamera terarah (pan kiri/kanan, tilt atas/bawah, push-in atau tracking), pencahayaan dan transisi yang mendukung emosi. Jangan memakai komposisi sama untuk semua adegan." +
         ". Buat episode " + str(episode) + " dari " + str(series["max_episodes"]) +
         ". Ringkasan episode lalu: " + str(series.get("recap","Awal cerita")) +
-        ". Lanjutkan tepat dari kejadian sebelumnya, jangan reset cerita. Lima adegan berupa aksi visual stickman, dialog alami, hook 0-3 detik, konflik, emosi/komedi dan cliffhanger. Episode terakhir wajib menutup semua konflik dan tamat. Bukan explainer, bukan infografis, jangan gunakan tren sebagai alur."
+        ". Lanjutkan tepat dari kejadian sebelumnya, jangan reset cerita. Delapan adegan berisi aksi visual stickman yang berbeda, dialog alami, hook 0-3 detik, konflik, emosi/komedi, perkembangan karakter, dan cliffhanger. Episode terakhir wajib menutup semua konflik dan tamat. Bukan explainer, bukan infografis, jangan gunakan tren sebagai alur."
     )
     clean_trend = str(series["title"]) + " — Episode " + str(episode)
     claim = api("POST", "/api/autopilot/claim", json_body={"day": day, "topic": clean_trend, "source": source})
