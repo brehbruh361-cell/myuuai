@@ -1,6 +1,7 @@
 import { handleYouTube } from "./youtube-oauth.js";
 import { scanSkills, listSkills, setSkillStatus, chooseSkills, addSkillFromRepo, HttpError as SkillHttpError } from "./skill-radar.js";
 import { getCodeTree, readCodeFile, askCodeAgent } from "./code-agent.js";
+import { listMcpPlugins, addMcpPlugin, refreshMcpPlugin, setMcpToolPolicy, executeMcpTool, removeMcpPlugin } from "./mcp-plugins.js";
 import { getStorageStatus, cleanupStorage, archiveVerifiedVideo } from "./storage-manager.js";
 // MyuuAI – Cloudflare Worker backend
 // Secrets (wrangler secret put ...):
@@ -767,6 +768,12 @@ export default {
       if (post && path === "/api/skills/add") return json(await addSkillFromRepo(request, env), 200, cors);
       if (post && path === "/api/skills/status") { try { return json(await setSkillStatus(request, env), 200, cors); } catch (e) { if (e instanceof SkillHttpError) throw new HttpError(e.status, e.message); throw e; } }
       if (post && path === "/api/skills/select") return json(await chooseSkills(request, env), 200, cors);
+      if (!post && path === "/api/plugins") return json(await listMcpPlugins(env), 200, cors);
+      if (post && path === "/api/plugins/add") return json(await addMcpPlugin(request, env), 200, cors);
+      if (post && path === "/api/plugins/refresh") return json(await refreshMcpPlugin(request, env), 200, cors);
+      if (post && path === "/api/plugins/policy") return json(await setMcpToolPolicy(request, env), 200, cors);
+      if (post && path === "/api/plugins/execute") return json(await executeMcpTool(request, env), 200, cors);
+      if (post && path === "/api/plugins/remove") return json(await removeMcpPlugin(request, env), 200, cors);
       if (!post && path === "/api/code-agent/tree") return json(await getCodeTree(env), 200, cors);
       if (!post && path === "/api/code-agent/read") return json(await readCodeFile(request, env), 200, cors);
       if (post && path === "/api/code-agent/ask") return json(await askCodeAgent(request, env), 200, cors);
@@ -784,7 +791,7 @@ export default {
       if (!post && path === "/api/download") return await proxyDownload(url, cors);
       throw new HttpError(404, "Route " + request.method + " " + path + " tidak ada di Worker.");
     } catch (e) {
-      const status = e instanceof HttpError ? e.status : 500;
+      const status = e instanceof HttpError ? e.status : Number.isInteger(e.status) ? e.status : 500;
       return json({ success: false, error: e.message || "Terjadi kesalahan di Worker.", code: e.code || null }, status, cors);
     }
   },
