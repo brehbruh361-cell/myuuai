@@ -2474,6 +2474,14 @@ resumePendingJobs();
   const fit=Math.max(w/sw,h/sh)*(scale||1),dw=sw*fit,dh=sh*fit;
   ctx.drawImage(source,x+(w-dw)/2,y+(h-dh)/2,dw,dh);
  }
+ function drawContain(ctx,source,x,y,w,h){
+  const sw=source.videoWidth||source.naturalWidth||source.width;
+  const sh=source.videoHeight||source.naturalHeight||source.height;
+  if(!sw||!sh)return;
+  const fit=Math.min(w/sw,h/sh),dw=sw*fit,dh=sh*fit;
+  ctx.fillStyle="#e6e3df";ctx.fillRect(x,y,w,h);
+  ctx.drawImage(source,x+(w-dw)/2,y+(h-dh)/2,dw,dh);
+ }
  async function renderVox(plan,assets,voiceBlob,musicBlob,audioCtx){
   const canvas=document.createElement("canvas");canvas.width=720;canvas.height=1280;
   const ctx=canvas.getContext("2d",{alpha:false});
@@ -2527,8 +2535,12 @@ resumePendingJobs();
    ctx.translate(360,570);ctx.rotate(wobble);ctx.shadowColor="rgba(25,18,35,.28)";ctx.shadowBlur=28;ctx.shadowOffsetY=18;
    ctx.fillStyle="#fffdf6";ctx.fillRect(-322,-390,644,780);
    ctx.shadowColor="transparent";ctx.save();ctx.beginPath();ctx.rect(-300,-368,600,735);ctx.clip();
-   const zoom=asset.kind==="image"?1.02+progress*0.08:1;
-   drawCover(ctx,asset.source,-300,-368,600,735,zoom);
+   if(asset.kind==="image"){
+    // Character sheets/storyboards must stay fully visible; cover-cropping cuts off rows.
+    drawContain(ctx,asset.source,-300,-368,600,735);
+   }else{
+    drawCover(ctx,asset.source,-300,-368,600,735,1.015+progress*0.025);
+   }
    ctx.fillStyle="rgba(10,10,18,.12)";ctx.fillRect(-300,-368,600,735);
    ctx.restore();
    ctx.fillStyle="#171522";ctx.fillRect(-300,320,600,47);
@@ -2537,10 +2549,11 @@ resumePendingJobs();
    ctx.restore();
    ctx.fillStyle="#f3c94e";ctx.beginPath();ctx.arc(620,180,28,0,Math.PI*2);ctx.fill();
    ctx.fillStyle="#171522";ctx.font="800 23px system-ui";ctx.textAlign="center";ctx.fillText(String(index+1),620,188);ctx.textAlign="left";
-   ctx.fillStyle="#171522";ctx.font="800 31px system-ui";drawWrapped(ctx,plan.title,42,936,635,38,2);
-   ctx.fillStyle="#fffdf6";ctx.shadowColor="rgba(0,0,0,.12)";ctx.shadowBlur=12;ctx.fillRect(30,1010,660,188);ctx.shadowColor="transparent";
-   ctx.fillStyle="#302b38";ctx.font="800 15px system-ui";ctx.fillText("INTI ADEGAN",52,1042);
-   ctx.fillStyle="#171522";ctx.font="700 30px system-ui";drawWrapped(ctx,beat.caption||beat.narration,52,1084,615,37,3);
+   ctx.fillStyle="#171522";ctx.font="800 29px system-ui";drawWrapped(ctx,plan.title,42,936,635,35,2);
+   // Keep the scene takeaway and subtitle in separate, non-overlapping safe zones.
+   ctx.fillStyle="#fffdf6";ctx.shadowColor="rgba(0,0,0,.12)";ctx.shadowBlur=12;ctx.fillRect(30,970,660,145);ctx.shadowColor="transparent";
+   ctx.fillStyle="#302b38";ctx.font="800 14px system-ui";ctx.fillText("INTI ADEGAN",52,998);
+   ctx.fillStyle="#171522";ctx.font="700 25px system-ui";drawWrapped(ctx,beat.caption||beat.narration,52,1035,615,31,2);
    ctx.fillStyle="#a69a82";ctx.fillRect(34,1220,652,5);
    ctx.fillStyle="#8a55e9";ctx.fillRect(34,1220,652*Math.min(1,time/duration),5);
    ctx.fillStyle="#655c4b";ctx.font="500 13px system-ui";ctx.fillText("ORIGINAL STORY  •  "+Math.round(time)+"s",38,1250);
@@ -2553,7 +2566,14 @@ resumePendingJobs();
     clean.forEach((sentence,j)=>{const end=j===clean.length-1?partEnd:local+(partEnd-partStart)*(weights[j]/total);subtitleItems.push({start:local,end,text:sentence});local=end});
    });
    const subtitle=subtitleItems.find(x=>time>=x.start&&time<x.end);
-   if(subtitle){ctx.fillStyle="rgba(20,18,28,.9)";ctx.fillRect(36,1150,648,86);ctx.fillStyle="#fff";ctx.font="700 22px system-ui";ctx.textAlign="center";drawWrapped(ctx,subtitle.text,58,1183,604,27,2);ctx.textAlign="left"}
+   if(subtitle){
+    ctx.fillStyle="rgba(20,18,28,.94)";ctx.fillRect(36,1130,648,76);
+    ctx.fillStyle="#fff";ctx.textAlign="center";
+    let subtitleSize=22;ctx.font="700 "+subtitleSize+"px system-ui";
+    while(ctx.measureText(subtitle.text).width>600&&subtitleSize>17){subtitleSize--;ctx.font="700 "+subtitleSize+"px system-ui"}
+    drawWrapped(ctx,subtitle.text,58,1160,604,24,2);
+    ctx.textAlign="left";
+   }
    const fade=Math.min(1,progress*7,(1-progress)*7);
    if(fade<1){ctx.fillStyle="rgba(238,226,200,"+(1-fade)+")";ctx.fillRect(0,0,720,1280)}
   };
