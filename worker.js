@@ -9,6 +9,9 @@ import { getStorageStatus, cleanupStorage, archiveVerifiedVideo } from "./storag
 //   MAGIC_HOUR_API_KEY   (opsional legacy/single key)
 //   MAGIC_HOUR_API_KEYS  (disarankan untuk multi-key; pisahkan koma atau baris baru) – video, image, voice, music
 //   ELEVENLABS_API_KEY   (opsional) – sound effects
+//   AGNES_API_KEY        – Agnes Video 2.5 Flash Text-to-Video (promosi gratis terbatas)
+//   GEMINI_API_KEY       – Gemini 2.5 Flash Preview TTS (free tier)
+//   GROQ_API_KEY         – Whisper word-level timestamps (free tier)
 //   APP_ACCESS_TOKEN     (wajib untuk Autopilot dan upload YouTube; isi juga di Settings aplikasi)
 // Binding: [ai] binding = "AI" – untuk Auto Subtitle (Whisper)
 // Vars: ALLOWED_ORIGINS = "*" atau "https://domain-kamu.com,https://domain-lain.com"
