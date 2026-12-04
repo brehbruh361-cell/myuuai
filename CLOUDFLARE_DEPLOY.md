@@ -17,15 +17,16 @@ Open the repository Actions tab → "Deploy MyuuAI to Cloudflare Workers" → Ru
 
 The deploy workflow publishes worker.js and the static assets described by wrangler.toml. It does not create or replace Cloudflare Worker secrets. Confirm these remain configured in Cloudflare:
 
-- APP_ACCESS_TOKEN
-- MAGIC_HOUR_API_KEY (or MAGIC_HOUR_API_KEYS)
-- AGNES_API_KEY (optional, enables Agnes Video 2.5 Flash)
-- GEMINI_API_KEY
+- APP_ACCESS_TOKEN (application access protection)
+- AGNES_API_KEY (required for the free-first Manual Studio video engine)
+- GEMINI_API_KEY (required for Gemini 2.5 Flash Preview TTS narration; Google AI Studio offers a free tier)
+- GROQ_API_KEY (required for true per-word Whisper timestamps; Groq offers a free tier)
+- MAGIC_HOUR_API_KEY (optional; used by other legacy/manual image, video, voice, and music tools only)
 
-The Gemini API key is used for Manual Studio TTS and word-level subtitle alignment. Magic Hour credentials are used for LTX 2.5 Text-to-Video. Agnes credentials are used only when Agnes Video 2.5 Flash is selected.
+The Manual Animation Studio's no-paid-provider path uses Agnes Video 2.5 Flash for actual Text-to-Video, Gemini 2.5 Flash Preview TTS for speech, and Groq Whisper for word timestamps. It does not call Magic Hour for video, voice, or music. The Agnes Flash free offer is promotion-limited and provider rate/queue limits apply; always check the current provider console.
 
 ## Production verification
 
-After deployment, open https://myuuai.muhmusin13.workers.dev/api/health and confirm the service flags for Magic Hour, Gemini TTS, Workers AI, and Autopilot D1 are true as expected.
+After deployment, open https://myuuai.muhmusin13.workers.dev/api/health and confirm `gemini_tts`, `groq_word_timestamps`, `workers_ai_subtitle`, and `autopilot_db` are true as expected. Agnes key presence is not currently exposed as a health flag.
 
-Then run one short Manual Studio test only after checking the displayed Magic Hour credit estimate. Verify that all eight clips are actual 9:16 videos, each contains measurable frame-to-frame motion, the narration plays continuously, and the highlighted word follows the spoken word. CI passing is not a substitute for this live test.
+Then run one short Manual Studio test only after confirming the Agnes free offer and queue are available. Verify that all eight clips are actual 9:16 videos, each contains measurable frame-to-frame motion, the narration plays continuously, and the highlighted word follows the spoken word. CI passing is not a substitute for this live test.
