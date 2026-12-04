@@ -29,3 +29,60 @@ jobs:
         run: python -m compileall -q scripts
       - name: Test local sound director and generator health
         run: python -m unittest discover -s tests -v
+      - name: Verify Gemini TTS API with a tiny Indonesian sample
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          python - <<'PY'
+          import base64, os, requests, sys
+          key = os.getenv("GEMINI_API_KEY", "").strip()
+          if not key:
+              print("GEMINI TTS CHECK: SKIPPED (GEMINI_API_KEY is not available to this event).")
+              sys.exit(0)
+          payload = {
+              "contents": [{
+                  "role": "user",
+                  "parts": [{
+                      "text": "Tes suara MyuuAI. Satu, dua, tiga.",
+                      "speechMetadata": {
+                          "style": "Speak Indonesian clearly, naturally and warmly."
+                      }
+                  }]
+              }],
+              "generationConfig": {
+                  "responseModalities": ["AUDIO"],
+                  "speechConfig": {
+                      "voiceConfig": {
+                          "prebuiltVoiceConfig": {"voiceName": "Fenrir"}
+                      },
+                      "languageCode": "id-ID"
+                  }
+              }
+          }
+          models = ["gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts"]
+          last_error = ""
+          for model in models:
+              response = requests.post(
+                  f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+                  headers={"x-goog-api-key": key, "Content-Type": "application/json"},
+                  json=payload,
+                  timeout=180,
+              )
+              if response.ok:
+                  data = response.json()
+                  for candidate in data.get("candidates", []):
+                      for part in (candidate.get("content") or {}).get("parts", []):
+                          audio = part.get("inlineData") or part.get("inline_data") or {}
+                          encoded = audio.get("data")
+                          if encoded and str(audio.get("mimeType") or audio.get("mime_type") or "").startswith("audio/"):
+                              raw = base64.b64decode(encoded)
+                              if len(raw) > 2000 and raw[:4] == b"RIFF":
+                                  print(f"GEMINI TTS CHECK: PASS ({model}; valid WAV; {len(raw)} bytes).")
+                                  sys.exit(0)
+                  last_error = f"{model}: response did not contain valid WAV audio"
+              else:
+                  last_error = f"{model}: HTTP {response.status_code} - {response.text[:400]}"
+                  print(f"Gemini model unavailable; trying fallback: {last_error}")
+          print("GEMINI TTS CHECK: FAIL - " + last_error)
+          sys.exit(1)
+          PY
