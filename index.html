@@ -2448,6 +2448,43 @@ resumePendingJobs();
   try{await waitMetadata(video);if(video.readyState<2)await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(new Error("Frame video belum siap.")),30000);video.addEventListener("loadeddata",()=>{clearTimeout(timer);resolve()},{once:true});video.addEventListener("error",()=>{clearTimeout(timer);reject(new Error("Video tidak bisa didekode."))},{once:true})});return{source:video,url:url,kind:"video"}}
   catch(e){URL.revokeObjectURL(url);throw e}
  }
+ async function verifyVideoMotion(asset,sceneIndex){
+  const video=asset.source;
+  if(!video.videoWidth||!video.videoHeight)throw new Error("Video adegan "+(sceneIndex+1)+" tidak memiliki resolusi valid.");
+  const ratio=video.videoWidth/video.videoHeight;
+  if(Math.abs(ratio-(9/16))>0.06)throw new Error("Rasio video adegan "+(sceneIndex+1)+" bukan 9:16 ("+video.videoWidth+"×"+video.videoHeight+").");
+  if(!Number.isFinite(video.duration)||video.duration<1)throw new Error("Video adegan "+(sceneIndex+1)+" terlalu pendek.");
+  const sample=document.createElement("canvas");sample.width=48;sample.height=48;
+  const ctx=sample.getContext("2d",{willReadFrequently:true});
+  const frames=[];
+  video.pause();
+  const points=[Math.min(0.12,video.duration*0.08),video.duration*0.5,Math.max(0.1,video.duration-0.12)];
+  for(const time of [...new Set(points)]){
+   if(Math.abs(video.currentTime-time)>0.02){
+    await new Promise((resolve,reject)=>{
+     const timer=setTimeout(()=>reject(new Error("Pemeriksaan gerak adegan "+(sceneIndex+1)+" timeout.")),12000);
+     video.addEventListener("seeked",()=>{clearTimeout(timer);resolve()},{once:true});
+     video.currentTime=time;
+    });
+   }
+   ctx.drawImage(video,0,0,48,48);
+   frames.push(ctx.getImageData(0,0,48,48).data);
+  }
+  let total=0,changed=0,count=0;
+  for(let f=1;f<frames.length;f++){
+   const a=frames[f-1],b=frames[f];
+   for(let p=0;p<a.length;p+=4){
+    const diff=Math.max(Math.abs(a[p]-b[p]),Math.abs(a[p+1]-b[p+1]),Math.abs(a[p+2]-b[p+2]));
+    total+=diff;count++;if(diff>18)changed++;
+   }
+  }
+  const average=count?total/(count*3):0,changedRatio=count?changed/count:0;
+  video.currentTime=0;
+  if(average<0.65||changedRatio<0.008){
+   throw new Error("Adegan "+(sceneIndex+1)+" terdeteksi hampir diam (gerak visual terlalu kecil). Job ini tidak akan dirakit sebagai video palsu.");
+  }
+  return {averageDifference:Number(average.toFixed(2)),changedPixelRatio:Number(changedRatio.toFixed(3))};
+ }
  function drawWrapped(ctx,text,x,y,maxWidth,lineHeight,maxLines){
   const words=String(text||"").split(/\s+/),lines=[];let line="";
   for(const word of words){
@@ -2750,8 +2787,9 @@ resumePendingJobs();
     vf.append("aspect_ratio","9:16");vf.append("audio","false");
     const video=await createMedia(db.settings.routeVideo,vf,"video","video","AI Text-to-Video scene "+(i+1),prompt,setStatus);
     const asset=await loadVideo(video.blob);
-    if(!Number.isFinite(asset.source.duration)||asset.source.duration<1)throw new Error("Adegan "+(i+1)+" bukan file video valid.");
+    const motion=await verifyVideoMotion(asset,i);
     assets.push(asset);
+    setStatus("6/8 Adegan "+(i+1)+" lolos pemeriksaan gerak nyata (perubahan visual "+motion.averageDifference+").");
    }
    let musicBlob=null;
    if(withMusic){
