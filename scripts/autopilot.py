@@ -1207,6 +1207,8 @@ def main() -> None:
             ran_tools = plugin_workflow.get("executed") or []
             skipped_tools = plugin_workflow.get("skipped") or []
             log("MCP AUTO: " + (", ".join(x.get("tool_name", "") for x in ran_tools) if ran_tools else "tidak ada tool Auto yang diizinkan/terpilih") + ".")
+            if ran_tools:
+                log("MCP AUTO output ringkas: " + json.dumps([{ "plugin": x.get("plugin"), "tool": x.get("tool_name"), "result": x.get("result") } for x in ran_tools], ensure_ascii=False)[:2500])
             if skipped_tools:
                 log("MCP AUTO skipped: " + "; ".join(x.get("tool_name", "") + " (" + x.get("reason", "") + ")" for x in skipped_tools)[:700])
         except Exception as plugin_error:
