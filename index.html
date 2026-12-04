@@ -795,7 +795,7 @@ details.final-prompt pre{white-space:pre-wrap;background:#0d0c1d;border:1px soli
   <div class="field"><label for="voxStyle">Gaya visual</label><input id="voxStyle" value="Professional 2D flat-vector explainer animation, clean bold outlines, expressive cartoon presenter, pastel mint cream sky-blue and soft coral palette, layered parallax backgrounds, fluid object and character motion, polished educational animation"></div>
   <div class="field"><label for="voxVideoModel">Mesin pembuat video</label><select id="voxVideoModel"><option value="ltx-2.5">LTX 2.5 — Text-to-Video nyata (480p)</option></select><div class="hint">Membuat 8 klip video AI langsung dari prompt adegan. Tidak membuat gambar keyframe dan tidak memakai slideshow sebagai fallback.</div></div>
   <label class="checkline"><input type="checkbox" id="voxMusic"> Buat musik latar AI (opsional, dapat memakai kredit tambahan)</label>
-  <div class="notice warn">Setiap adegan dibuat sebagai video bergerak lewat Text-to-Video. Perkiraan kredit video ditampilkan sebelum job dikirim. LTX 2.5 480p tersedia pada Free plan tetapi tetap memakai kredit. Subtitle karaoke diselaraskan dari timestamp per kata pada audio hasil TTS.</div>
+  <div class="notice warn">Setiap adegan dibuat sebagai video bergerak lewat Text-to-Video. Perkiraan kredit video ditampilkan sebelum job dikirim. Akses dan batas durasi bergantung paket serta saldo akun; estimasi bukan jaminan job dapat dibuat. Subtitle karaoke diselaraskan dari timestamp per kata pada audio hasil TTS.</div>
   <button class="btn primary" id="voxGenerate">✦ Generate Video AI</button>
   <p class="notice" id="voxStatus" aria-live="polite">Isi topik; Gemini TTS dicoba lebih dulu, Magic Hour menjadi fallback bila Voice ID tersedia.</p>
   <div class="divider"></div>
@@ -2479,6 +2479,20 @@ resumePendingJobs();
   ctx.drawImage(source,x+(w-dw)/2,y+(h-dh)/2,dw,dh);
  }
 
+ function normalizeCaptionWords(value){
+  return String(value||"").normalize("NFKC").toLowerCase().split(/\s+/).map(x=>x.replace(/[^\p{L}\p{N}]+/gu,"")).filter(Boolean);
+ }
+ function captionAlignmentScore(expected,actual){
+  const a=normalizeCaptionWords(expected),b=normalizeCaptionWords(actual);
+  if(!a.length||!b.length)return 0;
+  let prev=Array.from({length:b.length+1},(_,i)=>i);
+  for(let i=1;i<=a.length;i++){
+   const row=[i];
+   for(let j=1;j<=b.length;j++)row[j]=Math.min(row[j-1]+1,prev[j]+1,prev[j-1]+(a[i-1]===b[j-1]?0:1));
+   prev=row;
+  }
+  return Math.max(0,1-prev[b.length]/Math.max(a.length,b.length));
+ }
  function getClipDurations(plan, totalDuration){
   const total=Math.ceil(totalDuration);
   const weights=(plan.beats||[]).map(b=>Math.max(1,Number(b.duration_seconds)||1));
@@ -2688,10 +2702,18 @@ resumePendingJobs();
     audio_base64:await blobToBase64(voiceBlob),
     mime_type:alignMime
    });
-   const wordTimings=aligned.words||[];
+   const wordTimings=(aligned.words||[]).filter(w=>Number.isFinite(Number(w.start))&&Number.isFinite(Number(w.end))&&Number(w.end)>Number(w.start)).sort((a,b)=>Number(a.start)-Number(b.start));
    const expectedWords=String(plan.narration||"").trim().split(/\s+/).filter(Boolean).length;
-   if(wordTimings.length<Math.max(3,Math.floor(expectedWords*0.65))){
+   const recognizedText=String(aligned.text||wordTimings.map(w=>w.text).join(" "));
+   const alignmentScore=captionAlignmentScore(plan.narration,recognizedText);
+   if(wordTimings.length<Math.max(3,Math.floor(expectedWords*0.75))){
     throw new Error("Timestamp subtitle dari Gemini terlalu sedikit ("+wordTimings.length+"/"+expectedWords+" kata). Video dihentikan supaya subtitle tidak meleset.");
+   }
+   if(alignmentScore<0.78){
+    throw new Error("Hasil dengar Gemini berbeda terlalu jauh dari naskah (kecocokan "+Math.round(alignmentScore*100)+"%). Audio/subtitle harus diperiksa; kredit video belum dipakai.");
+   }
+   if(wordTimings[0].start>1.5||Number(wordTimings[wordTimings.length-1].end)<targetDuration*0.72){
+    throw new Error("Timestamp kata tidak mencakup cukup banyak durasi audio. Render dihentikan agar subtitle tidak meleset.");
    }
    const durations=getClipDurations(plan,targetDuration);
    setStatus("5/8 Menghitung kredit Text-to-Video sebelum membuat klip...");
