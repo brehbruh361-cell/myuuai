@@ -44,12 +44,44 @@ jobs:
           cache: "pip"
           cache-dependency-path: requirements-autopilot.txt
 
-      - name: Install free rendering tools
+      - name: Check and install system rendering tools
+        timeout-minutes: 8
+        shell: bash
         run: |
-          sudo apt-get update
-          sudo apt-get install -y ffmpeg fonts-dejavu-core espeak-ng
-          python -m pip install --upgrade pip
-          python -m pip install -r requirements-autopilot.txt
+          set -euo pipefail
+          NEED_APT=0
+          if ! command -v ffmpeg >/dev/null 2>&1; then
+            echo "FFmpeg missing; will install it."
+            NEED_APT=1
+          else
+            ffmpeg -version | head -n 1
+          fi
+          if [ ! -f /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf ]; then
+            echo "DejaVu fonts missing; will install them."
+            NEED_APT=1
+          fi
+          if ! command -v espeak-ng >/dev/null 2>&1; then
+            echo "eSpeak NG missing; will install it."
+            NEED_APT=1
+          fi
+          if [ "$NEED_APT" -eq 1 ]; then
+            echo "Updating package indexes with strict network timeouts..."
+            timeout 240s sudo apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=25 -o Acquire::https::Timeout=25 update
+            echo "Installing only missing rendering packages..."
+            timeout 180s sudo apt-get install -y --no-install-recommends ffmpeg fonts-dejavu-core espeak-ng
+          fi
+          command -v ffmpeg
+          command -v espeak-ng
+          test -f /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf
+          echo "System rendering tools ready."
+
+      - name: Install Python dependencies
+        timeout-minutes: 15
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m pip install --disable-pip-version-check --retries 2 --timeout 30 --upgrade pip
+          python -m pip install --disable-pip-version-check --retries 2 --timeout 30 -r requirements-autopilot.txt
 
       - name: Verify renderer
         run: |
