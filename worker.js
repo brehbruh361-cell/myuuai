@@ -303,6 +303,7 @@ async function generateVoxPlan(request, env) {
   }
   sourceBeats = sourceBeats.slice(0, 8);
   parsed = parsed && typeof parsed === "object" ? parsed : {};
+  sourceBeats = sourceBeats.map(b => b && typeof b === "object" ? b : {});
   const weights = sourceBeats.map(b => Math.max(1, Number(b.duration_seconds) || duration / 8));
   const totalWeight = weights.reduce((a, b) => a + b, 0);
   const extraSeconds = duration - sourceBeats.length * 3;
