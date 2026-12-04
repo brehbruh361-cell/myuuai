@@ -280,85 +280,68 @@ async function generateVoxPlan(request, env) {
 
 async function generateGeminiTts(request, env, cors) {
   const key = String(env.GEMINI_API_KEY || "").trim();
-  if (!key) throw new HttpError(503, "Gemini TTS belum dikonfigurasi di Worker. Tambahkan Secret GEMINI_API_KEY di Cloudflare.");
+  if (!key) throw new HttpError(503, "Pasang Secret GEMINI_API_KEY di Cloudflare untuk Gemini TTS.");
   const body = await request.json().catch(() => null);
-  const text = String(body?.text || "").trim().slice(0, 30000);
+  const text = String(body?.text || "").trim().slice(0, 12000);
   if (!text) throw new HttpError(400, "Teks narasi kosong.");
-  const voice = /^[A-Za-z0-9_-]{1,40}$/.test(String(body?.voice || "")) ? String(body.voice) : "Fenrir";
-  const models = [...new Set([
-    String(env.GEMINI_TTS_MODEL || "gemini-3.8-flash-tts").trim(),
-    "gemini-3.8-flash-lite-tts"
-  ].filter(Boolean))];
-  let audio = null, lastError = "";
-  for (const model of models) {
-    const payload = {
-      model,
-      input: [{
-        type: "user_input",
-        content: [{
-          type: "text",
-          text,
-          annotations: [{
-            type: "speech_metadata",
-            style: "Native Bahasa Indonesia narrator. Warm, expressive, clear pronunciation, natural conversational pacing, confident storytelling, varied intonation and short dramatic pauses. Keep words distinct and avoid rushing. Clean dry studio voice."
-          }]
+  const voice = /^[A-Za-z0-9_-]{1,40}$/.test(String(body?.voice || "")) ? String(body.voice) : "Kore";
+  const model = "gemini-2.5-flash-preview-tts";
+  const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent?key=" + encodeURIComponent(key), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      contents: [{
+        role: "user",
+        parts: [{
+          text: "Read the following Indonesian narration verbatim. Do not add, omit, paraphrase, or translate any words. Warm, expressive professional documentary narrator, clear diction, natural pacing, distinct consonants, short dramatic pauses.\n\n" + text
         }]
       }],
-      response_format: { type: "audio" },
-      generation_config: { speech_config: [{ voice }] }
-    };
-    let response;
-    try {
-      response = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
-        method: "POST",
-        headers: {
-          "x-goog-api-key": key,
-          "Content-Type": "application/json",
-          "Api-Revision": "2026-05-20"
-        },
-        body: JSON.stringify(payload),
-        signal: AbortSignal.timeout(120000)
-      });
-    } catch (error) {
-      lastError = model + " koneksi gagal: " + String(error?.message || error).slice(0, 180);
-      continue;
-    }
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) {
-      lastError = model + " HTTP " + response.status + ": " + String(data.error?.message || data.message || "").slice(0, 260);
-      continue;
-    }
-    // REST Interactions response returns base64 audio in model_output steps.
-    for (const step of data.steps || []) {
-      for (const part of step.content || []) {
-        if (part.type === "audio" && typeof part.data === "string" && part.data.length > 100) {
-          audio = part.data;
-          break;
-        }
+      generationConfig: {
+        responseModalities: ["AUDIO"],
+        speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } },
+        temperature: 0.7
       }
-      if (audio) break;
-    }
-    // Keep SDK-style response support for compatible gateway responses.
-    if (!audio && typeof data.output_audio?.data === "string") audio = data.output_audio.data;
-    if (audio) break;
-    lastError = model + " tidak mengembalikan blok audio.";
+    }),
+    signal: AbortSignal.timeout(180000)
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const message = String(data.error?.message || "Gemini TTS generateContent gagal.").slice(0, 500);
+    throw new HttpError(response.status === 429 ? 429 : 502, "Gemini TTS gagal: " + message);
   }
-  if (!audio) throw new HttpError(502, "Gemini TTS gagal: " + lastError + ". Manual Studio akan mencoba provider cadangan.");
+  const parts = data.candidates?.[0]?.content?.parts || [];
+  const audioPart = parts.find(part => typeof (part.inlineData?.data || part.inline_data?.data) === "string");
+  const audio = audioPart?.inlineData?.data || audioPart?.inline_data?.data || "";
+  if (!audio || audio.length < 1000) {
+    throw new HttpError(502, "Gemini TTS tidak mengembalikan audio PCM. Periksa model, kuota, dan API key.");
+  }
   let bytes;
-  try { bytes = Uint8Array.from(atob(audio), c => c.charCodeAt(0)); }
+  try { bytes = Uint8Array.from(atob(audio), ch => ch.charCodeAt(0)); }
   catch { throw new HttpError(502, "Data audio Gemini tidak valid."); }
-  if (bytes.length < 20000 || String.fromCharCode(...bytes.slice(0, 4)) !== "RIFF") {
-    throw new HttpError(502, "Gemini TTS tidak mengembalikan WAV PCM lengkap (RIFF).");
+  // Gemini 2.5 Flash TTS normally returns a complete 24 kHz mono WAV.
+  // Preserve it unchanged; wrap raw PCM only if the response is explicitly audio/L16.
+  if (bytes.length >= 44 && String.fromCharCode(...bytes.slice(0, 4)) === "RIFF") {
+    return new Response(bytes, {
+      status: 200,
+      headers: { ...cors, "Content-Type": "audio/wav", "Content-Length": String(bytes.length), "Cache-Control": "no-store", "X-MyuuAI-TTS-Provider": model }
+    });
   }
-  return new Response(bytes, {
+  const mime = String(audioPart?.inlineData?.mimeType || audioPart?.inline_data?.mime_type || "").toLowerCase();
+  if (!mime.includes("l16") && !mime.includes("pcm")) {
+    throw new HttpError(502, "Format audio Gemini tidak dikenali (" + (mime || "unknown") + "); WAV tidak dibuat dengan tebakan.");
+  }
+  const sampleRate = Number(mime.match(/rate=(\d+)/)?.[1] || 24000);
+  const header = new Uint8Array(44);
+  const view = new DataView(header.buffer);
+  const write = (offset, value) => { for (let i = 0; i < value.length; i++) header[offset + i] = value.charCodeAt(i); };
+  write(0, "RIFF"); view.setUint32(4, bytes.length + 36, true); write(8, "WAVE"); write(12, "fmt ");
+  view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true);
+  view.setUint32(24, sampleRate, true); view.setUint32(28, sampleRate * 2, true);
+  view.setUint16(32, 2, true); view.setUint16(34, 16, true); write(36, "data"); view.setUint32(40, bytes.length, true);
+  const wav = new Uint8Array(header.length + bytes.length); wav.set(header); wav.set(bytes, 44);
+  return new Response(wav, {
     status: 200,
-    headers: {
-      ...cors,
-      "Content-Type": "audio/wav",
-      "Content-Length": String(bytes.length),
-      "Cache-Control": "no-store",
-      "X-MyuuAI-TTS-Provider": "Gemini 3.8 Flash TTS"
-    }
+    headers: { ...cors, "Content-Type": "audio/wav", "Content-Length": String(wav.length), "Cache-Control": "no-store", "X-MyuuAI-TTS-Provider": model }
   });
 }
 
@@ -731,7 +714,7 @@ async function transcribe(request, env) {
 
 async function transcribeWords(request, env) {
   const key = String(env.GEMINI_API_KEY || "").trim();
-  if (!key) throw new HttpError(503, "Pasang Secret GEMINI_API_KEY di Cloudflare untuk subtitle karaoke per kata.");
+  if (!key) throw new HttpError(503, "Pasang Secret GEMINI_API_KEY di Cloudflare untuk subtitle perkata.");
   const body = await request.json().catch(() => null);
   const audio = String(body?.audio_base64 || "");
   const mime = ["audio/wav","audio/mpeg","audio/mp3","audio/ogg","audio/m4a"].includes(String(body?.mime_type || ""))
@@ -739,48 +722,49 @@ async function transcribeWords(request, env) {
   if (!audio || audio.length < 100 || audio.length > 18 * 1024 * 1024 || !/^[A-Za-z0-9+/]+={0,2}$/.test(audio)) {
     throw new HttpError(400, "Audio untuk sinkronisasi subtitle tidak valid atau terlalu besar.");
   }
-  const payload = {
-    model: "gemini-3.5-transcribe",
-    input: [{ type: "audio", data: audio, mime_type: mime }],
-    generation_config: {
-      transcription_config: {
-        language_codes: ["id-ID"],
-        mode: { type: "verbatim", timestamp_granularities: ["word"] }
-      }
-    }
-  };
-  const response = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
+  const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-transcribe:generateContent?key=" + encodeURIComponent(key), {
     method: "POST",
-    headers: {
-      "x-goog-api-key": key,
-      "Content-Type": "application/json",
-      "Api-Revision": "2026-05-20"
-    },
-    body: JSON.stringify(payload),
-    signal: AbortSignal.timeout(120000)
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      contents: [{
+        role: "user",
+        parts: [{ inlineData: { mimeType: mime, data: audio } }]
+      }],
+      generationConfig: {
+        audioTranscriptionConfig: {
+          wordTimestamp: true,
+          languageCodes: ["id-ID"],
+          mode: "VERBATIM"
+        }
+      }
+    }),
+    signal: AbortSignal.timeout(180000)
   });
   const result = await response.json().catch(() => ({}));
   if (!response.ok) {
-    const message = String(result.error?.message || result.message || "Gemini Transcribe gagal.").slice(0, 500);
+    const message = String(result.error?.message || "Gemini Transcribe gagal.").slice(0, 500);
     throw new HttpError(response.status === 429 ? 429 : 502, "Sinkronisasi kata Gemini gagal: " + message);
   }
   const words = [];
-  for (const step of result.steps || []) {
-    for (const content of step.content || []) {
-      for (const annotation of content.annotations || []) {
-        if (annotation.type !== "word_info") continue;
-        const start = Number.parseFloat(String(annotation.start_offset || "").replace(/s$/i, ""));
-        const end = Number.parseFloat(String(annotation.end_offset || "").replace(/s$/i, ""));
-        const text = String(annotation.text || "").trim();
-        if (text && Number.isFinite(start) && Number.isFinite(end) && end > start) {
-          words.push({ text, start, end, speaker: annotation.speaker || null });
-        }
-      }
+  const parseSeconds = value => {
+    if (typeof value === "number" && Number.isFinite(value)) return value;
+    const match = String(value || "").trim().match(/^([0-9]+(?:\.[0-9]+)?)s?$/i);
+    return match ? Number(match[1]) : NaN;
+  };
+  for (const part of result.candidates?.[0]?.content?.parts || []) {
+    const transcription = part.audioTranscription || part.audio_transcription || {};
+    for (const item of transcription.words || []) {
+      const start = parseSeconds(item.startOffset ?? item.start_offset ?? item.startTime ?? item.start_time);
+      const end = parseSeconds(item.endOffset ?? item.end_offset ?? item.endTime ?? item.end_time);
+      const word = String(item.word || item.text || "").trim();
+      if (word && Number.isFinite(start) && Number.isFinite(end) && end > start) words.push({ text: word, start, end });
     }
   }
-  if (!words.length) throw new HttpError(502, "Gemini tidak mengembalikan timestamp per kata. Video dibatalkan agar subtitle tidak asal menebak waktu.");
+  if (!words.length) {
+    throw new HttpError(502, "Gemini Transcribe tidak mengembalikan timestamp kata. Video dibatalkan; subtitle tidak akan dibuat dari perkiraan.");
+  }
   words.sort((a, b) => a.start - b.start);
-  return { success: true, text: String(result.output_text || ""), words, model: "gemini-3.5-transcribe" };
+  return { success: true, text: String(result.candidates?.[0]?.content?.parts?.map(p => (p.audioTranscription || p.audio_transcription || {}).text || "").join(" ") || ""), words, model: "gemini-3.5-transcribe" };
 }
 
 async function estimateVideoCredits(request, env) {
