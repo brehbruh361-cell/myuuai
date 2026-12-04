@@ -2743,10 +2743,10 @@ resumePendingJobs();
    const expectedWords=String(plan.narration||"").trim().split(/\s+/).filter(Boolean).length;
    const recognizedText=String(aligned.text||wordTimings.map(w=>w.text).join(" "));
    const alignmentScore=captionAlignmentScore(plan.narration,recognizedText);
-   if(wordTimings.length<Math.max(3,Math.floor(expectedWords*0.75))){
+   if(wordTimings.length<Math.max(3,Math.ceil(expectedWords*0.9))){
     throw new Error("Timestamp subtitle dari Groq Whisper terlalu sedikit ("+wordTimings.length+"/"+expectedWords+" kata). Video dihentikan supaya subtitle tidak meleset.");
    }
-   if(alignmentScore<0.78){
+   if(alignmentScore<0.9){
     throw new Error("Hasil dengar Groq Whisper berbeda terlalu jauh dari naskah (kecocokan "+Math.round(alignmentScore*100)+"%). Audio/subtitle harus diperiksa; job video belum dikirim.");
    }
    if(wordTimings[0].start>1.5||Number(wordTimings[wordTimings.length-1].end)<targetDuration*0.72){
@@ -2771,8 +2771,16 @@ resumePendingJobs();
    setStatus("6/8 Membuat 8 VIDEO AI langsung dari prompt, tanpa gambar keyframe...");
    const visualStyle=byId("voxStyle").value.trim();
    const continuity=byId("voxCharacterBible").value.trim()||"Use one recurring simple friendly 2D vector presenter with a round face, short dark hair, mint shirt, dot eyes and the same proportions in every shot. Keep the same outline thickness and pastel palette.";
+   let lastAgnesSubmissionAt=0;
    for(let i=0;i<plan.beats.length;i++){
     const beat=plan.beats[i],seconds=durations[i];
+    if(lastAgnesSubmissionAt){
+     const throttleWait=Math.max(0,61000-(Date.now()-lastAgnesSubmissionAt));
+     if(throttleWait>0){
+      setStatus("Menjaga batas gratis Agnes: jeda "+Math.ceil(throttleWait/1000)+" detik sebelum mengirim adegan berikutnya...");
+      await sleep(throttleWait);
+     }
+    }
     setStatus("6/8 Generate VIDEO AI adegan "+(i+1)+"/8 ("+seconds+" detik)...");
     const prompt=[
      "Create an actual moving video clip, not an image, not a storyboard, not a slideshow.",
@@ -2789,6 +2797,7 @@ resumePendingJobs();
     vf.append("mode","text");vf.append("prompt",prompt);vf.append("model",model);
     vf.append("resolution","480p");vf.append("duration",String(seconds));
     vf.append("aspect_ratio","9:16");vf.append("audio","false");
+    lastAgnesSubmissionAt=Date.now();
     const video=await createMedia(db.settings.routeVideo,vf,"agnes-video","video","Agnes Free AI Text-to-Video scene "+(i+1),prompt,setStatus);
     const asset=await loadVideo(video.blob);
     assets.push(asset);
