@@ -4,14 +4,14 @@
 
 The Manual Studio path is a true Text-to-Video pipeline, separate from the free local Autopilot renderer:
 
-1. Story plan: Cloudflare Workers AI creates eight timed scenes and a narration script.
+1. Story plan: Cloudflare Workers AI creates eight timed scenes and a narration script. The Worker safely parses both JSON and numbered scene text; if the model returns malformed or partial output, it repairs the response and fills the eight-scene structure instead of failing immediately.
 2. Narration: Gemini 2.5 Flash Preview TTS through the Gemini Developer API generateContent endpoint. The Worker returns a WAV file.
-3. Word timing: Gemini 3.5 Transcribe processes the generated WAV through generateContent with word timestamps enabled. The renderer checks transcript-to-script similarity and timestamp coverage before it spends video credits.
-4. Video: the user selects Magic Hour LTX 2.5 or Agnes Video 2.5 Flash. Both create eight separate moving video clips directly from text prompts. Magic Hour uses account credits; Agnes Flash may have a limited free promotion/quota, which is not guaranteed and must be checked in the provider account. It does not generate still keyframes and does not use a slideshow fallback. Each downloaded clip is checked for 9:16 dimensions and measurable frame-to-frame pixel changes; near-static clips are rejected.
-5. Assembly: the browser combines the eight actual video clips, narration, optional music, scene labels, and word-by-word karaoke subtitles into a vertical 720×1280 WebM.
+3. Word timing: Groq Whisper (`whisper-large-v3-turbo`) transcribes the generated WAV with `verbose_json` and `timestamp_granularities[]=word`. This returns actual word start/end timestamps. The renderer checks transcript-to-script similarity and timestamp coverage before submitting any video job. A free Groq API key is required; free-tier rate limits still apply.
+4. Video: Manual Studio uses Agnes Video 2.5 Flash only (720P Text-to-Video, eight separate clips, 4–12 seconds each; maximum 96 seconds across the eight-shot pipeline). The code does not fall back to Magic Hour or any paid video provider. Agnes currently documents a limited-time free Flash promotion; availability, rate limits and shared queue capacity can change. It does not generate still keyframes and does not use a slideshow fallback. Each downloaded clip is checked for 9:16 dimensions and measurable frame-to-frame pixel changes; near-static clips are rejected.
+5. Assembly: the browser combines the eight actual video clips, Gemini narration, scene labels, and word-by-word karaoke subtitles into a vertical 720×1280 WebM. AI music is disabled in this free path to prevent accidental paid-provider calls.
 6. Quality gates: all eight assets must decode as video, each clip must cover its planned scene duration, the total clip timeline must cover the audio, and word timing must be available and sufficiently aligned. Failed checks stop production rather than replacing video with a still image or guessed captions.
 
-Manual Studio Magic Hour Text-to-Video uses Magic Hour credits. Its estimate endpoint reports provider estimates only; it does not verify account balance, plan eligibility, or guarantee that a job will be accepted. Agnes Video 2.5 Flash uses the separate AGNES_API_KEY secret and its free promotion/quota can change; MyuuAI does not guarantee $0 cost. LTX 2.5 supports 480p, 720p, and 1080p, but the Manual Studio currently requests 480p for compatibility. Longer clips or higher-quality plans may have account-specific restrictions.
+Manual Studio's free-first video path requires `AGNES_API_KEY`, `GEMINI_API_KEY` for Gemini 2.5 Flash Preview TTS, and `GROQ_API_KEY` for real per-word Whisper timestamps. Gemini and Groq publish free tiers, but their quotas and rate limits apply. Agnes Video 2.5 Flash is currently listed as a limited-time $0 promotion in public provider references; check the Agnes console before generating because that promotion can change. No API provider can guarantee zero errors or unlimited free usage.
 
 ## Free Autopilot renderer
 
@@ -37,4 +37,4 @@ The selected video model is agnes-video-2.5-flash. Public documentation may desc
 
 GitHub Actions validates JavaScript and Python syntax, subtitle wrapping, ASS subtitle events, local frame-by-frame rendering, video muxing and quality checks without spending paid media credits. CI does not call Gemini or Magic Hour live APIs, does not verify the user's current provider balance, and does not certify the artistic quality of each generated clip.
 
-A successful code-validation run is not a live production test. The Cloudflare Worker must also be deployed, the Gemini API key and Magic Hour credentials must be valid, and a real Manual Studio generation must complete before the end-to-end pipeline can be called verified.
+A successful code-validation run is not a live production test. The Cloudflare Worker must also be deployed, the Agnes/Gemini/Groq secrets must be valid, provider quotas must be available, and a real Manual Studio generation must complete before the end-to-end pipeline can be called verified.
