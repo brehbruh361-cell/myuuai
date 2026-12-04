@@ -32,6 +32,7 @@ import requests
 from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont, ImageOps
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "scripts"))
 WORKER = os.getenv("MYUUAI_WORKER_URL", "https://myuuai.muhmusin13.workers.dev").rstrip("/")
 TOKEN = os.getenv("MYUUAI_ACCESS_TOKEN", "").strip()
 SESSION = requests.Session()
@@ -437,28 +438,71 @@ def ensure_piper(workdir: Path) -> tuple[str, Path]:
 
 
 def synthesize_voice(narration: str, workdir: Path) -> Path:
-    output = workdir / "narration.wav"
+    """Natural online Neural TTS first; Piper/eSpeak remain offline fallbacks."""
+    voice_name = os.getenv("MYUUAI_TTS_VOICE", "id-ID-ArdiNeural").strip()
+    rate = os.getenv("MYUUAI_TTS_RATE", "+5%").strip()
+    edge_audio = workdir / "narration-edge.mp3"
+    edge_meta = workdir / "narration-edge.jsonl"
+
+    if os.getenv("MYUUAI_FORCE_LOCAL_TTS", "0") != "1":
+        try:
+            import edge_tts
+            communicate = edge_tts.Communicate(
+                narration, voice_name, rate=rate, volume="+0%", pitch="+0Hz",
+                boundary="WordBoundary", max_retries=2, retry_delay=1.0,
+            )
+            communicate.save_sync(edge_audio.as_posix(), edge_meta.as_posix())
+            if edge_audio.exists() and edge_audio.stat().st_size > 10000:
+                metadata_count = 0
+                if edge_meta.exists():
+                    for line in edge_meta.read_text(encoding="utf-8").splitlines():
+                        try:
+                            if json.loads(line).get("type") == "WordBoundary":
+                                metadata_count += 1
+                        except (ValueError, AttributeError):
+                            continue
+                if probe_duration(edge_audio) >= 5:
+                    (workdir / "tts-provider.txt").write_text(
+                        f"Edge Neural TTS ({voice_name}; metadata kata={metadata_count})",
+                        encoding="utf-8",
+                    )
+                    log(f"TTS PRIMARY: Edge Neural {voice_name}, durasi audio terukur; batas kata={metadata_count}.")
+                    return edge_audio
+            raise RuntimeError("Edge TTS mengembalikan audio kosong atau terlalu pendek.")
+        except Exception as exc:
+            edge_audio.unlink(missing_ok=True)
+            edge_meta.unlink(missing_ok=True)
+            log("Edge Neural TTS gagal; pindah ke suara offline: " + str(exc)[:220])
+
     piper = shutil.which("piper")
+    output = workdir / "narration-fallback.wav"
     if piper:
         try:
             model_path, _ = ensure_piper(workdir)
             result = subprocess.run(
-                [piper, "--model", model_path, "--length_scale", "0.80", "--noise_scale", "0.667", "--noise_w", "0.8", "--output_file", output.as_posix()],
-                input=narration, text=True, capture_output=True, timeout=240,
+                [piper, "--model", model_path, "--length_scale", "0.96",
+                 "--noise_scale", "0.667", "--noise_w", "0.8",
+                 "--output_file", output.as_posix()],
+                input=narration, text=True, capture_output=True, timeout=300,
             )
             if result.returncode == 0 and output.exists() and output.stat().st_size > 10000:
+                (workdir / "tts-provider.txt").write_text("Piper Indonesian offline fallback", encoding="utf-8")
+                log("TTS FALLBACK: Piper Bahasa Indonesia offline.")
                 return output
             log("Piper tidak berhasil: " + (result.stderr[-500:] if result.stderr else "unknown"))
         except Exception as exc:
-            log("Piper model tidak tersedia; beralih ke eSpeak: " + str(exc))
+            log("Piper model tidak tersedia: " + str(exc)[:180])
+
     espeak = shutil.which("espeak-ng") or shutil.which("espeak")
     if espeak:
-        log("Menggunakan eSpeak offline Bahasa Indonesia sebagai fallback.")
-        subprocess.run([espeak, "-v", "id", "-s", "185", "-w", output.as_posix(), narration],
-                       check=True, timeout=180, capture_output=True)
+        log("TTS LAST FALLBACK: eSpeak offline Bahasa Indonesia.")
+        subprocess.run(
+            [espeak, "-v", "id", "-s", "165", "-w", output.as_posix(), narration],
+            check=True, timeout=180, capture_output=True,
+        )
+        (workdir / "tts-provider.txt").write_text("eSpeak Indonesian emergency fallback", encoding="utf-8")
         return output
-    raise RuntimeError("Tidak ada TTS offline. Piper gagal dan eSpeak tidak tersedia.")
-
+    raise RuntimeError("TTS gagal: Edge Neural, Piper, dan eSpeak tidak tersedia.")
 
 def probe_duration(path: Path) -> float:
     result = subprocess.run(
@@ -470,7 +514,7 @@ def probe_duration(path: Path) -> float:
 
 
 def inspect_video(path: Path) -> dict:
-    """Local free Quality Inspector; rejects corrupt or incomplete renders."""
+    """Reject short, malformed, non-vertical or oversized Shorts."""
     if not path.exists() or path.stat().st_size < 10000:
         raise RuntimeError("Quality Inspector: file MP4 kosong atau terlalu kecil.")
     probe = subprocess.run(
@@ -491,8 +535,8 @@ def inspect_video(path: Path) -> dict:
         errors.append("track audio/narasi tidak ditemukan")
     if video_stream and (int(video_stream.get("width") or 0), int(video_stream.get("height") or 0)) != (WIDTH, HEIGHT):
         errors.append("resolusi bukan 720x1280")
-    if not 20 <= duration <= 90:
-        errors.append(f"durasi di luar rentang 20–90 detik ({duration:.1f} detik)")
+    if not 55 <= duration <= 110:
+        errors.append(f"durasi bukan target 1–2 menit ({duration:.1f} detik)")
     if path.stat().st_size > 60000000:
         errors.append("file melebihi batas upload 60 MB")
     return {
@@ -516,7 +560,54 @@ def ass_time(seconds: float) -> str:
     return f"{h}:{m:02d}:{s:02d}.{cs:02d}"
 
 
-def make_ass(plan: dict, beat_durations: list[float], path: Path) -> None:
+def _subtitle_wrap(text: str, max_width: int = 620) -> str:
+    """Fit each subtitle cue into at most two lines inside the vertical safe area."""
+    clean = re.sub(r"\s+", " ", str(text or "")).strip()
+    clean = clean.replace("\\", "").replace("{", "").replace("}", "")
+    if not clean:
+        return ""
+    words = clean.split()
+    for size in (42, 40, 38, 36, 34, 32):
+        f = font(size, True)
+        lines = []
+        current = ""
+        fits = True
+        for word in words:
+            candidate = (current + " " + word).strip()
+            if f.getlength(candidate) <= max_width:
+                current = candidate
+            elif not current:
+                fits = False
+                break
+            else:
+                lines.append(current)
+                current = word
+                if f.getlength(current) > max_width:
+                    fits = False
+                    break
+        if current:
+            lines.append(current)
+        if fits and len(lines) <= 2:
+            return r"\N".join(lines)
+    # Extremely long words are shortened only as a last resort, never allowed off-screen.
+    f = font(30, True)
+    lines = []
+    current = ""
+    for word in words:
+        candidate = (current + " " + word).strip()
+        if f.getlength(candidate) <= max_width:
+            current = candidate
+        elif current:
+            lines.append(current)
+            current = word
+    if current:
+        lines.append(current)
+    return r"\N".join(lines[:2])
+
+
+def make_ass(plan: dict, beat_durations: list[float], path: Path,
+             metadata_path: Path | None = None) -> None:
+    """Use actual Edge word-boundary timestamps; otherwise estimate per scene."""
     header = """[Script Info]
 ScriptType: v4.00+
 PlayResX: 720
@@ -525,29 +616,69 @@ WrapStyle: 2
 ScaledBorderAndShadow: yes
 
 [V4+ Styles]
-Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Default,DejaVu Sans,46,&H00FFFFFF,&H0000FFFF,&H00101420,&HCC101420,-1,0,0,0,100,100,0,0,1,4,2,2,38,38,190,1
+Format: Name,Fontname,Fontsize,PrimaryColour,SecondaryColour,OutlineColour,BackColour,Bold,Italic,Underline,StrikeOut,ScaleX,ScaleY,Spacing,Angle,BorderStyle,Outline,Shadow,Alignment,MarginL,MarginR,MarginV,Encoding
+Style: Default,DejaVu Sans,42,&H00FFFFFF,&H0000FFFF,&H00101420,&HCC101420,-1,0,0,0,100,100,0,0,1,4,2,2,48,48,260,1
 
 [Events]
-Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Format: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text
 """
-    lines = [header]
-    cursor = 0.0
-    for beat, duration in zip(plan.get("beats", []), beat_durations):
-        narration = safe_text(beat.get("narration") or beat.get("caption"), 1100)
-        words = narration.split()
-        chunks = [" ".join(words[i:i+5]) for i in range(0, len(words), 5)] or [safe_text(beat.get("caption"))]
-        weights = [max(1, len(x.split())) for x in chunks]
-        total = sum(weights) or 1
-        local = cursor
-        for i, (chunk, weight) in enumerate(zip(chunks, weights)):
-            end = cursor + duration if i == len(chunks)-1 else local + duration * weight / total
-            clean = chunk.replace("\\", "").replace("{", "").replace("}", "").replace("\n", " ")
-            lines.append(f"Dialogue: 0,{ass_time(local)},{ass_time(end)},Default,,0,0,0,,{clean}\n")
-            local = end
-        cursor += duration
-    path.write_text("".join(lines), encoding="utf-8")
+    cues: list[tuple[float, float, str]] = []
+    word_events = []
+    if metadata_path and metadata_path.exists():
+        for raw in metadata_path.read_text(encoding="utf-8").splitlines():
+            try:
+                event = json.loads(raw)
+                if event.get("type") != "WordBoundary":
+                    continue
+                word = safe_text(event.get("text"), 80)
+                start = float(event.get("offset") or 0) / 10_000_000
+                end = (float(event.get("offset") or 0) + float(event.get("duration") or 0)) / 10_000_000
+                if word and end > start:
+                    word_events.append((start, end, word))
+            except (ValueError, TypeError, AttributeError):
+                continue
 
+    if word_events:
+        group = []
+        for event in word_events:
+            candidate = group + [event]
+            text_value = " ".join(x[2] for x in candidate)
+            if group and (len(candidate) > 4 or len(text_value) > 30 or len(_subtitle_wrap(text_value).split(r"\N")) > 2):
+                cues.append((group[0][0], group[-1][1], " ".join(x[2] for x in group)))
+                group = [event]
+            else:
+                group = candidate
+        if group:
+            cues.append((group[0][0], group[-1][1], " ".join(x[2] for x in group)))
+        log(f"SUBTITLE: {len(word_events)} batas kata asli dari Edge TTS dipakai.")
+    else:
+        cursor = 0.0
+        for beat, duration in zip(plan.get("beats", []), beat_durations):
+            words = safe_text(beat.get("narration") or beat.get("caption"), 1400).split()
+            groups = [" ".join(words[i:i+4]) for i in range(0, len(words), 4)] or [safe_text(beat.get("caption"))]
+            weights = [max(1, len(x.replace(" ", ""))) for x in groups]
+            weight_sum = sum(weights) or 1
+            local = cursor
+            for i, (chunk, weight) in enumerate(zip(groups, weights)):
+                end = cursor + duration if i == len(groups)-1 else local + duration * weight / weight_sum
+                cues.append((local, end, chunk))
+                local = end
+            cursor += duration
+        log("SUBTITLE: fallback timestamp proporsional per adegan; Edge word-boundary tidak tersedia.")
+
+    lines = [header]
+    last_end = 0.0
+    for start, end, chunk in cues:
+        start = max(last_end, max(0.0, start))
+        end = max(start + 0.16, end)
+        wrapped = _subtitle_wrap(chunk)
+        if not wrapped:
+            continue
+        lines.append(f"Dialogue: 0,{ass_time(start)},{ass_time(end)},Default,,0,0,0,,{wrapped}\n")
+        last_end = end
+    if len(lines) == 1:
+        raise RuntimeError("Subtitle QC: tidak ada teks subtitle yang dapat dirender.")
+    path.write_text("".join(lines), encoding="utf-8")
 
 
 def fallback_story_plan(series: dict, episode: int) -> dict:
@@ -634,23 +765,28 @@ def fallback_story_plan(series: dict, episode: int) -> dict:
 
 
 def generator_health_check() -> dict:
-    """Free local generator monitor with explicit primary/fallback status."""
+    """Report true local tools and the Neural TTS primary."""
+    try:
+        edge_tts = __import__("importlib.util").util.find_spec("edge_tts") is not None
+    except (ImportError, ValueError):
+        edge_tts = False
     status = {
-        "ffmpeg": shutil.which("ffmpeg"),
-        "ffprobe": shutil.which("ffprobe"),
-        "piper": shutil.which("piper"),
-        "espeak": shutil.which("espeak-ng") or shutil.which("espeak"),
+        "ffmpeg": bool(shutil.which("ffmpeg")),
+        "ffprobe": bool(shutil.which("ffprobe")),
+        "edge_neural_tts": edge_tts,
+        "piper": bool(shutil.which("piper")),
+        "espeak": bool(shutil.which("espeak-ng") or shutil.which("espeak")),
     }
     missing = [name for name in ("ffmpeg", "ffprobe") if not status[name]]
-    if not status["piper"] and not status["espeak"]:
-        missing.append("TTS (Piper/eSpeak)")
+    if not status["edge_neural_tts"] and not status["piper"] and not status["espeak"]:
+        missing.append("TTS (Edge/Piper/eSpeak)")
     log("GENERATOR HEALTH: " + ", ".join(
         f"{name}={'OK' if value else 'MISSING'}" for name, value in status.items()
     ))
     if missing:
         raise RuntimeError("Generator tidak siap: " + ", ".join(missing))
-    if not status["piper"]:
-        log("HEALTH MONITOR: Piper tidak tersedia; otomatis memakai eSpeak offline.")
+    if not status["edge_neural_tts"]:
+        log("HEALTH MONITOR: Edge Neural TTS tidak terpasang; akan memakai fallback offline.")
     return status
 
 
@@ -659,6 +795,11 @@ def make_sound_effect_track(plan: dict, duration: float, output: Path) -> Path:
     sample_rate = 24000
     total = max(1, int(duration * sample_rate))
     samples = [0.0] * total
+    # A very quiet original ambient bed keeps the last seconds from going silent.
+    for n in range(total):
+        t = n / sample_rate
+        samples[n] = (math.sin(2 * math.pi * 73.4 * t) * 0.55
+                      + math.sin(2 * math.pi * 110.1 * t) * 0.25) * 0.035
     rng = random.Random(9173)
     beats = plan.get("beats") or []
     weights = [max(1.0, float(b.get("duration_seconds") or 1)) for b in beats]
@@ -712,92 +853,61 @@ def make_sound_effect_track(plan: dict, duration: float, output: Path) -> Path:
     return output
 
 def render_video(plan: dict, trend: str, image_credits: list[str], workdir: Path) -> Path:
-    beats = plan["beats"]
-    if len(beats) != 5:
-        raise RuntimeError("Rencana AI harus memiliki tepat 5 adegan.")
+    beats = plan.get("beats") or []
+    if len(beats) != 8:
+        raise RuntimeError(f"Storyboard harus memiliki 8 adegan; ditemukan {len(beats)}.")
     voice = synthesize_voice(plan["narration"], workdir)
     voice_duration = probe_duration(voice)
-    # Shorts target: never pad a short narration with silent footage.
-    total_duration = min(90.0, max(20.0, voice_duration))
+    # Keep output in the requested 1–2 minute range; use a low ambient bed if speech is a little short.
+    total_duration = min(100.0, max(60.0, voice_duration))
     weights = [max(1.0, float(b.get("duration_seconds") or 1)) for b in beats]
     weight_sum = sum(weights)
     durations = [total_duration * w / weight_sum for w in weights]
     durations[-1] += total_duration - sum(durations)
 
-    images = []
-    for i, beat in enumerate(beats):
-        img = workdir / f"scene-{i+1}.png"
-        # Retry only the broken scene, not the entire episode.
-        image_file = None
-        last_scene_error = None
-        for attempt in range(2):
-            try:
-                draw_scene(plan, beat, i, image_file, img, trend)
-                if not img.exists() or img.stat().st_size < 4000:
-                    raise RuntimeError("Keyframe kosong atau terlalu kecil.")
-                with Image.open(img) as check_image:
-                    check_image.verify()
-                last_scene_error = None
-                break
-            except Exception as exc:
-                last_scene_error = exc
-                img.unlink(missing_ok=True)
-                if attempt == 0:
-                    log(f"Scene {i+1} gagal QC; membuat ulang scene itu saja: {exc}")
-        if last_scene_error:
-            raise RuntimeError(f"Scene {i+1} tetap gagal setelah perbaikan: {last_scene_error}")
-        images.append(img)
-
     captions = workdir / "captions.ass"
-    make_ass(plan, durations, captions)
+    metadata_path = workdir / "narration-edge.jsonl"
+    make_ass(plan, durations, captions, metadata_path=metadata_path)
     sfx_track = make_sound_effect_track(plan, total_duration, workdir / "sound-effects.wav")
+
+    # Primary real text/image-to-video provider is opt-in and locked to its $0 trial Flash model.
+    # If no key is configured, the local frame-by-frame 2D animation engine runs without credits.
+    base_video = None
+    animation_provider = "Local 2D frame-by-frame stickman animation"
+    try:
+        from agnes_video import render_agnes_video
+        base_video = render_agnes_video(plan, durations, workdir)
+        if base_video:
+            animation_provider = "Agnes Video 2.5 Flash (free-trial model; opt-in)"
+    except Exception as exc:
+        log("VIDEO AI gagal/kuota penuh; fallback ke animasi lokal asli: " + str(exc)[:220])
+        base_video = None
+
+    if base_video is None:
+        from animation_engine import render_animation_video
+        base_video = workdir / "animated-stickman-local.mp4"
+        render_animation_video(beats, durations, base_video)
+    (workdir / "animation-provider.txt").write_text(animation_provider, encoding="utf-8")
+
     output = workdir / "myuuai-autopilot.mp4"
-    command = ["ffmpeg", "-y", "-hide_banner", "-loglevel", "error"]
-    frames = []
-    for img in images:
-        command += ["-loop", "1", "-framerate", "1", "-t", "1", "-i", img.as_posix()]
-    command += ["-i", voice.as_posix(), "-i", sfx_track.as_posix()]
-    filters = []
-    for i, duration in enumerate(durations):
-        count = max(1, round(duration * FPS))
-        direction = str(beats[i].get("motion_direction") or "").lower()
-        span_x = "(iw-iw/zoom)"
-        span_y = "(ih-ih/zoom)"
-        # AI Director: use storyboard camera direction for low-cost pan/zoom.
-        if "kiri" in direction or "left" in direction:
-            x_expr = f"{span_x}*(1-on/{count})"
-        elif "kanan" in direction or "right" in direction:
-            x_expr = f"{span_x}*on/{count}"
-        else:
-            x_expr = "iw/2-(iw/zoom/2)"
-        if "atas" in direction or "up" in direction:
-            y_expr = f"{span_y}*(1-on/{count})"
-        elif "bawah" in direction or "down" in direction:
-            y_expr = f"{span_y}*on/{count}"
-        else:
-            y_expr = "ih/2-(ih/zoom/2)"
-        filters.append(
-            f"[{i}:v]zoompan=z='min(zoom+0.00075,1.10)':"
-            f"x='{x_expr}':y='{y_expr}':"
-            f"d={count}:s={WIDTH}x{HEIGHT}:fps={FPS},"
-            f"trim=duration={duration:.3f},setpts=PTS-STARTPTS,setsar=1[v{i}]"
-        )
-        frames.append(f"[v{i}]")
-    filters.append(
-        "".join(frames) + f"concat=n={len(images)}:v=1:a=0,"
-        f"ass={captions.as_posix()},format=yuv420p[vout]"
-    )
-    filters.append("[5:a]volume=1.0[voice];[6:a]volume=0.65[sfx];[voice][sfx]amix=inputs=2:duration=first:dropout_transition=2[aout0];[aout0]loudnorm=I=-16:TP=-1.5:LRA=11[aout]")
+    command = ["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-i", base_video.as_posix(),
+               "-i", voice.as_posix(), "-i", sfx_track.as_posix()]
+    filters = [
+        f"[0:v]fps={FPS},ass={captions.as_posix()},format=yuv420p[vout]",
+        "[1:a]volume=1.0[voice]",
+        "[2:a]volume=0.22[sfx]",
+        "[voice][sfx]amix=inputs=2:duration=longest:dropout_transition=2[a0];"
+        "[a0]loudnorm=I=-16:TP=-1.5:LRA=11[aout]",
+    ]
     command += [
-        "-filter_complex", ";".join(filters), "-map", "[vout]",
-        "-map", "[aout]", "-t", f"{total_duration:.3f}",
-        "-c:v", "libx264", "-preset", "veryfast", "-crf", "27",
-        "-r", str(FPS), "-pix_fmt", "yuv420p",
-        "-c:a", "aac", "-b:a", "128k", "-ar", "44100",
+        "-filter_complex", ";".join(filters), "-map", "[vout]", "-map", "[aout]",
+        "-t", f"{total_duration:.3f}", "-c:v", "libx264", "-preset", "veryfast",
+        "-crf", "24", "-r", str(FPS), "-pix_fmt", "yuv420p",
+        "-c:a", "aac", "-b:a", "160k", "-ar", "44100",
         "-movflags", "+faststart", output.as_posix(),
     ]
-    log("Merakit lima adegan, gerakan kamera, narasi dan subtitle...")
-    subprocess.run(command, check=True, timeout=600)
+    log("FINAL RENDER: animasi frame bergerak + Neural TTS + subtitle word-timed + audio mix...")
+    subprocess.run(command, check=True, timeout=1200)
     if output.stat().st_size > 60_000_000:
         raise RuntimeError("File hasil lebih dari 60 MB; upload dibatalkan agar tidak melewati batas Worker.")
     return output
@@ -883,7 +993,7 @@ def main() -> None:
                 "model": "llama-small",
             })
             plan = plan_data.get("plan")
-            if not plan or len(plan.get("beats", [])) != 5 or not plan.get("narration"):
+            if not plan or len(plan.get("beats", [])) != 8 or not plan.get("narration") or len(str(plan.get("narration")).split()) < 120:
                 raise RuntimeError("AI belum menghasilkan storyboard yang lengkap.")
             log("AI storyboard aktif; skill: " + ", ".join(x.get("name", "") for x in plan_data.get("selected_skills", [])))
         except Exception as exc:
@@ -950,7 +1060,9 @@ def main() -> None:
                 "privacy_status": privacy,
                 "duration_seconds": round(probe_duration(video), 2),
                 "quality_report": quality_report,
-                "workflow": "GitHub Actions + Piper/eSpeak offline + locally drawn stickman + FFmpeg + Cloudflare Workers AI",
+                "workflow": "GitHub Actions + Neural TTS/fallback + animated 2D stickman renderer or opt-in Agnes Video 2.5 Flash + word-timed subtitles + FFmpeg + Cloudflare Workers AI",
+                "animation_provider": (workdir / "animation-provider.txt").read_text(encoding="utf-8"),
+                "tts_provider": (workdir / "tts-provider.txt").read_text(encoding="utf-8") if (workdir / "tts-provider.txt").exists() else "unknown",
                 "series_state": {
                     **series,
                     "episode": episode,
