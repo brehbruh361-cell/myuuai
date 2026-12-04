@@ -790,8 +790,9 @@ export default {
         if (yt) { const h = new Headers(yt.headers); for (const [k,v] of Object.entries(cors)) h.set(k,v); return new Response(yt.body,{status:yt.status,headers:h}); }
       }
       checkAuth(request, env);
-      if ((path === "/api/plugins" || path.startsWith("/api/plugins/") || path === "/api/voice/gemini") && !env.APP_ACCESS_TOKEN) {
-        throw new HttpError(503, "Pasang Secret APP_ACCESS_TOKEN di Cloudflare Worker sebelum menggunakan Plugin Manager atau Gemini TTS.", "plugin_auth_required");
+      if ((path === "/api/plugins" || path.startsWith("/api/plugins/") || path === "/api/voice/gemini" ||
+           path === "/api/skills/import-zip" || path === "/api/skills/local") && !env.APP_ACCESS_TOKEN) {
+        throw new HttpError(503, "Pasang Secret APP_ACCESS_TOKEN di Cloudflare Worker sebelum menggunakan Plugin Manager, Gemini TTS, atau import Skill ZIP.", "plugin_auth_required");
       }
       if (path.startsWith("/api/autopilot/") && !env.APP_ACCESS_TOKEN) {
         throw new HttpError(503, "Autopilot memerlukan Secret APP_ACCESS_TOKEN agar endpoint tidak terbuka untuk publik.", "autopilot_auth_required");
