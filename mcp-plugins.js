@@ -102,7 +102,7 @@ export async function refreshMcpPlugin(request, env) {
   await env.DB.prepare("DELETE FROM mcp_plugin_tools WHERE plugin_id=?").bind(row.id).run();
   for (const tool of connected.tools.slice(0,100)) {
     if (!tool || typeof tool.name!=="string" || !/^[a-zA-Z0-9_.-]{1,100}$/.test(tool.name)) continue;
-    await env.DB.prepare("INSERT INTO mcp_plugin_tools (plugin_id,tool_name,description,input_schema,auto_enabled,manual_enabled) VALUES (?,?,?,?,0,1)")
+    await env.DB.prepare("INSERT INTO mcp_plugin_tools (plugin_id,tool_name,description,input_schema,auto_enabled,manual_enabled) VALUES (?,?,?,?,0,0)")
       .bind(row.id,tool.name,String(tool.description||"").slice(0,1200),JSON.stringify(tool.inputSchema||{}).slice(0,12000)).run();
   }
   return {success:true,tools:connected.tools.length};
