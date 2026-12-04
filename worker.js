@@ -254,16 +254,28 @@ async function generateVoxPlan(request, env) {
       return { duration_seconds: Number(m[2]) || duration / 8, narration: label(chunk, "Narasi|Dialog|Voice.?over"), caption: label(chunk, "Caption"), image_prompt: label(chunk, "Visual|Prompt(?: visual)?|Aksi"), motion_direction: label(chunk, "Motion|Gerakan|Kamera") };
     });
   };
-  const fallbackNarration = [
-    "Pernahkah kamu bertanya bagaimana " + topic + " bisa terjadi? Di video ini, kita akan melihatnya dari awal.",
-    "Pertama, kita kenali bagian-bagian utama dan peran masing-masing sebelum proses dimulai.",
-    "Perhatikan bagaimana bagian pertama bergerak, lalu memicu perubahan pada bagian berikutnya.",
-    "Gerakan kecil ini penting karena setiap langkah saling terhubung dalam satu rangkaian.",
-    "Saat proses berjalan, perubahan berikutnya mulai terlihat dan hasilnya semakin mudah dipahami.",
-    "Sekarang bandingkan kondisi awal dengan hasil setelah seluruh langkah bekerja bersama.",
-    "Dari sini, kita bisa merangkum " + topic + " tanpa melewatkan urutan pentingnya.",
-    "Itulah gambaran singkatnya. Ikuti MyuuAI untuk penjelasan berikutnya."
+  const fallbackSources = [
+    "Pernahkah kamu bertanya bagaimana " + topic + " bisa terjadi? Ada urutan penting di balik proses ini. Mari kita lihat bersama dengan contoh yang mudah dipahami.",
+    "Pertama, kita kenali bagian utama dan fungsi masing-masing. Setiap komponen punya tugas yang saling melengkapi dan menyiapkan langkah berikutnya.",
+    "Selanjutnya, satu bagian mulai bergerak dan memicu perubahan. Perhatikan penyebabnya, arah gerakannya, serta bagian yang menerima dampak.",
+    "Gerakan itu diteruskan ke komponen lain. Hubungan sebab dan akibat inilah yang membuat seluruh proses berjalan secara teratur.",
+    "Pada tahap utama, beberapa bagian bekerja hampir bersamaan. Detail kecil menentukan hasil, sehingga urutan dan waktunya sangat penting.",
+    "Setelah semua langkah berlangsung, hasil mulai terlihat. Bandingkan kondisi awal dengan perubahan yang terjadi di bagian akhir proses.",
+    "Sekarang kita bisa memahami hubungan tiap tahap. Intinya, " + topic + " terjadi karena bagian-bagian tadi bekerja sebagai satu sistem.",
+    "Itulah penjelasan singkat dari awal sampai hasilnya. Semoga membantu; ikuti MyuuAI untuk pembahasan berikutnya."
   ];
+  const fallbackTargetWords = Math.ceil(duration * 1.85 / 8);
+  const fallbackNarration = fallbackSources.map(source => {
+    const sentences = source.match(/[^.!?]+[.!?]+/g) || [source];
+    const chosen = [];
+    let words = 0;
+    while (sentences.length && words < fallbackTargetWords) {
+      const sentence = sentences.shift().trim();
+      chosen.push(sentence);
+      words += sentence.split(/\s+/).filter(Boolean).length;
+    }
+    return chosen.join(" ");
+  });
   let parsed = parsePlanJSON(raw);
   if (parsed && parsed.plan && typeof parsed.plan === "object") parsed = parsed.plan;
   if (!parsed || !Array.isArray(parsed.beats) || parsed.beats.length !== 8) {
@@ -367,7 +379,7 @@ async function generateGeminiTts(request, env, cors) {
       contents: [{
         role: "user",
         parts: [{
-          text: "Read the following Indonesian narration verbatim. Do not add, omit, paraphrase, or translate any words. Warm, expressive professional documentary narrator, clear diction, natural pacing, distinct consonants, short dramatic pauses.\n\n" + text
+          text: "Read the following " + (String(body?.language || "Bahasa Indonesia").toLowerCase().includes("english") ? "English" : String(body?.language || "").toLowerCase().includes("mandarin") || String(body?.language || "").includes("中文") ? "Mandarin Chinese" : "Indonesian") + " narration verbatim. Do not add, omit, paraphrase, or translate any words. Warm, expressive professional documentary narrator, clear diction, natural pacing, distinct consonants, short dramatic pauses.\n\n" + text
         }]
       }],
       generationConfig: {
