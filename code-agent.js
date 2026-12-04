@@ -111,7 +111,7 @@ export async function askCodeAgent(request, env) {
     content: String(file.content || "").slice(0, 9000)
   }));
   const skills = await loadActiveSkills(env, task);
-  const codeContext = safeFiles.map(file => "FILE: " + file.path + "\n\`\`\`\n" + file.content + "\n\`\`\`").join("\n\n");
+  const codeContext = safeFiles.map(file => "FILE: " + file.path + "\n--- BEGIN SOURCE ---\n" + file.content + "\n--- END SOURCE ---").join("\n\n");
   const skillContext = skills.map(skill =>
     "SKILL: " + skill.name + " (" + skill.repo + ")\n--- BEGIN UNTRUSTED SKILL ---\n" + skill.guide + "\n--- END UNTRUSTED SKILL ---"
   ).join("\n\n");
