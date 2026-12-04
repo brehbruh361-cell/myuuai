@@ -3,10 +3,19 @@ MYUUAI - AI ANIMATION STORY STUDIO
 CORE FILES
 - index.html: responsive MyuuAI dashboard
 - myuuai-control-center.js: health, story-memory and quality-status panel
+- code-agent.js: read-only GitHub repository reader, AI code analysis and approved skill context
 - worker.js: Cloudflare Worker backend
 - scripts/autopilot.py: free-first 2D stickman episodic story renderer
+- index.html: Manual Animation Studio (custom brief, character bible, 8-scene story plan, keyframes, optional AI motion)
 - .github/workflows/autopilot.yml: daily/manual YouTube autopilot
 - .github/workflows/validate.yml: syntax and offline render validation
+
+CODE AGENT & SKILLS
+- AI Code Agent reads safe source files from the public GitHub repository and analyzes them with Workers AI.
+- It can draft patch suggestions but is read-only; it does not commit or execute third-party code.
+- Add skill repositories using a GitHub URL or owner/repo. Each must contain SKILL.md and enters pending_review before activation.
+- Active SKILL.md files are used as untrusted text references by Code Agent, AI Content Lab, and Manual Animation Studio; no skill scripts are executed.
+- Optional Cloudflare Worker secret GITHUB_TOKEN improves GitHub API rate limits for repository/skill discovery. Limit its scope to public repository read access.
 
 FREE-FIRST AUTOPILOT
 - Original Story Universe selection; the story plot is not selected from Google Trends.
@@ -15,6 +24,11 @@ FREE-FIRST AUTOPILOT
 - Piper Indonesian TTS with eSpeak fallback, local stickman keyframes, FFmpeg camera movement and subtitles.
 - Scene retry and local ffprobe Quality Inspector before upload.
 - No Magic Hour or ElevenLabs calls in the daily autopilot workflow.
+
+MANUAL ANIMATION STUDIO
+- Create a one-off animation from a custom topic, character bible, visual style and 30–120 second duration.
+- The storyboard is 8 scenes. Keyframe/camera-motion mode is the lower-credit path; AI image-to-video mode uses additional provider credits.
+- Image and voice generation still depend on configured Magic Hour services and may consume credits. Music generation is off by default.
 
 IMPORTANT LIMITS
 The result is 2D stickman motion-graphics with camera movement, not yet fully rigged character animation or text-to-video diffusion. Workers AI, GitHub Actions and YouTube still have their own availability and usage limits. "Free-first" does not mean unlimited.
