@@ -793,7 +793,7 @@ details.final-prompt pre{white-space:pre-wrap;background:#0d0c1d;border:1px soli
   <div class="field"><label for="voxCharacter">Karakter suara</label><select id="voxCharacter"><option value="">Suara default laki-laki</option></select></div>
   <div class="field"><label>Narator gratis</label><p class="hint">Gemini 2.5 Flash TTS · suara narasi dibuat dari script dengan Secret GEMINI_API_KEY. Tidak memakai Voice API Magic Hour.</p><div hidden><select id="voxVoiceSelect"><option value="">Gemini TTS</option></select><button type="button" id="voxLoadVoices">Muat suara</button><input id="voxVoiceId" value=""></div><span id="voxVoiceHint" hidden></span></div>
   <div class="field"><label for="voxStyle">Gaya visual</label><input id="voxStyle" value="Professional 2D flat-vector explainer animation, clean bold outlines, expressive cartoon presenter, pastel mint cream sky-blue and soft coral palette, layered parallax backgrounds, fluid object and character motion, polished educational animation"></div>
-  <div class="field"><label for="voxVideoModel">Mesin pembuat video</label><select id="voxVideoModel"><option value="agnes-video-2.5-flash" selected>Agnes Video 2.5 Flash · VIDEO AI gratis</option></select><div class="hint">Jalur ini hanya memakai Agnes Text-to-Video asli (720P, 4–12 detik per klip), bukan gambar/slide. Perlu Secret AGNES_API_KEY. Akses gratis adalah promosi terbatas dan antrean/rate limit dapat berlaku; tidak ada fallback ke generator berbayar.</div></div>
+  <div class="field"><label for="voxVideoModel">Mesin pembuat video</label><select id="voxVideoModel"><option value="agnes-video-2.5-flash" selected>Agnes Video 2.5 Flash · VIDEO AI gratis</option></select><div class="hint">Jalur ini hanya memakai Agnes Text-to-Video asli (720P, 4–12 detik per klip), bukan gambar/slide. Perlu Secret AGNES_API_KEY. Pengiriman klip dijeda minimal 61 detik untuk menjaga batas free tier. Akses gratis adalah promosi terbatas dan antrean/rate limit dapat berlaku; tidak ada fallback ke generator berbayar.</div></div>
   <label class="checkline"><input type="checkbox" id="voxMusic" disabled> Musik AI dinonaktifkan pada jalur gratis (agar tidak memakai kredit provider lain)</label>
   <div class="notice warn">Setiap adegan dibuat sebagai video bergerak lewat Text-to-Video. Perkiraan kredit video ditampilkan sebelum job dikirim. Akses dan batas durasi bergantung paket serta saldo akun; estimasi bukan jaminan job dapat dibuat. Subtitle karaoke diselaraskan dari timestamp per kata pada audio hasil TTS.</div>
   <button class="btn primary" id="voxGenerate">✦ Generate Video AI</button>
@@ -2704,19 +2704,9 @@ resumePendingJobs();
    if(!plan||!Array.isArray(plan.beats)||plan.beats.length!==8)throw new Error("Rencana produksi harus berisi tepat delapan adegan.");
    renderPlan(plan,data.selected_skills||[]);
    byId("voxSelectedSkills").textContent="Skill yang dipakai: "+((data.selected_skills||[]).map(x=>x.name).join(", ")||"Tidak ada skill khusus; memakai sutradara animasi bawaan.");
-   setStatus("2/8 Menjalankan skill dan plugin Manual yang diizinkan...");
-   try{
-    const workflow=await backend("/api/plugins/workflow",{
-     mode:"manual",brief:"Manual AI Text-to-Video. "+topic+"\nStory: "+plan.title+"\nNarration: "+plan.narration,
-     selected_skill_ids:(()=>{try{return JSON.parse(localStorage.getItem("myuuai_picked_skills")||"[]").slice(0,5)}catch(_){return []}})()
-    });
-    const ran=(workflow.executed||[]).map(x=>x.plugin+": "+x.tool_name);
-    byId("voxPluginStatus").textContent=ran.length?"Plugin Manual dijalankan: "+ran.join(", "):"Tidak ada tool Manual yang diizinkan; memakai mesin Text-to-Video bawaan.";
-    byId("voxPluginOutput").textContent=JSON.stringify({executed:workflow.executed||[],skipped:workflow.skipped||[]},null,2).slice(0,12000);
-   }catch(pluginError){
-    byId("voxPluginStatus").textContent="Plugin tidak tersedia; video bawaan tetap dapat berjalan: "+pluginError.message;
-    byId("voxPluginOutput").textContent=pluginError.message;
-   }
+   setStatus("2/8 Memastikan jalur produksi tetap gratis...");
+   byId("voxPluginStatus").textContent="Plugin MCP eksternal dilewati pada jalur gratis agar tidak memanggil layanan pihak ketiga yang mungkin berbayar.";
+   byId("voxPluginOutput").textContent="Jalur aktif: Workers AI storyboard → Gemini Flash TTS → Groq Whisper word timestamps → Agnes Video 2.5 Flash Text-to-Video. Tidak ada panggilan Magic Hour, ElevenLabs, AI music, atau MCP eksternal.";
    setStatus("3/8 Membuat voice-over utama dengan Gemini TTS...");
    let voiceBlob=null;
    try{
