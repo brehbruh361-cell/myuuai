@@ -2787,8 +2787,8 @@ resumePendingJobs();
     vf.append("aspect_ratio","9:16");vf.append("audio","false");
     const video=await createMedia(db.settings.routeVideo,vf,"video","video","AI Text-to-Video scene "+(i+1),prompt,setStatus);
     const asset=await loadVideo(video.blob);
-    const motion=await verifyVideoMotion(asset,i);
     assets.push(asset);
+    const motion=await verifyVideoMotion(asset,i);
     setStatus("6/8 Adegan "+(i+1)+" lolos pemeriksaan gerak nyata (perubahan visual "+motion.averageDifference+").");
    }
    let musicBlob=null;
