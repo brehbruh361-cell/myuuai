@@ -17,10 +17,10 @@ class AutopilotAudioTests(unittest.TestCase):
 
     def test_subtitle_wrap_is_kept_inside_vertical_safe_width(self):
         text = "Raka berlari mengejar kereta misterius ketika lampu stasiun mulai padam satu demi satu"
-        wrapped = autopilot._subtitle_wrap(text, max_width=620)
+        wrapped, font_size = autopilot._subtitle_layout(text, max_width=620)
         lines = wrapped.split(r"\N")
-        self.assertLessEqual(len(lines), 2)
-        subtitle_font = autopilot.font(42, True)
+        self.assertLessEqual(len(lines), 3)
+        subtitle_font = autopilot.font(font_size, True)
         self.assertTrue(all(subtitle_font.getlength(line) <= 620 for line in lines))
 
     def test_offline_fallback_story_has_eight_scenes_and_long_narration(self):
