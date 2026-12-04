@@ -2542,7 +2542,7 @@ resumePendingJobs();
   for(let k=0;diff>0;k++,diff--)durations[order[k%order.length].i]++;
   while(diff<0){
    const idx=durations.map((v,i)=>({v,i})).sort((a,b)=>b.v-a.v).find(x=>x.v>1)?.i;
-   if(idx===undefined)throw new Error("Durasi adegan tidak dapat dibagi secara aman.");
+   if(idx===undefined)break; // 8 klip minimum 4 dtk; render memotong ekor klip terakhir sesuai audio.
    durations[idx]--;diff++;
   }
   if(durations.some(x=>x>60))throw new Error("Satu adegan melebihi batas durasi LTX 2.5 (60 detik).");
