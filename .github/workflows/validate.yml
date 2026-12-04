@@ -56,7 +56,7 @@ jobs:
           grep -Fq 'tidak ada fallback berbayar' index.html
           grep -Fq 'async function createAgnesVideo' worker.js
           grep -Fq 'async function getAgnesVideoStatus' worker.js
-          grep -Fq '^[\\w-]{3,120}
+          grep -Fq 'if(alignmentScore<0.9)' index.html
           grep -Fq 'frame-to-frame pixel changes' MEDIA_PIPELINE.md
           grep -Fq 'assets.some(a=>a.kind!=="video")' index.html
           grep -Fq 'does not use a slideshow fallback' MEDIA_PIPELINE.md
