@@ -952,13 +952,15 @@ def generator_health_check() -> dict:
     status = {
         "ffmpeg": bool(shutil.which("ffmpeg")),
         "ffprobe": bool(shutil.which("ffprobe")),
+        "gemini_tts_key": bool(os.getenv("GEMINI_API_KEY", "").strip()),
         "edge_neural_tts": edge_tts,
+        "agnes_video_key": bool(os.getenv("AGNES_API_KEY", "").strip()),
         "piper": bool(shutil.which("piper")),
         "espeak": bool(shutil.which("espeak-ng") or shutil.which("espeak")),
     }
     missing = [name for name in ("ffmpeg", "ffprobe") if not status[name]]
-    if not status["edge_neural_tts"] and not status["piper"] and not status["espeak"]:
-        missing.append("TTS (Edge/Piper/eSpeak)")
+    if not status["gemini_tts_key"] and not status["edge_neural_tts"] and not status["piper"] and not status["espeak"]:
+        missing.append("TTS (Gemini/Edge/Piper/eSpeak)")
     log("GENERATOR HEALTH: " + ", ".join(
         f"{name}={'OK' if value else 'MISSING'}" for name, value in status.items()
     ))
