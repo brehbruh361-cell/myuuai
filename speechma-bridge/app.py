@@ -15,7 +15,7 @@ if not TOKEN:
 
 class TTSRequest(BaseModel):
     text: str = Field(min_length=1, max_length=20000)
-    voice: str = "voice-109"
+    voice: str = "voice-118"
     pitch: int = Field(default=0, ge=-100, le=100)
     rate: int = Field(default=0, ge=-100, le=100)
 
