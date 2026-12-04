@@ -1,7 +1,7 @@
 import { handleYouTube } from "./youtube-oauth.js";
 import { scanSkills, listSkills, setSkillStatus, chooseSkills, addSkillFromRepo, HttpError as SkillHttpError } from "./skill-radar.js";
 import { getCodeTree, readCodeFile, askCodeAgent } from "./code-agent.js";
-import { listMcpPlugins, addMcpPlugin, refreshMcpPlugin, setMcpToolPolicy, executeMcpTool, removeMcpPlugin } from "./mcp-plugins.js";
+import { listMcpPlugins, addMcpPlugin, refreshMcpPlugin, setMcpToolPolicy, executeMcpTool, removeMcpPlugin, runMcpWorkflow } from "./mcp-plugins.js";
 import { getStorageStatus, cleanupStorage, archiveVerifiedVideo } from "./storage-manager.js";
 // MyuuAI – Cloudflare Worker backend
 // Secrets (wrangler secret put ...):
@@ -284,6 +284,54 @@ async function generateVoxPlan(request, env) {
   };
 }
 
+
+async function generateGeminiTts(request, env, cors) {
+  const key = String(env.GEMINI_API_KEY || "").trim();
+  if (!key) throw new HttpError(503, "Gemini TTS belum dikonfigurasi di Worker. Tambahkan Secret GEMINI_API_KEY di Cloudflare.");
+  const body = await request.json().catch(() => null);
+  const text = String(body?.text || "").trim().slice(0, 30000);
+  if (!text) throw new HttpError(400, "Teks narasi kosong.");
+  const voice = /^[A-Za-z0-9_-]{1,40}$/.test(String(body?.voice || "")) ? String(body.voice) : "Fenrir";
+  const models = [...new Set([
+    String(env.GEMINI_TTS_MODEL || "gemini-3.8-flash-tts").trim(),
+    "gemini-3.8-flash-lite-tts"
+  ].filter(Boolean))];
+  let audio = null, lastError = "";
+  for (const model of models) {
+    const payload = {
+      contents: [{ role:"user", parts:[{ text, speechMetadata:{style:"Native Bahasa Indonesia storyteller. Warm, lively, expressive, cinematic conversational pacing, clear pronunciation and natural pauses. Clean dry studio narration."} }] }],
+      generationConfig: {
+        responseModalities:["AUDIO"],
+        speechConfig:{ voiceConfig:{ prebuiltVoiceConfig:{ voiceName:voice } }, languageCode:"id-ID" }
+      }
+    };
+    const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent", {
+      method:"POST",
+      headers:{"x-goog-api-key":key,"Content-Type":"application/json"},
+      body:JSON.stringify(payload),
+      signal:AbortSignal.timeout(90000)
+    });
+    const data = await response.json().catch(()=>({}));
+    if (!response.ok) { lastError = model + " HTTP " + response.status + ": " + String(data.error?.message || "").slice(0,220); continue; }
+    for (const candidate of data.candidates || []) {
+      for (const part of candidate.content?.parts || []) {
+        const inline = part.inlineData || part.inline_data || {};
+        if (String(inline.mimeType || inline.mime_type || "").startsWith("audio/") && inline.data) { audio=inline.data; break; }
+      }
+      if (audio) break;
+    }
+    if (audio) break;
+    lastError = "Gemini tidak mengembalikan audio.";
+  }
+  if (!audio) throw new HttpError(502, "Gemini TTS gagal: " + lastError + ". Manual Studio akan mencoba provider cadangan.");
+  let bytes;
+  try { bytes = Uint8Array.from(atob(audio), c => c.charCodeAt(0)); }
+  catch { throw new HttpError(502, "Data audio Gemini tidak valid."); }
+  if (bytes.length < 20000 || String.fromCharCode(...bytes.slice(0,4)) !== "RIFF") {
+    throw new HttpError(502, "Gemini mengembalikan audio kosong atau bukan WAV PCM.");
+  }
+  return new Response(bytes, { status:200, headers:{ ...cors, "Content-Type":"audio/wav", "Content-Length":String(bytes.length), "Cache-Control":"no-store", "X-MyuuAI-TTS-Provider":"Gemini TTS" } });
+}
 
 async function readAutopilotSettings(env) {
   if (!env.DB) throw new HttpError(501, "Database D1 belum tersedia untuk Autopilot.");
@@ -736,6 +784,7 @@ export default {
             magic_hour_key_count: getMagicHourKeys(env).length,
             elevenlabs_sfx: Boolean(env.ELEVENLABS_API_KEY),
             workers_ai_subtitle: Boolean(env.AI),
+            gemini_tts: Boolean(env.GEMINI_API_KEY),
             autopilot_db,
             r2_media: Boolean(env.MYUUAI_MEDIA),
           },
@@ -773,6 +822,8 @@ export default {
       if (post && path === "/api/plugins/refresh") return json(await refreshMcpPlugin(request, env), 200, cors);
       if (post && path === "/api/plugins/policy") return json(await setMcpToolPolicy(request, env), 200, cors);
       if (post && path === "/api/plugins/execute") return json(await executeMcpTool(request, env), 200, cors);
+      if (post && path === "/api/plugins/workflow") return json(await runMcpWorkflow(request, env), 200, cors);
+      if (post && path === "/api/voice/gemini") return await generateGeminiTts(request, env, cors);
       if (post && path === "/api/plugins/remove") return json(await removeMcpPlugin(request, env), 200, cors);
       if (!post && path === "/api/code-agent/tree") return json(await getCodeTree(env), 200, cors);
       if (!post && path === "/api/code-agent/read") return json(await readCodeFile(request, env), 200, cors);
