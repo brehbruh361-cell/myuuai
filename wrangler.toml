@@ -31,6 +31,7 @@ ALLOWED_ORIGINS = "*"
 # APP_ACCESS_TOKEN    (wajib untuk Autopilot dan upload YouTube)
 # ELEVENLABS_API_KEY  (opsional, sound effects)
 # GEMINI_API_KEY      (wajib untuk Gemini TTS dan timestamp subtitle per kata)
+# AGNES_API_KEY       (opsional; aktifkan pilihan Agnes Video 2.5 Flash di Manual Studio)
 
 # Skill Radar scans public GitHub skill repositories daily at 03:00 UTC.
 [triggers]
