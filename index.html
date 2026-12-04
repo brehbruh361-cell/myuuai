@@ -2934,7 +2934,7 @@ resumePendingJobs();
   try{
    const data=await call("/api/skills/catalog");const box=$("caSkillCatalog");box.replaceChildren();
    const skills=data.skills||[];skillCache=skills;
-   if(!skills.length){box.textContent="Belum ada skill. Tambahkan repo dengan SKILL.md atau jalankan pencarian.";return}
+   if(!skills.length){box.textContent="Belum ada skill. Import ZIP dari penyimpanan HP atau tambahkan repo GitHub yang memiliki SKILL.md.";return}
    skills.forEach(skill=>{
     const card=document.createElement("div");card.className="item";
     const title=document.createElement("b");title.textContent=skill.name+" · "+String(skill.status||"pending_review").toUpperCase();
