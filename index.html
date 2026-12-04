@@ -869,6 +869,18 @@ details.final-prompt pre{white-space:pre-wrap;background:#0d0c1d;border:1px soli
  <p class="notice" id="caAskStatus">Code Agent akan memakai skill yang kamu centang di Skill Library. Jika tidak ada yang dicentang, AI memilih otomatis.</p>
  <pre id="caOutput" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:520px;overflow:auto;background:#0d0b1c;border:1px solid var(--line);border-radius:10px;padding:14px;color:var(--white)">Hasil analisis dan patch yang disarankan akan tampil di sini.</pre>
 </div>
+<div class="panel" id="mcpPluginPanel">
+ <div class="section-head"><h2>Plugin Manager · MCP</h2><span class="badge">AUTO + MANUAL</span></div>
+ <p class="muted">Pasang MCP server milikmu sendiri. MyuuAI membaca tools yang disediakan server. Token disimpan terenkripsi di D1; jangan pasang server yang tidak kamu percaya.</p>
+ <div class="field"><label for="mcpPluginName">Nama plugin</label><input id="mcpPluginName" placeholder="Contoh: Video Generator"></div>
+ <div class="field"><label for="mcpPluginUrl">MCP Server URL (HTTPS)</label><input id="mcpPluginUrl" placeholder="https://server-kamu.example/mcp"></div>
+ <div class="field"><label for="mcpPluginToken">Bearer token (opsional)</label><input id="mcpPluginToken" type="password" autocomplete="off" placeholder="Token disimpan terenkripsi"></div>
+ <div class="toolbar"><button class="btn primary" id="mcpPluginAdd">＋ Hubungkan plugin</button><button class="btn secondary" id="mcpPluginRefresh">Muat plugin</button></div>
+ <p class="notice" id="mcpPluginStatus">Hubungkan server MCP untuk membaca daftar tools.</p>
+ <div id="mcpPluginList" class="muted">Belum ada plugin yang dimuat.</div>
+ <div class="field"><label for="mcpManualToolArgs">Argumen JSON untuk tool manual</label><textarea id="mcpManualToolArgs" rows="3" placeholder='{"prompt":"Buat animasi stickman 10 detik"}'></textarea></div>
+ <p class="muted">Aktifkan izin Auto hanya untuk tools yang aman. Tool berisiko tetap memerlukan persetujuan.</p>
+</div>
 <div class="panel">
  <div class="section-head"><h2>Skill Library</h2><span class="badge">PICK SKILLS</span></div>
  <div class="panel" style="padding:12px;margin-bottom:12px">
@@ -2721,6 +2733,41 @@ resumePendingJobs();
   }catch(error){setStatus("caAskStatus","Code Agent gagal: "+error.message);$("caOutput").textContent=error.message}
   finally{$("caAsk").disabled=false}
  }
+ async function loadMcpPlugins(){
+  setStatus("mcpPluginStatus","Memuat plugin MCP...");
+  try{
+   const data=await call("/api/plugins"),box=$("mcpPluginList");box.replaceChildren();
+   const plugins=data.plugins||[];
+   if(!plugins.length){box.textContent="Belum ada plugin MCP terpasang.";setStatus("mcpPluginStatus","Belum ada plugin terpasang.");return}
+   plugins.forEach(plugin=>{
+    const card=document.createElement("div");card.className="item";
+    const title=document.createElement("b");title.textContent=plugin.name+" · "+(plugin.server_name||"MCP server");
+    const url=document.createElement("p");url.className="muted";url.textContent=plugin.url;card.append(title,url);
+    (plugin.tools||[]).forEach(tool=>{
+     const row=document.createElement("div");row.style.cssText="border-top:1px solid var(--line);padding:10px 0";
+     const name=document.createElement("b");name.textContent=tool.tool_name;
+     const desc=document.createElement("p");desc.className="muted";desc.textContent=tool.description||"Tidak ada deskripsi";
+     const modes=document.createElement("div");modes.className="toolbar";
+     [["auto_enabled","Izinkan Auto"],["manual_enabled","Izinkan Manual"]].forEach(([key,label])=>{
+      const wrap=document.createElement("label");wrap.style.cssText="display:flex;align-items:center;gap:6px;font-size:12px";
+      const cb=document.createElement("input");cb.type="checkbox";cb.checked=!!tool[key];
+      cb.addEventListener("change",async()=>{cb.disabled=true;try{await call("/api/plugins/policy",{plugin_id:plugin.plugin_id,tool_name:tool.tool_name,mode:key,enabled:cb.checked});setStatus("mcpPluginStatus","Izin "+label+" disimpan untuk "+tool.tool_name)}catch(e){cb.checked=!cb.checked;setStatus("mcpPluginStatus",e.message)}finally{cb.disabled=false}});
+      wrap.append(cb,document.createTextNode(label));modes.append(wrap);
+     });
+     const run=document.createElement("button");run.className="btn secondary";run.textContent="▶ Jalankan Manual";
+     run.addEventListener("click",async()=>{run.disabled=true;setStatus("mcpPluginStatus","Menjalankan "+tool.tool_name+"...");try{let args={};const raw=$("mcpManualToolArgs").value.trim();if(raw)args=JSON.parse(raw);const result=await call("/api/plugins/execute",{plugin_id:plugin.plugin_id,tool_name:tool.tool_name,mode:"manual",arguments:args});setStatus("mcpPluginStatus","Tool selesai: "+tool.tool_name);const out=document.createElement("pre");out.style.cssText="white-space:pre-wrap;overflow-wrap:anywhere;max-height:300px;overflow:auto";out.textContent=JSON.stringify(result.result,null,2);row.append(out)}catch(e){setStatus("mcpPluginStatus","Gagal menjalankan tool: "+e.message)}finally{run.disabled=false}});
+     row.append(name,desc,modes,run);card.append(row);
+    });
+    const actions=document.createElement("div");actions.className="toolbar";
+    const refresh=document.createElement("button");refresh.className="btn secondary";refresh.textContent="Refresh tools";refresh.onclick=async()=>{refresh.disabled=true;try{await call("/api/plugins/refresh",{id:plugin.id});await loadMcpPlugins()}catch(e){setStatus("mcpPluginStatus",e.message)}finally{refresh.disabled=false}};
+    const remove=document.createElement("button");remove.className="btn secondary";remove.textContent="Hapus plugin";remove.onclick=async()=>{if(!confirm("Hapus plugin "+plugin.name+"?"))return;remove.disabled=true;try{await call("/api/plugins/remove",{id:plugin.id});await loadMcpPlugins()}catch(e){setStatus("mcpPluginStatus",e.message)}finally{remove.disabled=false}};
+    actions.append(refresh,remove);card.append(actions);box.append(card);
+   });
+   setStatus("mcpPluginStatus",plugins.length+" plugin · "+plugins.reduce((n,p)=>n+(p.tools||[]).length,0)+" tools tersedia.");
+  }catch(e){setStatus("mcpPluginStatus","Gagal memuat plugin: "+e.message)}
+ }
+ $("mcpPluginAdd")?.addEventListener("click",async()=>{const name=$("mcpPluginName").value.trim(),url=$("mcpPluginUrl").value.trim(),token=$("mcpPluginToken").value.trim();if(!name||!url){setStatus("mcpPluginStatus","Isi nama plugin dan URL MCP.");return}$("mcpPluginAdd").disabled=true;setStatus("mcpPluginStatus","Menghubungkan server MCP dan membaca tools...");try{const d=await call("/api/plugins/add",{name,url,token});$("mcpPluginToken").value="";setStatus("mcpPluginStatus","Terhubung: "+d.name+" · "+d.tools.length+" tools ditemukan.");await loadMcpPlugins()}catch(e){setStatus("mcpPluginStatus","Gagal menghubungkan: "+e.message)}finally{$("mcpPluginAdd").disabled=false}});
+ $("mcpPluginRefresh")?.addEventListener("click",loadMcpPlugins);
  async function loadSkills(){
   setStatus("caSkillStatus","Memuat katalog skill...");
   try{
@@ -2795,7 +2842,7 @@ resumePendingJobs();
   catch(error){setStatus("caSkillStatus","Scan gagal: "+error.message)}
   finally{$("caScanSkills").disabled=false}
  });
- document.querySelector('[data-page="codeAgent"]')?.addEventListener("click",()=>{loadSkills()});
+ document.querySelector('[data-page="codeAgent"]')?.addEventListener("click",()=>{loadSkills();loadMcpPlugins()});
  renderSelected();
 })();
 </script>
