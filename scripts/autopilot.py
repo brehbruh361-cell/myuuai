@@ -682,86 +682,103 @@ Format: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text
 
 
 def fallback_story_plan(series: dict, episode: int) -> dict:
-    """Fully local story fallback when Workers AI is unavailable."""
-    hero = "Raka"
-    friend = "Biru"
-    rival = "Merah"
+    """Eight-scene, locally available story fallback with enough speech for 60–90 s."""
     recap = safe_text(series.get("recap", "Petualangan baru dimulai"), 180)
     if episode == 1:
-        opening_templates = {
+        openings = {
             "midnight_station": [
-                ("Jam stasiun berhenti tepat pukul dua belas. Kereta tanpa masinis masuk tanpa suara, dan tiket Raka berubah sendiri.", "KERETA TANPA MASINIS", "Kereta misterius tiba di stasiun kosong saat tengah malam."),
-                ("Biru menemukan peta rute yang berakhir di Stasiun Terakhir.", "PETA RAHASIA", "Peta rute rahasia menunjuk Stasiun Terakhir."),
-                ("Merah muncul dengan tiket yang mencantumkan namanya sebagai penumpang terakhir.", "TIKET MERAH", "Tiket Merah mencantumkan dirinya sebagai penumpang terakhir."),
-                ("Pintu kereta tertutup. Dari dalam terdengar suara yang memanggil nama Raka.", "ADA YANG MEMANGGIL", "Suara dari kereta misterius memanggil Raka."),
-                ("Kereta bergerak. Di jendela, Raka melihat bayangan dirinya yang jauh lebih tua.", "MASA DEPAN?", "Raka melihat sosok dirinya yang lebih tua di jendela.")
+                ("Jam stasiun berhenti tepat pukul dua belas. Kereta tanpa masinis masuk tanpa suara, dan tiket Raka berubah sendiri.", "KERETA TANPA MASINIS", "A mysterious train arrives at an empty midnight station while Raka holds a glowing ticket."),
+                ("Raka mendekat ke loket. Jarum jam bergerak mundur setiap kali suara roda kereta terdengar semakin dekat.", "JAM BERPUTAR BALIK", "Raka steps toward the station clock as its hands spin backward."),
+                ("Biru menemukan peta rute yang berakhir di Stasiun Terakhir. Tidak ada nama kota lain di sana.", "PETA RAHASIA", "Biru unfolds a glowing secret railway map beside Raka."),
+                ("Merah muncul dengan tiket yang mencantumkan namanya sebagai penumpang terakhir. Ia terlihat menyembunyikan sesuatu.", "TIKET MERAH", "Red rival arrives holding a ticket, looking nervous and secretive."),
+                ("Lampu platform padam satu demi satu. Biru menunjuk sosok gelap yang berdiri di dalam gerbong kosong.", "SOSOK DI GERBONG", "A shadowy silhouette appears inside a dark train carriage as the lights go out."),
+                ("Pintu kereta tertutup. Dari dalam terdengar suara yang memanggil nama Raka, padahal tak ada penumpang.", "ADA YANG MEMANGGIL", "Raka reacts in shock as the train doors close and a mysterious voice calls him."),
+                ("Kereta mulai bergerak. Raka berlari mengejar pintu sementara Biru mencoba menariknya kembali ke peron.", "JANGAN NAIK!", "Raka runs along the platform beside the moving train while Biru reaches for his arm."),
+                ("Di jendela, Raka melihat bayangan dirinya yang jauh lebih tua. Bayangan itu menggeleng dan menunjuk kursi kosong.", "MASA DEPAN?", "An older reflection of Raka appears in the train window, pointing toward an empty seat.")
             ],
             "missing_shadows": [
-                ("Bayangan Raka tetap berdiri di depan rumah dan melambaikan tangan saat tubuhnya pergi.", "BAYANGAN BERGERAK", "Bayangan Raka bergerak sendiri."),
-                ("Biru merekam semua bayangan warga menghadap ke arah yang sama.", "SEMUA MENGHADAP", "Rekaman Biru menunjukkan bayangan warga menunjuk arah yang sama."),
-                ("Merah menyimpan satu bayangan kecil di dalam botol.", "BAYANGAN DALAM BOTOL", "Merah menyimpan bayangan misterius di botol."),
-                ("Botol pecah dan bayangan melesat menuju menara jam.", "MENUJU MENARA", "Bayangan-bayangan berlari menuju menara jam."),
-                ("Bayangan Raka berdiri di puncak menara dan memberi isyarat agar Raka pergi.", "JANGAN MENDEKAT", "Bayangan Raka memperingatkan dirinya dari puncak menara.")
+                ("Bayangan Raka tetap berdiri di depan rumah dan melambaikan tangan saat tubuhnya pergi. Raka langsung berbalik.", "BAYANGAN BERGERAK", "Raka turns around as his shadow waves independently in the street."),
+                ("Raka berlari mendekat, tetapi bayangannya justru mundur dan menunjuk ke menara jam di kejauhan.", "MENUNJUK MENARA", "Raka runs toward his moving shadow as it points to a distant clock tower."),
+                ("Biru merekam semua bayangan warga menghadap ke arah yang sama. Tak satu pun bergerak mengikuti pemiliknya.", "SEMUA MENGHADAP", "Biru films a crowd whose shadows all point in one direction."),
+                ("Merah menyimpan satu bayangan kecil di dalam botol. Ia menyuruh mereka menjauh sebelum tutupnya terbuka.", "BAYANGAN DALAM BOTOL", "Merah protects a tiny living shadow trapped inside a glass bottle."),
+                ("Botol bergetar dan retak. Cahaya hitam melesat ke langit, membuat seluruh jalan mendadak gelap.", "BOTOL RETAK", "A glass bottle cracks as a dark shadow escapes in a streak of light."),
+                ("Bayangan-bayangan berlari menuju menara jam. Raka dan Biru mengejar sementara Merah tertinggal.", "MENUJU MENARA", "Raka and Biru chase multiple shadows racing toward a clock tower."),
+                ("Di puncak menara, bayangan Raka memberi isyarat agar ia pergi. Tangannya menunjuk sesuatu di belakang mereka.", "JANGAN MENDEKAT", "Raka sees his shadow warning him from the top of a tower."),
+                ("Saat mereka menoleh, semua bayangan warga sudah berdiri tepat di belakang mereka dan mulai bergerak serempak.", "MEREKA KEMBALI", "A crowd of detached shadows gathers behind the startled friends.")
             ],
             "night_shop": [
-                ("Bel toko berbunyi saat tengah malam, padahal pintunya terkunci dan tak ada pelanggan.", "PELANGGAN PERTAMA", "Bel toko berbunyi sendiri saat tengah malam."),
-                ("Paket di meja kasir mencantumkan nama Raka dan tanggal sepuluh tahun mendatang.", "PAKET MASA DEPAN", "Raka menemukan paket dari masa depan."),
-                ("Kamera keamanan merekam sosok yang tak terlihat oleh mata mereka.", "SOSOK DI KAMERA", "Rekaman memperlihatkan sosok tak kasatmata."),
-                ("Merah membawa kunci toko yang sama dan berkata toko itu milik Raka di masa depan.", "KUNCI MISTERIUS", "Merah membawa kunci toko dan mengungkap rahasia."),
-                ("Paket terbuka. Di dalamnya ada foto mereka bertiga di depan toko yang terbakar.", "FOTO MASA DEPAN", "Foto masa depan memperlihatkan toko terbakar.")
+                ("Bel toko berbunyi saat tengah malam, padahal pintunya terkunci dan tak ada pelanggan. Raka memeriksa kamera.", "PELANGGAN PERTAMA", "Raka looks toward a ringing bell inside a locked midnight shop."),
+                ("Paket di meja kasir mencantumkan nama Raka dan tanggal sepuluh tahun mendatang. Segelnya berdenyut pelan.", "PAKET MASA DEPAN", "A mysterious parcel with Raka's name glows on the shop counter."),
+                ("Biru memperbesar rekaman kamera. Sosok pelanggan terlihat di layar, tetapi kursi di toko tetap kosong.", "SOSOK DI KAMERA", "Biru studies a security monitor showing an invisible customer."),
+                ("Merah membawa kunci toko yang sama dan berkata toko itu milik Raka di masa depan. Raka tidak percaya.", "KUNCI MISTERIUS", "Merah shows an old brass key while Raka reacts with disbelief."),
+                ("Rak-rak bergetar dan semua jam berhenti bersamaan. Sebuah lorong rahasia terbuka di balik lemari.", "LORONG RAHASIA", "A hidden passage opens behind shelves as clocks stop in the shop."),
+                ("Paket terbuka sendiri. Dari dalam terdengar suara mereka bertiga meminta pertolongan dengan nada panik.", "SUARA DARI PAKET", "The parcel opens as the friends hear their own voices calling for help."),
+                ("Raka menarik Biru menjauh dari meja. Merah justru memasukkan kunci ke lubang kecil di paket itu.", "KUNCI DIMASUKKAN", "Raka pulls Biru back while Merah inserts the brass key into the parcel."),
+                ("Di dalamnya ada foto mereka bertiga di depan toko yang terbakar, dengan satu sosok asing berdiri di belakang.", "FOTO MASA DEPAN", "A photograph shows the three friends before a burning shop and a mysterious figure.")
             ],
             "sky_race": [
-                ("Raka mendaftar lomba kendaraan rakitan dengan sepeda yang hampir tak punya rem.", "LOMBA GILA", "Raka mendaftar lomba menuju pulau di atas awan."),
-                ("Biru memasang baling-baling dari kipas rusak. Kendaraan melompat sebelum dinyalakan.", "MESIN LIAR", "Kendaraan rakitan Biru meloncat tak terkendali."),
-                ("Merah menantang Raka bertaruh satu hal paling berharga.", "TANTANGAN MERAH", "Merah mengajukan taruhan berbahaya."),
-                ("Semua kendaraan terbang kecuali sepeda Raka, yang tiba-tiba berlari sendiri.", "SEPEDA HIDUP", "Sepeda Raka bergerak sendiri mengejar peserta lain."),
-                ("Pulau terapung membuka gerbang raksasa tepat di garis akhir.", "GERBANG DI LANGIT", "Gerbang raksasa terbuka di pulau terapung.")
+                ("Raka mendaftar lomba kendaraan rakitan dengan sepeda yang hampir tak punya rem. Peserta lain menertawakannya.", "LOMBA GILA", "Raka stands beside a patched bicycle at a floating-island race starting line."),
+                ("Biru memasang baling-baling dari kipas rusak. Kendaraan melompat sebelum mesinnya sempat dinyalakan.", "MESIN LIAR", "Biru attaches a propeller as the homemade bike suddenly bounces upward."),
+                ("Merah menantang Raka bertaruh satu hal paling berharga. Raka menerima tanpa mengetahui risikonya.", "TANTANGAN MERAH", "Red rival challenges Raka beside racing machines above the clouds."),
+                ("Biru mengencangkan tali pengaman dan memberi aba-aba. Awan di belakang mereka mulai berputar kencang.", "SIAP MELUNCUR", "Biru tightens the safety straps as clouds swirl behind the racers."),
+                ("Semua kendaraan terbang kecuali sepeda Raka, yang tiba-tiba berlari sendiri dan menyeretnya di lintasan.", "SEPEDA HIDUP", "Raka is dragged by a runaway bicycle along a sky race track."),
+                ("Raka melompat ke atas sadel. Biru mengejar dari belakang sambil berteriak agar ia menarik tuas merah.", "TARIK TUAS!", "Raka jumps onto the moving bicycle while Biru runs after him."),
+                ("Sepeda menukik di antara awan dan hampir menabrak gerbang batu. Raka memutar setang pada detik terakhir.", "NYARIS MENABRAK", "The bicycle dives through clouds and narrowly avoids a stone gate."),
+                ("Pulau terapung membuka gerbang raksasa tepat di garis akhir. Dari dalam muncul kendaraan yang sama persis.", "GERBANG DI LANGIT", "A giant floating-island gate opens to reveal an identical mysterious vehicle.")
             ],
             "moving_island": [
-                ("Raka menemukan pulau yang berpindah tempat setiap kali ia berkedip.", "PULAU BERPINDAH", "Pulau misterius berpindah tempat di depan mata Raka."),
-                ("Penanda yang dipasang Biru muncul kembali di belakang mereka.", "PENANDA KEMBALI", "Penanda Biru berpindah tempat secara misterius."),
-                ("Kompas Merah menunjuk ke dasar laut, bukan ke utara.", "KOMPAS ANEH", "Kompas Merah menunjuk ke dasar laut."),
-                ("Tanah bergetar dan sebuah pintu muncul dari pasir.", "PINTU TERSEMBUNYI", "Pintu rahasia muncul dari pasir pulau."),
-                ("Pulau bergerak semakin cepat. Seseorang dari balik pintu memanggil nama mereka.", "ADA DI DALAM", "Suara dari balik pintu memanggil mereka.")
+                ("Raka menemukan pulau yang berpindah tempat setiap kali ia berkedip. Biru memastikan pantainya benar-benar bergerak.", "PULAU BERPINDAH", "Raka and Biru watch a mysterious island shift across the sea."),
+                ("Raka memasang penanda di batu, tetapi benda itu muncul kembali tepat di belakang mereka.", "PENANDA KEMBALI", "A marker stone mysteriously relocates behind Raka and Biru."),
+                ("Kompas Merah menunjuk ke dasar laut, bukan ke utara. Merah menyembunyikan kompas itu dari mereka.", "KOMPAS ANEH", "Merah holds a compass pointing down toward the ocean floor."),
+                ("Biru menggambar peta garis pantai. Setiap kali selesai, bentuk pulau berubah di hadapan matanya.", "PETA BERUBAH", "Biru sketches a coastline that shifts while he draws."),
+                ("Tanah bergetar dan sebuah pintu muncul dari pasir. Raka menyentuh gagangnya yang terasa hangat.", "PINTU TERSEMBUNYI", "A hidden stone door rises from the beach sand under Raka's hand."),
+                ("Angin bertiup dari balik pintu. Suara langkah terdengar mendekat, meski lorong di dalam tampak kosong.", "LANGKAH DI DALAM", "Raka and Biru hear footsteps from a dark empty passage."),
+                ("Pulau bergerak semakin cepat. Biru menarik Raka menjauh ketika pasir mulai runtuh ke laut.", "PULAU BERGERAK", "Biru pulls Raka away as the island edge collapses into the sea."),
+                ("Seseorang dari balik pintu memanggil nama mereka. Bayangan tangan muncul di celah sebelum pintu tertutup.", "ADA DI DALAM", "A strange hand shadow appears beneath the closing secret door.")
             ]
         }
-        default_opening = [
-            ("Cahaya misterius muncul di gang kota. Raka mendekat meski semua orang menjauh.", "CAHAYA MISTERIUS", "Raka menemukan cahaya aneh di gang kota."),
-            ("Peta bercahaya jatuh dan menunjuk ke menara tua.", "PETA BERGERAK", "Peta bercahaya menunjuk menara tua."),
-            ("Biru memperingatkan Raka bahwa menara itu menyimpan rahasia berbahaya.", "JANGAN KE SANA", "Biru mencoba menghentikan Raka."),
-            ("Merah merebut peta lalu berlari ke arah menara.", "PETA DIREBUT", "Rival misterius merebut peta."),
-            ("Saat pintu menara terbuka, suara misterius menyebut nama Raka.", "RAKA?!", "Suara dari menara memanggil Raka.")
-        ]
-        beats = opening_templates.get(series.get("plot_key"), default_opening)
+        beats = openings.get(series.get("plot_key"), openings["midnight_station"])
     elif episode >= int(series.get("max_episodes", 10)):
         beats = [
-            ("Raka akhirnya memahami arti simbol yang selama ini mengejarnya.", "JAWABAN TERUNGKAP", "Raka memahami arti simbol misterius."),
-            ("Merah mengaku telah menjaga rahasia itu karena takut kehilangan semuanya.", "PENGAKUAN", "Merah mengakui alasan sebenarnya."),
-            ("Biru dan Raka memutuskan menghadapi bahaya bersama, bukan saling menyalahkan.", "BERSATU KEMBALI", "Ketiga sahabat memilih berdamai."),
-            ("Mereka menutup sumber misteri dan kota kembali aman.", "KOTA SELAMAT", "Mereka mengakhiri ancaman dan menyelamatkan kota."),
-            ("Saat matahari terbit, Raka tersenyum. Petualangan ini selesai, dan persahabatan mereka tetap hidup.", "TAMAT", "Akhir bahagia; kisah mereka resmi tamat.")
+            ("Raka akhirnya memahami arti simbol yang selama ini mengejarnya. Semua petunjuk ternyata mengarah pada satu tempat.", "JAWABAN TERUNGKAP", "Raka connects glowing clues on a wall and discovers the hidden answer."),
+            ("Ia memeriksa kembali kenangan mereka dan menemukan bagian yang sengaja dihapus dari cerita lama.", "KENANGAN HILANG", "Raka studies old photographs as a missing memory returns."),
+            ("Merah mengaku telah menjaga rahasia itu karena takut kehilangan semuanya. Ia akhirnya menyerahkan bukti.", "PENGAKUAN", "Merah confesses and hands the evidence to Raka and Biru."),
+            ("Biru membantu Raka menyusun rencana terakhir. Mereka sepakat menyelesaikan masalah tanpa meninggalkan siapa pun.", "RENCANA TERAKHIR", "Biru and Raka plan their final move beside a glowing map."),
+            ("Sumber misteri terbuka dan bahaya terakhir muncul. Ketiganya berdiri bersama menghadapi cahaya yang menyilaukan.", "BAHAYA TERAKHIR", "The three friends face a final glowing threat together."),
+            ("Raka hampir menyerah, tetapi Biru mengingatkan perjalanan panjang yang sudah mereka lalui sejak awal.", "JANGAN MENYERAH", "Biru encourages an exhausted Raka during the final confrontation."),
+            ("Merah mempertaruhkan dirinya untuk menutup sumber misteri. Raka dan Biru menariknya kembali dengan susah payah.", "PERSAHABATAN", "Raka and Biru rescue Merah as the mysterious portal closes."),
+            ("Kota kembali aman. Saat matahari terbit, ketiganya tersenyum dan petualangan ini resmi berakhir.", "TAMAT", "The friends watch the sunrise over a peaceful city.")
         ]
     else:
         beats = [
-            (f"Raka masih mengingat kejadian sebelumnya: {recap}. Kini sebuah petunjuk baru muncul.", "PETUNJUK BARU", "Raka menemukan petunjuk baru setelah kejadian terakhir."),
-            ("Biru melihat tanda yang sama pada dinding. Mereka sadar ada seseorang yang mengikuti.", "ADA YANG MENGIKUTI", "Biru melihat bayangan bergerak di belakang mereka."),
-            ("Merah muncul membawa rahasia yang belum pernah mereka dengar.", "RAHASIA TERBONGKAR", "Merah mengungkap petunjuk mengejutkan tentang misteri mereka."),
-            ("Raka harus memilih menyelamatkan temannya atau mengejar jawaban. Ia memilih temannya.", "PILIHAN SULIT", "Raka mengambil keputusan berani demi sahabatnya."),
-            ("Saat mereka berhasil lolos, sebuah simbol baru menyala. Misteri ternyata jauh lebih besar.", "MISTERI MEMBESAR", "Simbol baru menyala dan membuka misteri berikutnya.")
+            (f"Raka masih mengingat kejadian sebelumnya: {recap}. Kini sebuah petunjuk baru muncul di dekat mereka.", "PETUNJUK BARU", "Raka discovers a new glowing clue after the previous episode."),
+            ("Raka mendekati tanda itu dengan hati-hati. Bentuknya sama dengan simbol yang pernah mereka lihat sebelumnya.", "SIMBOL SAMA", "Raka studies a familiar symbol glowing on a nearby wall."),
+            ("Biru melihat tanda yang sama pada dinding. Mereka sadar ada seseorang yang mengikuti dari kejauhan.", "ADA YANG MENGIKUTI", "Biru spots a distant silhouette following the friends."),
+            ("Merah muncul membawa rahasia yang belum pernah mereka dengar. Ia meminta mereka mendengarkan sampai selesai.", "RAHASIA TERBONGKAR", "Merah returns with a secret and asks the others to listen."),
+            ("Sebuah suara memotong pembicaraan mereka. Semua lampu padam dan sebuah pintu mulai terbuka perlahan.", "PINTU TERBUKA", "A mysterious door opens as the lights suddenly go out."),
+            ("Raka harus memilih menyelamatkan temannya atau mengejar jawaban. Ia segera berlari menolong sahabatnya.", "PILIHAN SULIT", "Raka runs toward a friend instead of chasing the clue."),
+            ("Biru menemukan jalan keluar dan memberi isyarat agar mereka bergerak bersama sebelum tempat itu runtuh.", "JALAN KELUAR", "Biru guides the friends through a collapsing passage."),
+            ("Saat mereka berhasil lolos, sebuah simbol baru menyala. Misteri ternyata jauh lebih besar dari dugaan.", "MISTERI MEMBESAR", "A new symbol lights up behind the escaping friends.")
         ]
-    narration = " ".join(x[0] for x in beats)
+
+    narration_texts = [x[0] for x in beats]
+    narration = " ".join(narration_texts)
     return {
         "title": str(series.get("title", "Petualangan Stickman")) + f" — Episode {episode}",
         "description": f"Episode {episode} dari serial animasi stickman MyuuAI.",
-        "duration_seconds": 60,
+        "duration_seconds": 75,
         "beats": [
-            {"duration_seconds": 12, "narration": n, "caption": cap,
-             "image_prompt": visual, "motion_direction": "Gerak karakter ekspresif, kamera mengikuti aksi, latar sinematik."}
+            {
+                "duration_seconds": 75 / 8,
+                "narration": n,
+                "caption": cap,
+                "image_prompt": visual + " cinematic colorful environment, expressive consistent stickman character design, strong silhouette.",
+                "motion_direction": "Karakter bergerak, gestur jelas, kamera tracking mengikuti aksi."
+            }
             for n, cap, visual in beats
         ],
         "narration": narration
     }
-
 
 
 def generator_health_check() -> dict:
@@ -987,7 +1004,7 @@ def main() -> None:
         try:
             plan_data = api("POST", "/api/vox/plan", json_body={
                 "topic": brief,
-                "duration_seconds": 60,
+                "duration_seconds": 75,
                 "language": "Bahasa Indonesia",
                 "visual_style": "Cinematic 2D stickman story animation, expressive black-and-white stickman hero, recurring blue friend and red rival, colorful detailed environments, dramatic lighting, dynamic action and camera movement",
                 "model": "llama-small",
@@ -1019,7 +1036,7 @@ def main() -> None:
             description = safe_text(plan.get("description") or "", 800)
             description += (
                 "\n\nVideo dibuat otomatis oleh MyuuAI menggunakan workflow motion-graphics, "
-                "Piper Indonesian TTS offline, dan FFmpeg. Bukan rekaman video AI diffusion."
+                "Neural TTS (Piper/eSpeak sebagai cadangan), animasi 2D frame-by-frame, subtitle sinkron, dan FFmpeg."
             )
             description += f"\n\nCerita orisinal: {clean_trend} ({source})."
             if credits:
