@@ -122,9 +122,11 @@ def render_agnes_video(plan: dict, durations: list[float], workdir: Path) -> Pat
         else:
             raise TimeoutError(f"Agnes tidak selesai membuat adegan {index+1} dalam 15 menit.")
 
-        video_url = result.get("url")
+        video_url = result.get("video_url") or result.get("url")
+        if not video_url and isinstance(result.get("metadata"), dict):
+            video_url = result["metadata"].get("url")
         if not video_url and isinstance(result.get("data"), dict):
-            video_url = result["data"].get("url")
+            video_url = result["data"].get("video_url") or result["data"].get("url")
         if not video_url or urlparse(str(video_url)).scheme not in {"https", "http"}:
             raise RuntimeError("Agnes selesai tetapi URL video tidak valid.")
         raw_path = workdir / f"agnes-raw-{index+1}.mp4"
@@ -156,6 +158,7 @@ def render_agnes_video(plan: dict, durations: list[float], workdir: Path) -> Pat
     subprocess.run([
         "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
         "-f", "concat", "-safe", "0", "-i", concat_list.as_posix(),
+        "-vf", "tpad=stop_mode=clone:stop_duration=2,setsar=1",
         "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "24",
         "-pix_fmt", "yuv420p", "-movflags", "+faststart", output.as_posix(),
     ], check=True, timeout=600)
