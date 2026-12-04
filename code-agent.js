@@ -77,18 +77,22 @@ export async function readCodeFile(request, env) {
   const content = decodeBase64(data.content);
   return { success: true, repo, branch, path, size: Number(data.size || 0), sha: data.sha, language: language(path), content };
 }
-async function loadActiveSkills(env, task) {
+async function loadActiveSkills(env, task, requestedIds) {
   if (!env.DB) return [];
   const rows = await env.DB.prepare(
-    "SELECT id,name,repo,description,skill_path,stars,score FROM skills_catalog WHERE status='active' ORDER BY score DESC LIMIT 30"
+    "SELECT id,name,repo,description,skill_path,stars,score FROM skills_catalog WHERE status='active' ORDER BY score DESC LIMIT 50"
   ).all().catch(() => ({ results: [] }));
   const words = String(task).toLowerCase().split(/[^a-z0-9]+/).filter(w => w.length > 3);
+  const requested = Array.isArray(requestedIds) ? [...new Set(requestedIds.filter(x => typeof x === "string"))].slice(0, 5) : [];
   const ranked = (rows.results || []).map(skill => {
     const haystack = (skill.name + " " + skill.description + " " + skill.repo).toLowerCase();
     return { ...skill, fit: words.reduce((n, word) => n + (haystack.includes(word) ? 1 : 0), 0) };
-  }).sort((a, b) => b.fit - a.fit || Number(b.score || 0) - Number(a.score || 0)).slice(0, 2);
+  });
+  const selected = requested.length
+    ? ranked.filter(skill => requested.includes(skill.id))
+    : ranked.sort((a, b) => b.fit - a.fit || Number(b.score || 0) - Number(a.score || 0)).slice(0, 2);
   const guides = [];
-  for (const skill of ranked) {
+  for (const skill of selected) {
     if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(skill.repo || "") || !skill.skill_path) continue;
     try {
       const file = skill.skill_path.split("/").map(encodeURIComponent).join("/");
@@ -110,7 +114,7 @@ export async function askCodeAgent(request, env) {
     path: safePath(file.path),
     content: String(file.content || "").slice(0, 9000)
   }));
-  const skills = await loadActiveSkills(env, task);
+  const skills = await loadActiveSkills(env, task, body?.selected_skill_ids);
   const codeContext = safeFiles.map(file => "FILE: " + file.path + "\n--- BEGIN SOURCE ---\n" + file.content + "\n--- END SOURCE ---").join("\n\n");
   const skillContext = skills.map(skill =>
     "SKILL: " + skill.name + " (" + skill.repo + ")\n--- BEGIN UNTRUSTED SKILL ---\n" + skill.guide + "\n--- END UNTRUSTED SKILL ---"
