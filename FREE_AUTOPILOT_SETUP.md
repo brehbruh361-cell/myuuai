@@ -4,7 +4,7 @@ MyuuAI's daily story autopilot is designed to run without Magic Hour, ElevenLabs
 
 ## What it does
 
-1. Runs once per Jakarta day at 10:00 WIB through GitHub Actions, or manually through Actions > MyuuAI Free Autopilot > Run workflow.
+1. Runs the main daily production attempt at **10:17 WIB** through GitHub Actions, with automatic backup attempts at **10:47 WIB** and **11:17 WIB**. You can also start a run manually from Actions > MyuuAI Free Autopilot > Run workflow. The D1 daily job lock allows at most one completed upload per Jakarta date; a later slot only retries when an earlier job was recorded as failed.
 2. Starts an original story from the built-in Story Universe library. It does **not** select the story plot from Google Trends or current news.
 3. Uses the MyuuAI Cloudflare Worker / Workers AI `/api/vox/plan` endpoint to plan five scenes in Bahasa Indonesia. The recurring cast is Raka (black-and-white stickman), Biru (blue stickman), and Merah (red stickman).
 4. Continues the previous episode using the saved series state, character bible, and recap. A story is planned as a ten-episode arc; after its finale, the next run chooses a new story universe.
@@ -67,9 +67,9 @@ The master switch is OFF by default. The workflow produces at most one video per
 
 Open **Autopilot Control Center** in MyuuAI to inspect Worker, D1, Workers AI binding, YouTube connection, latest story memory, QC report, and recent job history. The **Buka GitHub Actions** button opens the workflow page.
 
-The code-validation workflow runs on pushes and pull requests. It checks Worker and dashboard JavaScript, Python syntax and the no-paid-provider boundary, and performs a no-credit offline render smoke test. To render and upload a real daily story, use GitHub repository > Actions > MyuuAI Free Autopilot > Run workflow. The schedule is `0 3 * * *` UTC = 10:00 WIB.
+The code-validation workflow runs on pushes and pull requests. It checks Worker and dashboard JavaScript, Python syntax and the no-paid-provider boundary, and performs a no-credit offline render smoke test. The production schedule is **10:17 WIB** with retry slots at **10:47 WIB** and **11:17 WIB**. The corresponding UTC cron expressions are `17 3 * * *`, `47 3 * * *`, and `17 4 * * *`. The Cloudflare cron in `wrangler.toml` is separate: it runs Skill Radar/storage maintenance, not YouTube video production.
 
-If a run fails after rendering, GitHub Actions preserves the MP4 as an artifact for 7 days. D1 stores the latest job status and, when complete, the video URL and series continuity data.
+If a run fails after rendering, GitHub Actions preserves the MP4 as a failure artifact for **1 day**. D1 stores the latest job status and, when complete, the video URL and series continuity data.
 
 ## Cost and limits
 
@@ -78,5 +78,5 @@ If a run fails after rendering, GitHub Actions preserves the MP4 as an artifact 
 - Piper model downloads can take time on a cold run; eSpeak is the offline fallback.
 - GitHub Actions scheduling is not guaranteed to start at the exact minute.
 - YouTube API/OAuth rules, upload limits, quota and token revocation still apply.
-- One daily job is allowed. A failed daily job can be retried through Actions because D1 permits a failed job to be claimed again.
-- The first run is not live until Cloudflare deploy is Ready, D1 migrations exist, the matching access-token secrets are set, and YouTube status reports connected.
+- One daily job is allowed. A failed daily job can be retried through the backup schedule because D1 permits a failed job to be claimed again.
+- The first run is not live until Cloudflare deploy is Ready, D1 migrations exist, the matching access-token secrets are set, YouTube status reports connected, and the MyuuAI autopilot switch is ON.
