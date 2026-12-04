@@ -2710,7 +2710,7 @@ resumePendingJobs();
    setStatus("3/8 Membuat voice-over utama dengan Gemini TTS...");
    let voiceBlob=null;
    try{
-    const geminiVoice=await backend("/api/voice/gemini",{text:plan.narration,voice:"Fenrir"});
+    const geminiVoice=await backend("/api/voice/gemini",{text:plan.narration,voice:"Fenrir",language:byId("voxLanguage").value});
     if(!geminiVoice.blob)throw new Error("Gemini TTS tidak mengirim audio.");
     voiceBlob=geminiVoice.blob;
     byId("voxPluginStatus").textContent+=" Gemini TTS berhasil dipakai.";
@@ -2743,7 +2743,7 @@ resumePendingJobs();
     throw new Error("Timestamp kata tidak mencakup cukup banyak durasi audio. Render dihentikan agar subtitle tidak meleset.");
    }
    const durations=getClipDurations(plan,targetDuration);
-   setStatus("5/8 Menghitung kredit Text-to-Video sebelum membuat klip...");
+   setStatus("5/8 Menentukan durasi klip video dan memeriksa batas generator gratis...");
    const model=byId("voxVideoModel").value||"ltx-2.5";
    const usingAgnes=model==="agnes-video-2.5-flash";
    if(usingAgnes){
