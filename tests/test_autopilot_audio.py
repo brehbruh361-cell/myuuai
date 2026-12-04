@@ -13,7 +13,26 @@ class AutopilotAudioTests(unittest.TestCase):
         status = autopilot.generator_health_check()
         self.assertTrue(status["ffmpeg"])
         self.assertTrue(status["ffprobe"])
-        self.assertTrue(status["piper"] or status["espeak"])
+        self.assertTrue(status["edge_neural_tts"] or status["piper"] or status["espeak"])
+
+    def test_subtitle_wrap_is_kept_inside_vertical_safe_width(self):
+        text = "Raka berlari mengejar kereta misterius ketika lampu stasiun mulai padam satu demi satu"
+        wrapped = autopilot._subtitle_wrap(text, max_width=620)
+        lines = wrapped.split(r"\\N")
+        self.assertLessEqual(len(lines), 2)
+        subtitle_font = autopilot.font(42, True)
+        self.assertTrue(all(subtitle_font.getlength(line) <= 620 for line in lines))
+
+    def test_offline_fallback_story_has_eight_scenes_and_long_narration(self):
+        series = {
+            "title": "Misteri Stasiun Terakhir",
+            "plot_key": "midnight_station",
+            "max_episodes": 10,
+            "recap": "Awal cerita.",
+        }
+        plan = autopilot.fallback_story_plan(series, 1)
+        self.assertEqual(len(plan["beats"]), 8)
+        self.assertGreaterEqual(len(plan["narration"].split()), 120)
 
     def test_sound_director_writes_valid_non_silent_wav(self):
         plan = {
