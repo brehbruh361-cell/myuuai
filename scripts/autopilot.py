@@ -560,49 +560,65 @@ def ass_time(seconds: float) -> str:
     return f"{h}:{m:02d}:{s:02d}.{cs:02d}"
 
 
-def _subtitle_wrap(text: str, max_width: int = 620) -> str:
-    """Fit each subtitle cue into at most two lines inside the vertical safe area."""
+def _subtitle_layout(text: str, max_width: int = 620) -> tuple[str, int]:
+    """Return ASS line breaks and the exact font size used for on-screen rendering."""
     clean = re.sub(r"\s+", " ", str(text or "")).strip()
     clean = clean.replace("\\", "").replace("{", "").replace("}", "")
     if not clean:
-        return ""
+        return "", 42
     words = clean.split()
-    for size in (42, 40, 38, 36, 34, 32):
+
+    def wrap_at(size: int, max_lines: int):
         f = font(size, True)
-        lines = []
+        lines: list[str] = []
         current = ""
-        fits = True
         for word in words:
-            candidate = (current + " " + word).strip()
-            if f.getlength(candidate) <= max_width:
-                current = candidate
-            elif not current:
-                fits = False
-                break
-            else:
-                lines.append(current)
-                current = word
-                if f.getlength(current) > max_width:
-                    fits = False
-                    break
+            # Break a single unusually long word into measured chunks.
+            pieces = []
+            piece = ""
+            for char in word:
+                test_piece = piece + char
+                if f.getlength(test_piece) <= max_width or not piece:
+                    piece = test_piece
+                else:
+                    pieces.append(piece)
+                    piece = char
+            if piece:
+                pieces.append(piece)
+            for part in pieces:
+                candidate = (current + " " + part).strip()
+                if f.getlength(candidate) <= max_width:
+                    current = candidate
+                else:
+                    if current:
+                        lines.append(current)
+                    current = part
+                if len(lines) > max_lines:
+                    return None
         if current:
             lines.append(current)
-        if fits and len(lines) <= 2:
-            return r"\N".join(lines)
-    # Extremely long words are shortened only as a last resort, never allowed off-screen.
-    f = font(30, True)
-    lines = []
-    current = ""
-    for word in words:
-        candidate = (current + " " + word).strip()
-        if f.getlength(candidate) <= max_width:
-            current = candidate
-        elif current:
-            lines.append(current)
-            current = word
-    if current:
-        lines.append(current)
-    return r"\N".join(lines[:2])
+        if len(lines) <= max_lines and all(f.getlength(line) <= max_width for line in lines):
+            return lines
+        return None
+
+    # Prefer large two-line captions; shrink only when needed. Three lines are
+    # allowed only at smaller sizes, with a safe bottom margin in the ASS style.
+    for size in (42, 40, 38, 36, 34, 32, 30, 28, 26, 24):
+        lines = wrap_at(size, 2)
+        if lines:
+            return r"\N".join(lines), size
+    for size in (22, 20, 18):
+        lines = wrap_at(size, 3)
+        if lines:
+            return r"\N".join(lines), size
+    # Never emit an off-screen line, even for pathological unbroken input.
+    f = font(18, True)
+    return r"\N".join([word[:max(1, len(word)//2)] for word in words[:3]]), 18
+
+
+def _subtitle_wrap(text: str, max_width: int = 620) -> str:
+    """Compatibility helper for call sites that only need the wrapped text."""
+    return _subtitle_layout(text, max_width)[0]
 
 
 def make_ass(plan: dict, beat_durations: list[float], path: Path,
@@ -671,10 +687,12 @@ Format: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text
     for start, end, chunk in cues:
         start = max(last_end, max(0.0, start))
         end = max(start + 0.16, end)
-        wrapped = _subtitle_wrap(chunk)
+        wrapped, cue_font_size = _subtitle_layout(chunk)
         if not wrapped:
             continue
-        lines.append(f"Dialogue: 0,{ass_time(start)},{ass_time(end)},Default,,0,0,0,,{wrapped}\n")
+        lines.append(
+            f"Dialogue: 0,{ass_time(start)},{ass_time(end)},Default,,0,0,0,,{{\\fs{cue_font_size}}}{wrapped}\n"
+        )
         last_end = end
     if len(lines) == 1:
         raise RuntimeError("Subtitle QC: tidak ada teks subtitle yang dapat dirender.")
