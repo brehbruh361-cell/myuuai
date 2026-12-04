@@ -1249,12 +1249,12 @@ async function pollJob(jobType,id,onUpdate,timeoutMs){
   try{r=await backend(db.settings.routeStatus,null,{query:{type:jobType,id}});errors=0}
   catch(e){errors++;if(errors>=5)throw new Error("Gagal mengecek status job: "+e.message);onUpdate&&onUpdate("retry");continue}
   onUpdate&&onUpdate(r.status);
-  if(r.status==="complete"){if(!r.url)throw new Error("Job selesai tetapi Magic Hour tidak memberikan URL unduhan.");return r}
-  if(r.status==="error"||r.status==="canceled")throw new Error((r.error||"Job "+r.status+" di Magic Hour.")+" Kredit untuk job gagal biasanya dikembalikan otomatis.");
+  if(r.status==="complete"){if(!r.url)throw new Error("Job selesai tetapi provider tidak memberikan URL unduhan.");return r}
+  if(r.status==="error"||r.status==="canceled")throw new Error((r.error||"Job video "+r.status+".")+" Provider tidak mengembalikan klip.");
  }
  throw new Error("Waktu tunggu habis. Job mungkin masih diproses – cek lagi dari Project Gallery.");
 }
-const STATUS_TEXT={queued:"Dalam antrean Magic Hour...",rendering:"Sedang dirender...",draft:"Menyiapkan job...",retry:"Koneksi terputus, mencoba lagi..."};
+const STATUS_TEXT={queued:"Dalam antrean Agnes...",rendering:"Sedang dirender...",draft:"Menyiapkan job...",retry:"Koneksi terputus, mencoba lagi...",processing:"Video sedang diproses..."};
 function setBusy(target,msg){
  const box=$(target);box.classList.remove("error");box.replaceChildren(el("div",{class:"spinner","aria-hidden":"true"}),el("div",{text:msg}));
 }
@@ -2534,18 +2534,20 @@ resumePendingJobs();
   const total=Math.ceil(totalDuration);
   const weights=(plan.beats||[]).map(b=>Math.max(1,Number(b.duration_seconds)||1));
   if(weights.length!==8||total<8||total>96)throw new Error("Mesin video gratis Agnes mendukung maksimum 96 detik untuk 8 klip. Pilih durasi 90 detik atau kurang.");
-  const sum=weights.reduce((a,b)=>a+b,0);
+  const sum=weights.reduce((x,y)=>x+y,0);
   const raw=weights.map(w=>total*w/sum);
-  const durations=raw.map(x=>Math.max(4,Math.floor(x)));
-  let diff=total-durations.reduce((a,b)=>a+b,0);
-  const order=raw.map((x,i)=>({i,remainder:x-Math.floor(x)})).sort((a,b)=>b.remainder-a.remainder);
-  for(let k=0;diff>0;k++,diff--)durations[order[k%order.length].i]++;
-  while(diff<0){
-   const idx=durations.map((v,i)=>({v,i})).sort((a,b)=>b.v-a.v).find(x=>x.v>1)?.i;
-   if(idx===undefined)break; // 8 klip minimum 4 dtk; render memotong ekor klip terakhir sesuai audio.
-   durations[idx]--;diff++;
+  const durations=raw.map(x=>Math.min(12,Math.max(4,Math.floor(x))));
+  let planned=durations.reduce((x,y)=>x+y,0);
+  while(planned<total){
+   const candidates=durations.map((v,i)=>({i,v,ratio:v/weights[i]})).filter(x=>x.v<12).sort((x,y)=>x.ratio-y.ratio);
+   if(!candidates.length)break;
+   durations[candidates[0].i]++;planned++;
   }
-  if(durations.some(x=>x>60))throw new Error("Satu adegan melebihi batas durasi LTX 2.5 (60 detik).");
+  while(planned>total){
+   const candidates=durations.map((v,i)=>({i,v,over:v-raw[i]})).filter(x=>x.v>4).sort((x,y)=>y.over-x.over);
+   if(!candidates.length)break;
+   durations[candidates[0].i]--;planned--;
+  }
   return durations;
  }
  async function renderVox(plan,assets,voiceBlob,musicBlob,audioCtx,wordTimings,clipDurations){
@@ -2742,10 +2744,10 @@ resumePendingJobs();
    const recognizedText=String(aligned.text||wordTimings.map(w=>w.text).join(" "));
    const alignmentScore=captionAlignmentScore(plan.narration,recognizedText);
    if(wordTimings.length<Math.max(3,Math.floor(expectedWords*0.75))){
-    throw new Error("Timestamp subtitle dari Gemini terlalu sedikit ("+wordTimings.length+"/"+expectedWords+" kata). Video dihentikan supaya subtitle tidak meleset.");
+    throw new Error("Timestamp subtitle dari Groq Whisper terlalu sedikit ("+wordTimings.length+"/"+expectedWords+" kata). Video dihentikan supaya subtitle tidak meleset.");
    }
    if(alignmentScore<0.78){
-    throw new Error("Hasil dengar Gemini berbeda terlalu jauh dari naskah (kecocokan "+Math.round(alignmentScore*100)+"%). Audio/subtitle harus diperiksa; kredit video belum dipakai.");
+    throw new Error("Hasil dengar Groq Whisper berbeda terlalu jauh dari naskah (kecocokan "+Math.round(alignmentScore*100)+"%). Audio/subtitle harus diperiksa; job video belum dikirim.");
    }
    if(wordTimings[0].start>1.5||Number(wordTimings[wordTimings.length-1].end)<targetDuration*0.72){
     throw new Error("Timestamp kata tidak mencakup cukup banyak durasi audio. Render dihentikan agar subtitle tidak meleset.");
@@ -2755,7 +2757,7 @@ resumePendingJobs();
    const model=byId("voxVideoModel").value||"ltx-2.5";
    const usingAgnes=model==="agnes-video-2.5-flash";
    if(usingAgnes){
-    if(durations.some(x=>x<4||x>12))throw new Error("Agnes Video Flash menerima klip 4–12 detik. Durasi adegan saat ini di luar batas; pilih Magic Hour atau ubah durasi cerita.");
+    if(durations.some(x=>x<4||x>12))throw new Error("Agnes Video Flash menerima klip 4–12 detik. Atur durasi maksimal 90 detik; tidak ada fallback berbayar.");
     const total=durations.reduce((a,b)=>a+b,0);
     const ok=confirm("PROVIDER: AGNES VIDEO 2.5 FLASH\n8 klip video AI • 720P • 9:16 • "+total+" detik total.\n\nProvider menampilkan promosi/kuota gratis pada periode tertentu, tetapi ketersediaan dan batas gratis dapat berubah. Pastikan kuota akun Agnes tersedia sebelum lanjut. MyuuAI tidak dapat menjamin biaya $0.\n\nLanjutkan mengirim job?");
     if(!ok)throw new Error("Produksi Agnes dibatalkan sebelum job dibuat.");
@@ -2787,7 +2789,7 @@ resumePendingJobs();
     vf.append("mode","text");vf.append("prompt",prompt);vf.append("model",model);
     vf.append("resolution","480p");vf.append("duration",String(seconds));
     vf.append("aspect_ratio","9:16");vf.append("audio","false");
-    const video=await createMedia(db.settings.routeVideo,vf,usingAgnes?"agnes-video":"video","video",(usingAgnes?"Agnes":"Magic Hour")+" AI Text-to-Video scene "+(i+1),prompt,setStatus);
+    const video=await createMedia(db.settings.routeVideo,vf,"agnes-video","video","Agnes Free AI Text-to-Video scene "+(i+1),prompt,setStatus);
     const asset=await loadVideo(video.blob);
     assets.push(asset);
     const motion=await verifyVideoMotion(asset,i);
