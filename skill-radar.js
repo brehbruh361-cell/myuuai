@@ -99,7 +99,7 @@ function validateLocalSkillPath(value) {
   const path = String(value || "").replace(/\\/g, "/");
   if (!path || path.length > 220 || path.startsWith("/") || /^[A-Za-z]:/.test(path) ||
       path.split("/").some(part => !part || part === "." || part === "..") ||
-      path.includes("\\0") || !LOCAL_SKILL_EXTENSIONS.test(path)) {
+      path.includes("\0") || !LOCAL_SKILL_EXTENSIONS.test(path)) {
     throw new Error("Path file skill tidak aman atau jenis filenya tidak didukung: " + path.slice(0,80));
   }
   return path;
@@ -122,7 +122,7 @@ export async function importZipSkill(request, env) {
     seen.add(path.toLowerCase());
     const content = String(item?.content || "");
     const bytes = new TextEncoder().encode(content).byteLength;
-    if (!content.trim() || content.includes("\\0") || bytes > 98304) throw new HttpError(400,"File kosong, terlalu besar, atau bukan teks yang aman: " + path);
+    if (!content.trim() || content.includes("\0") || bytes > 98304) throw new HttpError(400,"File kosong, terlalu besar, atau bukan teks yang aman: " + path);
     totalBytes += bytes;
     if (totalBytes > 512 * 1024) throw new HttpError(413,"Total konten skill lebih besar dari 512 KB.");
     files.push({path,content,bytes});
@@ -133,8 +133,8 @@ export async function importZipSkill(request, env) {
     files.filter(file => /(^|\/)skill\.md$/i.test(file.path)).sort((a,b)=>a.path.split("/").length-b.path.split("/").length)[0];
   if (!skillFile) throw new HttpError(400,"File SKILL.md tidak ditemukan di dalam ZIP.");
   const skillText = skillFile.content.slice(0, 12000);
-  const frontName = skillText.match(/^---\\s*\\n[\\s\\S]*?^name:\\s*["']?([^\\n"'#]+)["']?/m)?.[1]?.trim();
-  const frontDescription = skillText.match(/^---\\s*\\n[\\s\\S]*?^description:\\s*["']?([^\\n"'#]+)["']?/m)?.[1]?.trim();
+  const frontName = skillText.match(/^---\s*\n[\s\S]*?^name:\s*["']?([^\n"'#]+)["']?/m)?.[1]?.trim();
+  const frontDescription = skillText.match(/^---\s*\n[\s\S]*?^description:\s*["']?([^\n"'#]+)["']?/m)?.[1]?.trim();
   const name = String(body.name || frontName || skillFile.path.split("/").slice(-2,-1)[0] || "Imported Skill").trim().slice(0,80);
   const description = String(body.description || frontDescription || "Skill diimpor dari ZIP penyimpanan lokal.").trim().slice(0,500);
   if (!name) throw new HttpError(400,"Nama skill tidak valid.");
