@@ -25,13 +25,15 @@ The GitHub Actions secret `MYUUAI_ACCESS_TOKEN` must match `APP_ACCESS_TOKEN`. T
 
 ## Current free-first pipeline
 
-The daily production path is implemented in:
-- `.github/workflows/autopilot.yml`: GitHub Actions primary schedule at 03:17 UTC / 10:17 WIB, with retries at 03:47 UTC / 10:47 WIB and 04:17 UTC / 11:17 WIB, plus manual dispatch.
-- `scripts/autopilot.py`: selects one of five original story universes (not Google Trends), continues a ten-episode arc with a stable Raka/Biru/Merah character bible, uses an offline fallback story plan when AI planning fails, creates Indonesian offline TTS with Piper/eSpeak fallback, draws stickman scene keyframes with Pillow, adds camera pan/zoom based on the storyboard, burns in approximate word-group captions, runs a local Quality Inspector, uploads to YouTube, and records the result plus episode state in D1.
-- `worker.js`: exposes the protected autopilot settings, claim/finish job routes, Workers AI content planning, and health status.
-- `index.html` + `myuuai-control-center.js`: dashboard and Autopilot Control Center with health, history, story memory, and QC status.
+The production media path and setup details are maintained in [MEDIA_PIPELINE.md](MEDIA_PIPELINE.md). In summary:
+- `.github/workflows/autopilot.yml`: GitHub Actions daily schedule at 10:17 WIB, backup slots at 10:47 and 11:17 WIB, plus manual dispatch.
+- `scripts/autopilot.py`: original serial stickman story selection, 8-scene storyboard, Edge Neural Indonesian TTS (`id-ID-ArdiNeural`) with Piper/eSpeak fallback, word-timed safe subtitles, QC, YouTube upload, and episode continuity.
+- `scripts/animation_engine.py`: actual frame-by-frame 2D stickman animation at 12 fps and 720×1280, including moving limbs, gestures, expressions, character bob, particles and moving foreground effects. It is no longer a still-scene slideshow with only camera zoom.
+- `scripts/agnes_video.py`: optional Agnes Video 2.5 Flash AI video model connector. It is disabled by default and only activates when `AGNES_VIDEO_ENABLED=1` plus the `AGNES_API_KEY` secret are configured. The model currently has a limited-time $0 promotional price; it is not guaranteed to stay free. The paid Agnes Video 2.5 model is never selected.
+- `worker.js`: eight-scene Workers AI planning endpoint with local eight-scene fallback when planning fails.
+- `index.html` + `myuuai-control-center.js`: updated dashboard and health labels for the current pipeline.
 
-The workflow does **not** call Magic Hour, ElevenLabs, or paid video-generation endpoints. Cloudflare Workers AI still has limited usage allowances. The output is a 2D stickman motion-graphics story with camera movement, not fully rigged character animation or a diffusion-generated cinematic text-to-video render.
+The default path does not call Magic Hour or ElevenLabs. Edge Neural TTS uses a community client and can be throttled or changed upstream; Piper and eSpeak remain offline fallback voices. The optional Agnes API is not called unless explicitly enabled.
 
 ## Safety and current limitations
 
