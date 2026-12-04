@@ -1,5 +1,5 @@
 import { handleYouTube } from "./youtube-oauth.js";
-import { scanSkills, listSkills, setSkillStatus, chooseSkills, addSkillFromRepo, importZipSkill, HttpError as SkillHttpError } from "./skill-radar.js";
+import { scanSkills, listSkills, setSkillStatus, chooseSkills, addSkillFromRepo, importZipSkill, readLocalSkillPackage, HttpError as SkillHttpError } from "./skill-radar.js";
 import { loadSkillGuide } from "./skill-store.js";
 import { getCodeTree, readCodeFile, askCodeAgent } from "./code-agent.js";
 import { listMcpPlugins, addMcpPlugin, refreshMcpPlugin, setMcpToolPolicy, executeMcpTool, removeMcpPlugin, runMcpWorkflow } from "./mcp-plugins.js";
@@ -808,6 +808,7 @@ export default {
       if (post && path === "/api/skills/scan") return json(await scanSkills(env), 200, cors);
       if (post && path === "/api/skills/add") return json(await addSkillFromRepo(request, env), 200, cors);
       if (post && path === "/api/skills/import-zip") return json(await importZipSkill(request, env), 200, cors);
+      if (!post && path === "/api/skills/local") return json(await readLocalSkillPackage(request, env), 200, cors);
       if (post && path === "/api/skills/status") { try { return json(await setSkillStatus(request, env), 200, cors); } catch (e) { if (e instanceof SkillHttpError) throw new HttpError(e.status, e.message); throw e; } }
       if (post && path === "/api/skills/select") return json(await chooseSkills(request, env), 200, cors);
       if (!post && path === "/api/plugins") return json(await listMcpPlugins(env), 200, cors);
