@@ -803,6 +803,7 @@ details.final-prompt pre{white-space:pre-wrap;background:#0d0c1d;border:1px soli
   <h3>Rencana Adegan</h3>
   <p class="notice" id="voxSelectedSkills">Skill aktif akan dipilih otomatis dari Skill Library berdasarkan brief.</p>
   <p class="notice" id="voxPluginStatus">Plugin MCP akan dipanggil sesuai izin Manual yang lu aktifkan.</p>
+  <pre id="voxPluginOutput" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:220px;overflow:auto;background:#0d0b1c;border:1px solid var(--line);border-radius:10px;padding:10px;color:var(--white)">Output plugin MCP akan muncul di sini.</pre>
   <pre id="voxPlanPreview" style="white-space:pre-wrap;overflow-wrap:anywhere;background:#0d0b1c;border:1px solid var(--line);border-radius:10px;padding:12px;min-height:100px;color:var(--white)">Storyboard akan muncul setelah AI menyusun rencana.</pre>
  </div>
  <div class="panel">
@@ -2605,8 +2606,10 @@ resumePendingJobs();
     });
     const ran=(pluginWorkflow.executed||[]).map(x=>x.plugin+": "+x.tool_name);
     byId("voxPluginStatus").textContent=ran.length?"Plugin Manual dijalankan: "+ran.join(", "):"Tidak ada tool Manual yang dipilih/diizinkan; memakai generator bawaan MyuuAI.";
+    byId("voxPluginOutput").textContent=JSON.stringify({executed:pluginWorkflow.executed||[],skipped:pluginWorkflow.skipped||[]},null,2).slice(0,12000);
    }catch(pluginError){
     byId("voxPluginStatus").textContent="Plugin workflow tidak tersedia; lanjut dengan generator bawaan: "+pluginError.message;
+    byId("voxPluginOutput").textContent=pluginError.message;
    }
    setStatus("3/7 Membuat 8 keyframe animasi...");
 
