@@ -21,6 +21,11 @@ jobs:
         run: |
           node --check worker.js
           node --check mcp-plugins.js
+          grep -Fq 'runMcpWorkflow' worker.js
+          grep -Fq '/api/plugins/workflow' worker.js
+          grep -Fq '/api/voice/gemini' worker.js
+          grep -Fq 'MCP AUTO:' scripts/autopilot.py
+          grep -Fq 'loadMcpPlugins' index.html
           node --check code-agent.js
           node --check skill-radar.js
           node --check youtube-oauth.js
