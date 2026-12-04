@@ -793,7 +793,7 @@ details.final-prompt pre{white-space:pre-wrap;background:#0d0c1d;border:1px soli
   <div class="field"><label for="voxCharacter">Karakter suara</label><select id="voxCharacter"><option value="">Suara default laki-laki</option></select></div>
   <div class="field"><label for="voxVoiceSelect">Pilih suara Magic Hour</label><div class="grid2"><select id="voxVoiceSelect"><option value="">Memuat daftar suara...</option></select><button class="btn secondary" type="button" id="voxLoadVoices">Muat suara</button></div><input id="voxVoiceId" placeholder="Voice ID terpilih" readonly><div class="hint" id="voxVoiceHint">Daftar suara diambil otomatis dari akun Magic Hour yang terhubung ke Worker.</div></div>
   <div class="field"><label for="voxStyle">Gaya visual</label><input id="voxStyle" value="Professional 2D flat-vector explainer animation, clean bold outlines, expressive cartoon presenter, pastel mint cream sky-blue and soft coral palette, layered parallax backgrounds, fluid object and character motion, polished educational animation"></div>
-  <div class="field"><label for="voxVideoModel">Mesin pembuat video</label><select id="voxVideoModel"><option value="ltx-2.5">LTX 2.5 — Text-to-Video nyata (480p)</option></select><div class="hint">Membuat 8 klip video AI langsung dari prompt adegan. Tidak membuat gambar keyframe dan tidak memakai slideshow sebagai fallback.</div></div>
+  <div class="field"><label for="voxVideoModel">Mesin pembuat video</label><select id="voxVideoModel"><option value="ltx-2.5">Magic Hour · LTX 2.5 (berbayar/kredit)</option><option value="agnes-video-2.5-flash">Agnes Video 2.5 Flash (kuota/promosi gratis jika tersedia)</option></select><div class="hint">Pilih mesin video sebelum produksi. Agnes perlu Secret AGNES_API_KEY di Worker; kuota/promosi gratis dapat berubah. Magic Hour memakai kredit. Keduanya menghasilkan video AI asli, bukan slideshow.</div></div>
   <label class="checkline"><input type="checkbox" id="voxMusic"> Buat musik latar AI (opsional, dapat memakai kredit tambahan)</label>
   <div class="notice warn">Setiap adegan dibuat sebagai video bergerak lewat Text-to-Video. Perkiraan kredit video ditampilkan sebelum job dikirim. Akses dan batas durasi bergantung paket serta saldo akun; estimasi bukan jaminan job dapat dibuat. Subtitle karaoke diselaraskan dari timestamp per kata pada audio hasil TTS.</div>
   <button class="btn primary" id="voxGenerate">✦ Generate Video AI</button>
@@ -2759,11 +2759,19 @@ resumePendingJobs();
    const durations=getClipDurations(plan,targetDuration);
    setStatus("5/8 Menghitung kredit Text-to-Video sebelum membuat klip...");
    const model=byId("voxVideoModel").value||"ltx-2.5";
-   const estimate=await backend("/api/video/estimate",{model:model,resolution:"480p",durations:durations});
-   const creditText=Number(estimate.estimated_credits).toLocaleString("id-ID");
-   const detail=(estimate.clips||[]).map((x,i)=>(i+1)+": "+x.seconds+" dtk / "+Number(x.estimated_credits).toLocaleString("id-ID")+" kredit").join("\n");
-   const confirmText="PERKIRAAN BIAYA VIDEO AI\nModel: "+model+" (Text-to-Video 480p)\nTotal klip: 8 adegan / "+estimate.total_seconds+" detik\nEstimasi: "+creditText+" kredit\n\nRincian:\n"+detail+"\n\nEstimasi tidak memotong kredit dan tidak memeriksa saldo/paket. Job video akan memakai kredit saat dikirim. Lanjutkan?";
-   if(!confirm(confirmText))throw new Error("Produksi video dibatalkan sebelum klip AI dibuat. Tidak ada kredit video yang dipakai.");
+   const usingAgnes=model==="agnes-video-2.5-flash";
+   if(usingAgnes){
+    if(durations.some(x=>x<4||x>12))throw new Error("Agnes Video Flash menerima klip 4–12 detik. Durasi adegan saat ini di luar batas; pilih Magic Hour atau ubah durasi cerita.");
+    const total=durations.reduce((a,b)=>a+b,0);
+    const ok=confirm("PROVIDER: AGNES VIDEO 2.5 FLASH\n8 klip video AI • 720P • 9:16 • "+total+" detik total.\n\nProvider menampilkan promosi/kuota gratis pada periode tertentu, tetapi ketersediaan dan batas gratis dapat berubah. Pastikan kuota akun Agnes tersedia sebelum lanjut. MyuuAI tidak dapat menjamin biaya $0.\n\nLanjutkan mengirim job?");
+    if(!ok)throw new Error("Produksi Agnes dibatalkan sebelum job dibuat.");
+   }else{
+    const estimate=await backend("/api/video/estimate",{model:model,resolution:"480p",durations:durations});
+    const creditText=Number(estimate.estimated_credits).toLocaleString("id-ID");
+    const detail=(estimate.clips||[]).map((x,i)=>(i+1)+": "+x.seconds+" dtk / "+Number(x.estimated_credits).toLocaleString("id-ID")+" kredit").join("\n");
+    const confirmText="PERKIRAAN BIAYA VIDEO AI\nModel: "+model+" (Text-to-Video 480p)\nTotal klip: 8 adegan / "+estimate.total_seconds+" detik\nEstimasi: "+creditText+" kredit\n\nRincian:\n"+detail+"\n\nEstimasi tidak memotong kredit dan tidak memeriksa saldo/paket. Job video akan memakai kredit saat dikirim. Lanjutkan?";
+    if(!confirm(confirmText))throw new Error("Produksi video dibatalkan sebelum klip AI dibuat. Tidak ada kredit video yang dipakai.");
+   }
    setStatus("6/8 Membuat 8 VIDEO AI langsung dari prompt, tanpa gambar keyframe...");
    const visualStyle=byId("voxStyle").value.trim();
    const continuity=byId("voxCharacterBible").value.trim()||"Use one recurring simple friendly 2D vector presenter with a round face, short dark hair, mint shirt, dot eyes and the same proportions in every shot. Keep the same outline thickness and pastel palette.";
@@ -2785,7 +2793,7 @@ resumePendingJobs();
     vf.append("mode","text");vf.append("prompt",prompt);vf.append("model",model);
     vf.append("resolution","480p");vf.append("duration",String(seconds));
     vf.append("aspect_ratio","9:16");vf.append("audio","false");
-    const video=await createMedia(db.settings.routeVideo,vf,"video","video","AI Text-to-Video scene "+(i+1),prompt,setStatus);
+    const video=await createMedia(db.settings.routeVideo,vf,usingAgnes?"agnes-video":"video","video",(usingAgnes?"Agnes":"Magic Hour")+" AI Text-to-Video scene "+(i+1),prompt,setStatus);
     const asset=await loadVideo(video.blob);
     assets.push(asset);
     const motion=await verifyVideoMotion(asset,i);
