@@ -318,8 +318,8 @@ async function generateGeminiTts(request, env, cors) {
   let bytes;
   try { bytes = Uint8Array.from(atob(audio), ch => ch.charCodeAt(0)); }
   catch { throw new HttpError(502, "Data audio Gemini tidak valid."); }
-  // Gemini 2.5 Flash TTS normally returns a complete 24 kHz mono WAV.
-  // Preserve it unchanged; wrap raw PCM only if the response is explicitly audio/L16.
+  // Gemini TTS may return raw 24 kHz mono PCM. Preserve a WAV response; otherwise
+  // wrap only explicitly identified PCM/L16 bytes with a correct WAV header.
   if (bytes.length >= 44 && String.fromCharCode(...bytes.slice(0, 4)) === "RIFF") {
     return new Response(bytes, {
       status: 200,
