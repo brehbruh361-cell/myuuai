@@ -438,41 +438,55 @@ def ensure_piper(workdir: Path) -> tuple[str, Path]:
 
 
 def synthesize_voice(narration: str, workdir: Path) -> Path:
-    """Natural online Neural TTS first; Piper/eSpeak remain offline fallbacks."""
-    voice_name = os.getenv("MYUUAI_TTS_VOICE", "id-ID-ArdiNeural").strip()
-    rate = os.getenv("MYUUAI_TTS_RATE", "+5%").strip()
-    edge_audio = workdir / "narration-edge.mp3"
-    edge_meta = workdir / "narration-edge.jsonl"
+    """Prefer Indonesian Edge Neural voices; keep a real offline fallback."""
+    requested = os.getenv("MYUUAI_TTS_VOICE", "id-ID-ArdiNeural").strip()
+    voices = list(dict.fromkeys([requested, "id-ID-ArdiNeural", "id-ID-GadisNeural"]))
+    rate = os.getenv("MYUUAI_TTS_RATE", "+8%").strip()
+    pitch = os.getenv("MYUUAI_TTS_PITCH", "+1Hz").strip()
 
     if os.getenv("MYUUAI_FORCE_LOCAL_TTS", "0") != "1":
         try:
             import edge_tts
-            communicate = edge_tts.Communicate(
-                narration, voice_name, rate=rate, volume="+0%", pitch="+0Hz",
-                boundary="WordBoundary", max_retries=2, retry_delay=1.0,
-            )
-            communicate.save_sync(edge_audio.as_posix(), edge_meta.as_posix())
-            if edge_audio.exists() and edge_audio.stat().st_size > 10000:
-                metadata_count = 0
-                if edge_meta.exists():
-                    for line in edge_meta.read_text(encoding="utf-8").splitlines():
-                        try:
-                            if json.loads(line).get("type") == "WordBoundary":
-                                metadata_count += 1
-                        except (ValueError, AttributeError):
-                            continue
-                if probe_duration(edge_audio) >= 5:
+            for voice_name in voices:
+                edge_audio = workdir / ("narration-edge-" + voice_name.lower().replace("-", "_") + ".mp3")
+                edge_meta = workdir / ("narration-edge-" + voice_name.lower().replace("-", "_") + ".jsonl")
+                try:
+                    communicate = edge_tts.Communicate(
+                        narration, voice_name, rate=rate, volume="+0%", pitch=pitch,
+                        boundary="WordBoundary", max_retries=3, retry_delay=1.5,
+                    )
+                    communicate.save_sync(edge_audio.as_posix(), edge_meta.as_posix())
+                    if not edge_audio.exists() or edge_audio.stat().st_size <= 10000:
+                        raise RuntimeError("audio kosong atau terlalu kecil")
+                    duration = probe_duration(edge_audio)
+                    if duration < 8:
+                        raise RuntimeError(f"audio terlalu pendek ({duration:.1f} detik)")
+                    metadata_count = 0
+                    if edge_meta.exists():
+                        for raw in edge_meta.read_text(encoding="utf-8").splitlines():
+                            try:
+                                if json.loads(raw).get("type") == "WordBoundary":
+                                    metadata_count += 1
+                            except (ValueError, AttributeError):
+                                continue
+                    if metadata_count < max(8, len(narration.split()) // 3):
+                        raise RuntimeError(f"metadata timing kata tidak lengkap ({metadata_count})")
                     (workdir / "tts-provider.txt").write_text(
-                        f"Edge Neural TTS ({voice_name}; metadata kata={metadata_count})",
+                        f"Microsoft Edge Neural TTS ({voice_name}; {rate}; {pitch}; {metadata_count} word boundaries)",
                         encoding="utf-8",
                     )
-                    log(f"TTS PRIMARY: Edge Neural {voice_name}, durasi audio terukur; batas kata={metadata_count}.")
+                    log(f"TTS PRIMARY: Edge Neural {voice_name}; {duration:.1f} detik; {metadata_count} batas kata.")
+                    # Keep the metadata at the stable path expected by make_ass().
+                    (workdir / "narration-edge.jsonl").write_text(
+                        edge_meta.read_text(encoding="utf-8"), encoding="utf-8"
+                    )
                     return edge_audio
-            raise RuntimeError("Edge TTS mengembalikan audio kosong atau terlalu pendek.")
+                except Exception as voice_error:
+                    edge_audio.unlink(missing_ok=True)
+                    edge_meta.unlink(missing_ok=True)
+                    log(f"TTS {voice_name} gagal; mencoba suara Indonesia berikutnya: {str(voice_error)[:160]}")
         except Exception as exc:
-            edge_audio.unlink(missing_ok=True)
-            edge_meta.unlink(missing_ok=True)
-            log("Edge Neural TTS gagal; pindah ke suara offline: " + str(exc)[:220])
+            log("Edge Neural TTS tidak tersedia; memakai fallback offline: " + str(exc)[:200])
 
     piper = shutil.which("piper")
     output = workdir / "narration-fallback.wav"
@@ -480,8 +494,8 @@ def synthesize_voice(narration: str, workdir: Path) -> Path:
         try:
             model_path, _ = ensure_piper(workdir)
             result = subprocess.run(
-                [piper, "--model", model_path, "--length_scale", "0.96",
-                 "--noise_scale", "0.667", "--noise_w", "0.8",
+                [piper, "--model", model_path, "--length_scale", "0.92",
+                 "--noise_scale", "0.58", "--noise_w", "0.72",
                  "--output_file", output.as_posix()],
                 input=narration, text=True, capture_output=True, timeout=300,
             )
@@ -497,7 +511,7 @@ def synthesize_voice(narration: str, workdir: Path) -> Path:
     if espeak:
         log("TTS LAST FALLBACK: eSpeak offline Bahasa Indonesia.")
         subprocess.run(
-            [espeak, "-v", "id", "-s", "165", "-w", output.as_posix(), narration],
+            [espeak, "-v", "id", "-s", "170", "-w", output.as_posix(), narration],
             check=True, timeout=180, capture_output=True,
         )
         (workdir / "tts-provider.txt").write_text("eSpeak Indonesian emergency fallback", encoding="utf-8")
@@ -560,7 +574,7 @@ def ass_time(seconds: float) -> str:
     return f"{h}:{m:02d}:{s:02d}.{cs:02d}"
 
 
-def _subtitle_layout(text: str, max_width: int = 620) -> tuple[str, int]:
+def _subtitle_layout(text: str, max_width: int = 600) -> tuple[str, int]:
     """Return ASS line breaks and the exact font size used for on-screen rendering."""
     clean = re.sub(r"\s+", " ", str(text or "")).strip()
     clean = clean.replace("\\", "").replace("{", "").replace("}", "")
@@ -607,13 +621,37 @@ def _subtitle_layout(text: str, max_width: int = 620) -> tuple[str, int]:
         lines = wrap_at(size, 2)
         if lines:
             return r"\N".join(lines), size
-    for size in (22, 20, 18):
-        lines = wrap_at(size, 3)
+    for size in (24, 22, 20, 18):
+        lines = wrap_at(size, 4)
         if lines:
             return r"\N".join(lines), size
-    # Never emit an off-screen line, even for pathological unbroken input.
-    f = font(18, True)
-    return r"\N".join([word[:max(1, len(word)//2)] for word in words[:3]]), 18
+    # Last resort: preserve every word and force-wrap into a readable safe-area block.
+    f = font(16, True)
+    lines: list[str] = []
+    current = ""
+    for word in words:
+        parts = []
+        part = ""
+        for char in word:
+            if f.getlength(part + char) <= max_width or not part:
+                part += char
+            else:
+                parts.append(part)
+                part = char
+        if part:
+            parts.append(part)
+        for piece in parts:
+            candidate = (current + " " + piece).strip()
+            if current and f.getlength(candidate) > max_width:
+                lines.append(current)
+                current = piece
+            else:
+                current = candidate
+    if current:
+        lines.append(current)
+    # The cue builder limits words per cue; if an extreme token still creates
+    # more than four lines, retain the text rather than silently deleting it.
+    return r"\N".join(lines), 16
 
 
 def _subtitle_wrap(text: str, max_width: int = 620) -> str:
@@ -633,7 +671,7 @@ ScaledBorderAndShadow: yes
 
 [V4+ Styles]
 Format: Name,Fontname,Fontsize,PrimaryColour,SecondaryColour,OutlineColour,BackColour,Bold,Italic,Underline,StrikeOut,ScaleX,ScaleY,Spacing,Angle,BorderStyle,Outline,Shadow,Alignment,MarginL,MarginR,MarginV,Encoding
-Style: Default,DejaVu Sans,42,&H00FFFFFF,&H0000FFFF,&H00101420,&HCC101420,-1,0,0,0,100,100,0,0,1,4,2,2,48,48,260,1
+Style: Default,DejaVu Sans,42,&H00FFFFFF,&H0000FFFF,&H00101420,&HCC101420,-1,0,0,0,100,100,0,0,1,4,2,2,60,60,300,1
 
 [Events]
 Format: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text
