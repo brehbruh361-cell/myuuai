@@ -215,7 +215,7 @@ async function generateVoxPlan(request, env) {
   catch { throw new HttpError(502, "Format rencana Vox dari AI tidak valid. Coba generate lagi."); }
   const sourceBeats = Array.isArray(parsed.beats) ? parsed.beats.slice(0, 8) : [];
   if (sourceBeats.length !== 8) throw new HttpError(502, "Rencana Vox belum berisi 8 adegan. Coba generate lagi.");
-  const weights = sourceBeats.map(b => Math.max(1, Number(b.duration_seconds) || duration / 5));
+  const weights = sourceBeats.map(b => Math.max(1, Number(b.duration_seconds) || duration / 8));
   const totalWeight = weights.reduce((a, b) => a + b, 0);
   const extraSeconds = duration - sourceBeats.length * 3;
   let usedExtra = 0;
@@ -249,7 +249,7 @@ async function generateVoxPlan(request, env) {
       narration
     },
     selected_skills: guides.map(g => ({ name: g.name, repo: g.repo, stars: g.stars })),
-    workflow: "Vox collage keyframes + camera motion + narration + optional music + burned-in captions"
+    workflow: "Eight-scene cinematic stickman storyboard for animated video + neural narration + word-timed subtitles"
   };
 }
 
