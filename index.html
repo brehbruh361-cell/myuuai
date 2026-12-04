@@ -791,6 +791,8 @@ details.final-prompt pre{white-space:pre-wrap;background:#0d0c1d;border:1px soli
   </div>
   <div class="field"><label for="voxCharacterBible">Character Bible / konsistensi karakter</label><textarea id="voxCharacterBible" rows="3" placeholder="Contoh: Raka stickman putih dengan garis hitam, aksen biru di dada; Biru stickman biru, lebih pendek; pertahankan bentuk dan warna di semua adegan."></textarea><div class="hint">Isi penampilan, warna, sifat, pakaian, dan hubungan karakter agar AI menjaga konsistensi 8 adegan.</div></div>
   <div class="field"><label for="voxCharacter">Karakter suara</label><select id="voxCharacter"><option value="">Suara default laki-laki</option></select></div>
+  <div class="field"><label for="voxTtsProvider">Provider TTS</label><select id="voxTtsProvider"><option value="gemini" selected>Gemini TTS (API key Cloudflare)</option><option value="puter">Puter.js (tanpa API key; biaya mengikuti akun Puter)</option><option value="speechma">Speechma (bridge Python sendiri)</option></select><div class="hint">Pilih provider suara. Puter memakai model User-Pays; Speechma hanya aktif jika bridge Python + Tesseract kamu jalankan sendiri.</div></div>
+  <div class="field" id="speechmaBridgeFields" hidden><label for="speechmaBridgeUrl">Speechma bridge URL</label><input id="speechmaBridgeUrl" placeholder="http://127.0.0.1:8765"><label for="speechmaBridgeToken" style="display:block;margin-top:8px">Bridge token</label><input id="speechmaBridgeToken" type="password" placeholder="Token lokal Speechma"><div class="hint">Alamat dan token hanya disimpan di perangkat ini, tidak dikirim ke GitHub.</div></div>
   <div class="field"><label>Narator gratis</label><p class="hint">Gemini 2.5 Flash TTS · suara narasi dibuat dari script dengan Secret GEMINI_API_KEY. Tidak memakai Voice API Magic Hour.</p><div hidden><select id="voxVoiceSelect"><option value="">Gemini TTS</option></select><button type="button" id="voxLoadVoices">Muat suara</button><input id="voxVoiceId" value=""></div><span id="voxVoiceHint" hidden></span></div>
   <div class="field"><label for="voxStyle">Gaya visual</label><input id="voxStyle" value="Professional 2D flat-vector explainer animation, clean bold outlines, expressive cartoon presenter, pastel mint cream sky-blue and soft coral palette, layered parallax backgrounds, fluid object and character motion, polished educational animation"></div>
   <div class="field"><label for="voxVideoModel">Mesin pembuat video</label><select id="voxVideoModel"><option value="agnes-video-2.5-flash" selected>Agnes Video 2.5 Flash · VIDEO AI gratis</option></select><div class="hint">Jalur ini hanya memakai Agnes Text-to-Video asli (720P, 4–12 detik per klip), bukan gambar/slide. Perlu Secret AGNES_API_KEY. Pengiriman klip dijeda minimal 61 detik untuk menjaga batas free tier. Akses gratis adalah promosi terbatas dan antrean/rate limit dapat berlaku; tidak ada fallback ke generator berbayar.</div></div>
@@ -1012,11 +1014,20 @@ details.final-prompt pre{white-space:pre-wrap;background:#0d0c1d;border:1px soli
 </div>
 <div class="toast-box" id="toastBox" aria-live="polite"></div>
 
+<script src="https://js.puter.com/v2/"></script>
+<script src="tts-providers.js"></script>
 <script>
 "use strict";
 
 const $=id=>document.getElementById(id);
 const STORE="myuuai_full_v3";
+document.addEventListener("change",e=>{
+ if(e.target?.id==="voxTtsProvider"){
+  const box=document.getElementById("speechmaBridgeFields");
+  if(box)box.hidden=e.target.value!=="speechma";
+ }
+});
+
 const ROUTES=["routeImage","routeVideo","routeVoice","routeMusic","routeSfx","routeSubtitle","routeStatus","routeVoices","routeDownload"];
 const defaults={
  characters:[],episodes:[],projects:[],activeProject:null,gallery:[],
@@ -2710,12 +2721,18 @@ resumePendingJobs();
    setStatus("3/8 Membuat voice-over utama dengan Gemini TTS...");
    let voiceBlob=null;
    try{
-    const geminiVoice=await backend("/api/voice/gemini",{text:plan.narration,voice:"Fenrir",language:byId("voxLanguage").value});
-    if(!geminiVoice.blob)throw new Error("Gemini TTS tidak mengirim audio.");
-    voiceBlob=geminiVoice.blob;
-    byId("voxPluginStatus").textContent+=" Gemini TTS berhasil dipakai.";
-   }catch(geminiError){
-    throw new Error("Gemini TTS gratis gagal. Pastikan Secret GEMINI_API_KEY aktif dan kuota gratis Google AI Studio tersedia. Tidak ada fallback berbayar yang dipanggil. "+geminiError.message);
+    const ttsProvider=byId("voxTtsProvider")?.value||"gemini";
+    const speechmaUrl=byId("speechmaBridgeUrl")?.value.trim()||"";
+    const speechmaToken=byId("speechmaBridgeToken")?.value||"";
+    const generatedAudio=await window.MyuuTTS.generate({
+     provider:ttsProvider,text:plan.narration,voice:"Fenrir",
+     language:byId("voxLanguage").value,speechmaUrl,speechmaToken
+    });
+    if(!generatedAudio?.blob)throw new Error("Provider TTS tidak mengembalikan audio.");
+    voiceBlob=generatedAudio.blob;
+    byId("voxPluginStatus").textContent+=" TTS berhasil: "+generatedAudio.provider+".";
+   }catch(ttsError){
+    throw new Error("TTS "+(byId("voxTtsProvider")?.value||"Gemini")+" gagal. Periksa provider, koneksi, kuota, dan konfigurasi. "+ttsError.message);
    }
    const voiceBuffer=await audioCtx.decodeAudioData(await voiceBlob.arrayBuffer());
    const targetDuration=Number(voiceBuffer.duration)||0;
