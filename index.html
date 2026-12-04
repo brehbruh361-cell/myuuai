@@ -866,11 +866,17 @@ details.final-prompt pre{white-space:pre-wrap;background:#0d0c1d;border:1px soli
   <button class="btn primary" id="caAsk">✦ Analisis dengan Code Agent</button>
   <button class="btn secondary" id="caCopy" disabled>Salin hasil</button>
  </div>
- <p class="notice" id="caAskStatus">Code Agent akan membaca file yang dipilih dan memakai maksimal dua skill aktif yang paling relevan.</p>
+ <p class="notice" id="caAskStatus">Code Agent akan memakai skill yang kamu centang di Skill Library. Jika tidak ada yang dicentang, AI memilih otomatis.</p>
  <pre id="caOutput" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:520px;overflow:auto;background:#0d0b1c;border:1px solid var(--line);border-radius:10px;padding:14px;color:var(--white)">Hasil analisis dan patch yang disarankan akan tampil di sini.</pre>
 </div>
 <div class="panel">
- <div class="section-head"><h2>Skill Library</h2></div>
+ <div class="section-head"><h2>Skill Library</h2><span class="badge">PICK SKILLS</span></div>
+ <div class="panel" style="padding:12px;margin-bottom:12px">
+  <b>Skill yang dipilih</b>
+  <p class="muted" style="margin:6px 0">Centang skill yang mau dipakai. Pilihan ini otomatis dipakai Code Agent dan Manual Animation Studio.</p>
+  <div id="caPickedSkills" class="muted">Belum ada skill dipilih · AI akan memilih otomatis.</div>
+  <div class="toolbar"><button class="btn secondary" id="caClearPicked">Hapus pilihan</button><span class="muted" id="caPickedCount">0 / 5</span></div>
+ </div>
  <p class="muted">Tambahkan repo GitHub yang memiliki SKILL.md, scan katalog, lalu periksa dan aktifkan skill. Skill aktif dipakai sebagai panduan teks oleh Code Agent, AI Content Lab, dan Manual Animation Studio; file kode di dalam repo skill tidak dieksekusi.</p>
  <div class="field"><label for="caSkillRepo">URL GitHub skill atau owner/repo</label><input id="caSkillRepo" placeholder="contoh: https://github.com/owner/video-animation-skill"></div>
  <div class="toolbar">
@@ -2571,7 +2577,8 @@ resumePendingJobs();
    const data=await backend("/api/vox/plan",{
     topic:topic,duration_seconds:Number(byId("voxDuration").value),
     language:byId("voxLanguage").value,visual_style:byId("voxStyle").value,
-    character_bible:byId("voxCharacterBible").value.trim()
+    character_bible:byId("voxCharacterBible").value.trim(),
+    selected_skill_ids:(()=>{try{return JSON.parse(localStorage.getItem("myuuai_picked_skills")||"[]").slice(0,5)}catch(_){return []}})()
    });
    const plan=data.plan;
    if(!plan||!Array.isArray(plan.beats)||plan.beats.length!==8)throw new Error("Rencana adegan dari AI tidak lengkap.");
@@ -2634,6 +2641,7 @@ resumePendingJobs();
 (function(){
  const $=id=>document.getElementById(id);
  const memory=new Map();
+ const pickedSkills=new Set();
  let tree=[];
  let lastOutput="";
  function settings(){
@@ -2704,7 +2712,7 @@ resumePendingJobs();
   const task=$("caTask").value.trim();if(!task){setStatus("caAskStatus","Tulis perintah terlebih dahulu.");return}
   $("caAsk").disabled=true;$("caCopy").disabled=true;setStatus("caAskStatus","Code Agent sedang membaca konteks dan skill aktif...");
   try{
-   const data=await call("/api/code-agent/ask",{task,files:[...memory.values()]});
+   const data=await call("/api/code-agent/ask",{task,files:[...memory.values()],selected_skill_ids:[...pickedSkills]});
    lastOutput=data.output||"Tidak ada output.";
    $("caOutput").textContent=lastOutput;
    const skills=(data.selected_skills||[]).map(x=>x.name).join(", ")||"tidak ada";
@@ -2717,7 +2725,7 @@ resumePendingJobs();
   setStatus("caSkillStatus","Memuat katalog skill...");
   try{
    const data=await call("/api/skills/catalog");const box=$("caSkillCatalog");box.replaceChildren();
-   const skills=data.skills||[];
+   const skills=data.skills||[];skillCache=skills;
    if(!skills.length){box.textContent="Belum ada skill. Tambahkan repo dengan SKILL.md atau jalankan pencarian.";return}
    skills.forEach(skill=>{
     const card=document.createElement("div");card.className="item";
@@ -2725,6 +2733,12 @@ resumePendingJobs();
     const desc=document.createElement("p");desc.textContent=(skill.description||"Tanpa deskripsi")+" · "+skill.repo+" · "+(skill.skill_path||"SKILL.md")+" · lisensi "+(skill.license||"unknown");
     const link=document.createElement("a");link.href=skill.url;link.target="_blank";link.rel="noopener";link.textContent="Lihat sumber GitHub";
     card.append(title,desc,link);
+    if(skill.status==="active"){
+     const pickLabel=document.createElement("label");pickLabel.style.cssText="display:flex;align-items:center;gap:10px;margin:12px 0;font-weight:700";
+     const pick=document.createElement("input");pick.type="checkbox";pick.checked=pickedSkills.has(skill.id);pick.disabled=!pick.checked&&pickedSkills.size>=5;
+     pick.addEventListener("change",()=>{if(pick.checked){if(pickedSkills.size>=5){pick.checked=false;setStatus("caSkillStatus","Maksimal 5 skill bisa dipilih sekaligus.");return}pickedSkills.add(skill.id)}else pickedSkills.delete(skill.id);savePicked();renderPicked();});
+     pickLabel.append(pick,document.createTextNode("Pakai skill ini di Code Agent + Manual Studio"));card.append(pickLabel);
+    }else{const pending=document.createElement("p");pending.className="muted";pending.textContent="Aktifkan skill ini dahulu untuk memilihnya.";card.append(pending)}
     if(skill.status!=="active"){
      const activate=document.createElement("button");activate.className="btn primary";activate.textContent="Aktifkan";
      activate.onclick=()=>setSkill(skill.id,"active",activate);
@@ -2742,9 +2756,18 @@ resumePendingJobs();
     }
     box.append(card);
    });
-   setStatus("caSkillStatus",skills.length+" skill dalam katalog · "+skills.filter(x=>x.status==="active").length+" aktif. Skill dipakai sebagai panduan, bukan executable code.");
+   setStatus("caSkillStatus",skills.length+" skill dalam katalog · "+skills.filter(x=>x.status==="active").length+" aktif. Centang skill aktif yang ingin dipakai.");renderPicked();
   }catch(error){setStatus("caSkillStatus","Gagal memuat skill: "+error.message)}
  }
+ function savePicked(){try{localStorage.setItem("myuuai_picked_skills",JSON.stringify([...pickedSkills]))}catch(_){}}
+ function renderPicked(){
+  const box=$("caPickedSkills");if(!box)return;box.replaceChildren();
+  const names=[...pickedSkills].map(id=>skillCache.find(s=>s.id===id)?.name||id);
+  if(!names.length){box.textContent="Belum ada skill dipilih · AI akan memilih otomatis.";return}
+  names.forEach(name=>{const tag=document.createElement("span");tag.className="badge";tag.style.margin="3px";tag.textContent=name;box.append(tag)});
+  $("caPickedCount").textContent=pickedSkills.size+" / 5";
+ }
+ let skillCache=[];
  async function setSkill(id,status,button){
   button.disabled=true;
   try{await call("/api/skills/status",{id,status});await loadSkills()}
@@ -2756,6 +2779,9 @@ resumePendingJobs();
  $("caAsk")?.addEventListener("click",ask);
  $("caCopy")?.addEventListener("click",async()=>{try{await navigator.clipboard.writeText(lastOutput);setStatus("caAskStatus","Hasil analisis disalin.")}catch(_){setStatus("caAskStatus","Clipboard tidak tersedia di browser.")}});
  $("caRefreshSkills")?.addEventListener("click",loadSkills);
+ $("caClearPicked")?.addEventListener("click",()=>{pickedSkills.clear();savePicked();renderPicked();loadSkills()});
+ try{const saved=JSON.parse(localStorage.getItem("myuuai_picked_skills")||"[]");if(Array.isArray(saved))saved.slice(0,5).forEach(id=>pickedSkills.add(id))}catch(_){}
+ renderPicked();
  $("caAddSkill")?.addEventListener("click",async()=>{
   const repo=$("caSkillRepo").value.trim();if(!repo){setStatus("caSkillStatus","Masukkan URL GitHub atau owner/repo.");return}
   $("caAddSkill").disabled=true;setStatus("caSkillStatus","Memeriksa repo dan mencari SKILL.md...");
