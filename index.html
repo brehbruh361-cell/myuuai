@@ -792,12 +792,11 @@ details.final-prompt pre{white-space:pre-wrap;background:#0d0c1d;border:1px soli
   <div class="field"><label for="voxCharacterBible">Character Bible / konsistensi karakter</label><textarea id="voxCharacterBible" rows="3" placeholder="Contoh: Raka stickman putih dengan garis hitam, aksen biru di dada; Biru stickman biru, lebih pendek; pertahankan bentuk dan warna di semua adegan."></textarea><div class="hint">Isi penampilan, warna, sifat, pakaian, dan hubungan karakter agar AI menjaga konsistensi 8 adegan.</div></div>
   <div class="field"><label for="voxCharacter">Karakter suara</label><select id="voxCharacter"><option value="">Suara default laki-laki</option></select></div>
   <div class="field"><label for="voxVoiceSelect">Pilih suara Magic Hour</label><div class="grid2"><select id="voxVoiceSelect"><option value="">Memuat daftar suara...</option></select><button class="btn secondary" type="button" id="voxLoadVoices">Muat suara</button></div><input id="voxVoiceId" placeholder="Voice ID terpilih" readonly><div class="hint" id="voxVoiceHint">Daftar suara diambil otomatis dari akun Magic Hour yang terhubung ke Worker.</div></div>
-  <div class="field"><label for="voxStyle">Gaya visual</label><input id="voxStyle" value="2D cinematic stickman animation, expressive simple line characters, consistent black outlines and character colors, colorful detailed environments, dramatic lighting, dynamic camera movement"></div>
-  <div class="field"><label for="voxMotionMode">Gerakan adegan</label><select id="voxMotionMode"><option value="panzoom" selected>Animasi keyframe + camera motion (lebih hemat kredit)</option><option value="ai_motion">AI Image-to-Video tiap adegan (kredit lebih banyak)</option></select></div>
-  <div class="field" id="voxModelField" hidden><label for="voxVideoModel">Model animasi AI</label><select id="voxVideoModel"><option value="ltx-2.5">LTX 2.5</option><option value="seedance-2.0-fast">Seedance Fast</option><option value="wan-3.0">Wan 3.0</option><option value="kling-2.6">Kling 2.6</option></select><div class="hint">Mengirim 8 job Image-to-Video terpisah, di luar biaya gambar, voice dan musik.</div></div>
-  <label class="checkline"><input type="checkbox" id="voxMusic"> Buat musik latar AI (opsional, dapat memakai kredit)</label>
-  <div class="notice warn">Pembuatan gambar, voice-over, musik dan animasi AI memakai layanan Magic Hour dan dapat memotong kredit. Mode keyframe lebih hemat. Periksa kredit/provider sebelum mulai. Hasil akhir dirakit di browser HP menjadi WebM.</div>
-  <button class="btn primary" id="voxGenerate">✦ Generate Animasi Manual</button>
+  <div class="field"><label for="voxStyle">Gaya visual</label><input id="voxStyle" value="Professional 2D flat-vector explainer animation, clean bold outlines, expressive cartoon presenter, pastel mint cream sky-blue and soft coral palette, layered parallax backgrounds, fluid object and character motion, polished educational animation"></div>
+  <div class="field"><label for="voxVideoModel">Mesin pembuat video</label><select id="voxVideoModel"><option value="ltx-2.5">LTX 2.5 — Text-to-Video nyata (480p)</option></select><div class="hint">Membuat 8 klip video AI langsung dari prompt adegan. Tidak membuat gambar keyframe dan tidak memakai slideshow sebagai fallback.</div></div>
+  <label class="checkline"><input type="checkbox" id="voxMusic"> Buat musik latar AI (opsional, dapat memakai kredit tambahan)</label>
+  <div class="notice warn">Setiap adegan dibuat sebagai video bergerak lewat Text-to-Video. Perkiraan kredit video ditampilkan sebelum job dikirim. LTX 2.5 480p tersedia pada Free plan tetapi tetap memakai kredit. Subtitle karaoke diselaraskan dari timestamp per kata pada audio hasil TTS.</div>
+  <button class="btn primary" id="voxGenerate">✦ Generate Video AI</button>
   <p class="notice" id="voxStatus" aria-live="polite">Isi topik; Gemini TTS dicoba lebih dulu, Magic Hour menjadi fallback bila Voice ID tersedia.</p>
   <div class="divider"></div>
   <h3>Rencana Adegan</h3>
@@ -2400,9 +2399,6 @@ resumePendingJobs();
   const voice=resolveVoice(c,"Laki-laki");
   byId("voxVoiceId").value=voice?voice.id:"";
  });
- byId("voxMotionMode").addEventListener("change",()=>{
-  byId("voxModelField").hidden=byId("voxMotionMode").value!=="ai_motion";
- });
  if(typeof db!=="undefined")refreshVoiceChoices();
 
  function renderPlan(plan,skills){
@@ -2482,18 +2478,45 @@ resumePendingJobs();
   ctx.fillStyle="#e6e3df";ctx.fillRect(x,y,w,h);
   ctx.drawImage(source,x+(w-dw)/2,y+(h-dh)/2,dw,dh);
  }
- async function renderVox(plan,assets,voiceBlob,musicBlob,audioCtx){
+
+ function getClipDurations(plan, totalDuration){
+  const total=Math.ceil(totalDuration);
+  const weights=(plan.beats||[]).map(b=>Math.max(1,Number(b.duration_seconds)||1));
+  if(weights.length!==8||total<8||total>120)throw new Error("Durasi video harus 8–120 detik untuk delapan adegan.");
+  const sum=weights.reduce((a,b)=>a+b,0);
+  const raw=weights.map(w=>total*w/sum);
+  const durations=raw.map(x=>Math.max(1,Math.floor(x)));
+  let diff=total-durations.reduce((a,b)=>a+b,0);
+  const order=raw.map((x,i)=>({i,remainder:x-Math.floor(x)})).sort((a,b)=>b.remainder-a.remainder);
+  for(let k=0;diff>0;k++,diff--)durations[order[k%order.length].i]++;
+  while(diff<0){
+   const idx=durations.map((v,i)=>({v,i})).sort((a,b)=>b.v-a.v).find(x=>x.v>1)?.i;
+   if(idx===undefined)throw new Error("Durasi adegan tidak dapat dibagi secara aman.");
+   durations[idx]--;diff++;
+  }
+  if(durations.some(x=>x>60))throw new Error("Satu adegan melebihi batas durasi LTX 2.5 (60 detik).");
+  return durations;
+ }
+ async function renderVox(plan,assets,voiceBlob,musicBlob,audioCtx,wordTimings){
+  if(!Array.isArray(assets)||assets.length!==8||assets.some(a=>a.kind!=="video")) {
+   throw new Error("Render dibatalkan: semua delapan adegan wajib berupa klip video AI, bukan gambar.");
+  }
+  if(!Array.isArray(wordTimings)||wordTimings.length<3)throw new Error("Timestamp subtitle per kata tidak tersedia.");
   const canvas=document.createElement("canvas");canvas.width=720;canvas.height=1280;
   const ctx=canvas.getContext("2d",{alpha:false});
   if(!ctx)throw new Error("Browser tidak mendukung Canvas 2D.");
-  if(!canvas.captureStream||typeof MediaRecorder==="undefined")throw new Error("Chrome HP ini belum mendukung ekspor video Canvas. Coba Chrome terbaru.");
+  if(!canvas.captureStream||typeof MediaRecorder==="undefined")throw new Error("Chrome belum mendukung ekspor video Canvas. Gunakan Chrome terbaru.");
   const voiceBuffer=await audioCtx.decodeAudioData(await voiceBlob.arrayBuffer());
   const musicBuffer=musicBlob?await audioCtx.decodeAudioData(await musicBlob.arrayBuffer()):null;
   const duration=Math.max(Number(plan.duration_seconds)||60,voiceBuffer.duration||0);
-  const beatWeights=plan.beats.map(b=>Math.max(1,Number(b.duration_seconds)||1));
-  const weightTotal=beatWeights.reduce((a,b)=>a+b,0);
-  const sceneEnds=[];let acc=0;
-  beatWeights.forEach(w=>{acc+=duration*w/weightTotal;sceneEnds.push(acc)});
+  const sceneEnds=[];let videoTotal=0;
+  assets.forEach((asset,index)=>{
+   const clipDuration=Number(asset.source.duration);
+   if(!Number.isFinite(clipDuration)||clipDuration<1)throw new Error("Klip AI adegan "+(index+1)+" tidak memiliki durasi video yang valid.");
+   videoTotal+=clipDuration;sceneEnds.push(videoTotal);
+  });
+  if(videoTotal<duration-0.35)throw new Error("Total durasi delapan klip AI ("+videoTotal.toFixed(2)+" detik) lebih pendek dari audio ("+duration.toFixed(2)+" detik). Render dihentikan agar video tidak membeku menjadi gambar diam.");
+  sceneEnds[sceneEnds.length-1]=duration;
   const destination=audioCtx.createMediaStreamDestination();
   const voiceSource=audioCtx.createBufferSource(),voiceGain=audioCtx.createGain();
   voiceSource.buffer=voiceBuffer;voiceGain.gain.value=1;
@@ -2501,81 +2524,76 @@ resumePendingJobs();
   let musicSource=null,musicGain=null;
   if(musicBuffer){
    musicSource=audioCtx.createBufferSource();musicSource.buffer=musicBuffer;musicSource.loop=true;
-   musicGain=audioCtx.createGain();musicGain.gain.value=0.16;
+   musicGain=audioCtx.createGain();musicGain.gain.value=0.13;
    musicSource.connect(musicGain);musicGain.connect(destination);
   }
-  const videoStream=canvas.captureStream(24);
+  const videoStream=canvas.captureStream(30);
   const tracks=[...videoStream.getVideoTracks(),...destination.stream.getAudioTracks()];
   const candidates=["video/webm;codecs=vp9,opus","video/webm;codecs=vp8,opus","video/webm","video/mp4"];
   const mime=candidates.find(x=>MediaRecorder.isTypeSupported(x));
-  if(!mime)throw new Error("Tidak ada format ekspor yang didukung browser.");
-  const recorder=new MediaRecorder(new MediaStream(tracks),{mimeType:mime,videoBitsPerSecond:1800000});
+  if(!mime)throw new Error("Browser tidak mendukung format ekspor video.");
+  const recorder=new MediaRecorder(new MediaStream(tracks),{mimeType:mime,videoBitsPerSecond:2800000});
   const chunks=[];
   recorder.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
   const stopped=new Promise(resolve=>{recorder.onstop=resolve});
   let active=-1,raf=0,started=0;
+  const drawKaraoke=(time)=>{
+   const idx=wordTimings.findIndex(w=>time>=w.start&&time<w.end);
+   let anchor=idx;
+   if(anchor<0){anchor=wordTimings.findIndex(w=>w.start>time);if(anchor<0)anchor=wordTimings.length-1}
+   const from=Math.max(0,anchor-3),to=Math.min(wordTimings.length,from+8);
+   const visible=wordTimings.slice(from,to);
+   const fontSize=25,space=12,maxWidth=610,lineHeight=34,lines=[[]];
+   ctx.font="800 "+fontSize+"px system-ui";
+   let current=lines[0],lineWidth=0;
+   visible.forEach((word,offset)=>{
+    const index=from+offset,label=String(word.text||"");
+    const width=ctx.measureText(label).width;
+    const nextWidth=lineWidth+(current.length?space:0)+width;
+    if(nextWidth>maxWidth&&current.length&&lines.length<2){current=[];lines.push(current);lineWidth=0}
+    current.push({label,index,width});lineWidth+=(current.length>1?space:0)+width;
+   });
+   ctx.fillStyle="rgba(12,14,24,.82)";ctx.fillRect(34,1118,652,96);
+   const baseY=lines.length===1?1178:1159;
+   lines.forEach((line,lineIndex)=>{
+    const width=line.reduce((sum,w)=>sum+w.width,0)+space*Math.max(0,line.length-1);
+    let x=(720-width)/2;
+    const y=baseY+lineIndex*35;
+    for(const word of line){
+     const activeWord=word.index===idx;
+     ctx.textAlign="left";ctx.font="800 "+fontSize+"px system-ui";
+     ctx.lineJoin="round";ctx.lineWidth=5;ctx.strokeStyle="rgba(0,0,0,.92)";
+     ctx.strokeText(word.label,x,y);
+     ctx.fillStyle=activeWord?"#ffd64f":"#ffffff";
+     ctx.shadowColor="rgba(0,0,0,.4)";ctx.shadowBlur=4;
+     ctx.fillText(word.label,x,y);ctx.shadowBlur=0;
+     x+=word.width+space;
+    }
+   });
+   ctx.textAlign="left";
+  };
   const draw=(elapsed)=>{
    const time=Math.min(duration,elapsed/1000);
-   let index=sceneEnds.findIndex(end=>time<end);if(index<0)index=plan.beats.length-1;
-   const previous=active;
+   let index=sceneEnds.findIndex(end=>time<end);if(index<0)index=assets.length-1;
    if(index!==active){
-    if(previous>=0&&assets[previous].kind==="video")assets[previous].source.pause();
+    if(active>=0)assets[active].source.pause();
     active=index;
-    if(assets[index].kind==="video"){assets[index].source.currentTime=0;assets[index].source.play().catch(()=>{})}
+    const video=assets[index].source;
+    video.currentTime=0;
+    video.play().catch(error=>setStatus("Browser menahan pemutaran klip: "+error.message));
    }
-   const beat=plan.beats[index],asset=assets[index],start=index?sceneEnds[index-1]:0;
-   const progress=Math.max(0,Math.min(1,(time-start)/(sceneEnds[index]-start)));
+   const asset=assets[index];
    ctx.fillStyle="#eee2c8";ctx.fillRect(0,0,720,1280);
-   ctx.fillStyle="#171522";ctx.fillRect(0,0,720,112);
-   ctx.fillStyle="#f3c94e";ctx.fillRect(34,32,11,48);
-   ctx.fillStyle="#fffaf0";ctx.font="700 23px system-ui";ctx.fillText("MYUUAI  /  EXPLAINER",62,53);
-   ctx.fillStyle="#c9c1b4";ctx.font="500 13px system-ui";ctx.fillText(String(index+1).padStart(2,"0")+"  —  "+plan.beats.length+" SCENES",62,80);
-   ctx.save();
-   const wobble=Math.sin(progress*Math.PI*2)*0.012;
-   ctx.translate(360,570);ctx.rotate(wobble);ctx.shadowColor="rgba(25,18,35,.28)";ctx.shadowBlur=28;ctx.shadowOffsetY=18;
-   ctx.fillStyle="#fffdf6";ctx.fillRect(-322,-390,644,780);
-   ctx.shadowColor="transparent";ctx.save();ctx.beginPath();ctx.rect(-300,-368,600,735);ctx.clip();
-   if(asset.kind==="image"){
-    // Character sheets/storyboards must stay fully visible; cover-cropping cuts off rows.
-    drawContain(ctx,asset.source,-300,-368,600,735);
-   }else{
-    drawCover(ctx,asset.source,-300,-368,600,735,1.015+progress*0.025);
-   }
-   ctx.fillStyle="rgba(10,10,18,.12)";ctx.fillRect(-300,-368,600,735);
-   ctx.restore();
-   ctx.fillStyle="#171522";ctx.fillRect(-300,320,600,47);
-   ctx.fillStyle="#f3c94e";ctx.fillRect(-300,320,10,47);
-   ctx.fillStyle="#fffaf0";ctx.font="700 16px system-ui";ctx.fillText("VISUAL "+String(index+1).padStart(2,"0"),-278,350);
-   ctx.restore();
-   ctx.fillStyle="#f3c94e";ctx.beginPath();ctx.arc(620,180,28,0,Math.PI*2);ctx.fill();
-   ctx.fillStyle="#171522";ctx.font="800 23px system-ui";ctx.textAlign="center";ctx.fillText(String(index+1),620,188);ctx.textAlign="left";
-   ctx.fillStyle="#171522";ctx.font="800 29px system-ui";drawWrapped(ctx,plan.title,42,936,635,35,2);
-   // Keep the scene takeaway and subtitle in separate, non-overlapping safe zones.
-   ctx.fillStyle="#fffdf6";ctx.shadowColor="rgba(0,0,0,.12)";ctx.shadowBlur=12;ctx.fillRect(30,970,660,145);ctx.shadowColor="transparent";
-   ctx.fillStyle="#302b38";ctx.font="800 14px system-ui";ctx.fillText("INTI ADEGAN",52,998);
-   ctx.fillStyle="#171522";ctx.font="700 25px system-ui";drawWrapped(ctx,beat.caption||beat.narration,52,1035,615,31,2);
-   ctx.fillStyle="#a69a82";ctx.fillRect(34,1220,652,5);
-   ctx.fillStyle="#8a55e9";ctx.fillRect(34,1220,652*Math.min(1,time/duration),5);
-   ctx.fillStyle="#655c4b";ctx.font="500 13px system-ui";ctx.fillText("ORIGINAL STORY  •  "+Math.round(time)+"s",38,1250);
-   const subtitleItems=[];
-   plan.beats.forEach((part,partIndex)=>{
-    const sentences=String(part.narration||part.caption||"").match(/[^.!?。！？]+[.!?。！？]?/g)||[String(part.narration||part.caption||"")];
-    const clean=sentences.map(x=>x.trim()).filter(Boolean);
-    const weights=clean.map(x=>(x.match(/\\S+/g)||[]).length),total=weights.reduce((a,b)=>a+b,0)||1;
-    const partStart=partIndex?sceneEnds[partIndex-1]:0,partEnd=sceneEnds[partIndex];let local=partStart;
-    clean.forEach((sentence,j)=>{const end=j===clean.length-1?partEnd:local+(partEnd-partStart)*(weights[j]/total);subtitleItems.push({start:local,end,text:sentence});local=end});
-   });
-   const subtitle=subtitleItems.find(x=>time>=x.start&&time<x.end);
-   if(subtitle){
-    ctx.fillStyle="rgba(20,18,28,.94)";ctx.fillRect(36,1130,648,76);
-    ctx.fillStyle="#fff";ctx.textAlign="center";
-    let subtitleSize=22;ctx.font="700 "+subtitleSize+"px system-ui";
-    while(ctx.measureText(subtitle.text).width>600&&subtitleSize>17){subtitleSize--;ctx.font="700 "+subtitleSize+"px system-ui"}
-    drawWrapped(ctx,subtitle.text,58,1160,604,24,2);
-    ctx.textAlign="left";
-   }
-   const fade=Math.min(1,progress*7,(1-progress)*7);
-   if(fade<1){ctx.fillStyle="rgba(238,226,200,"+(1-fade)+")";ctx.fillRect(0,0,720,1280)}
+   drawCover(ctx,asset.source,0,0,720,1280,1);
+   ctx.fillStyle="rgba(13,15,26,.80)";ctx.fillRect(0,0,720,104);
+   ctx.fillStyle="#f3c94e";ctx.fillRect(34,26,10,52);
+   ctx.fillStyle="#fffaf0";ctx.font="800 23px system-ui";ctx.fillText("MYUUAI  /  EXPLAINER",62,49);
+   ctx.fillStyle="#d7d1c6";ctx.font="600 13px system-ui";ctx.fillText(String(index+1).padStart(2,"0")+"  —  "+plan.beats.length+" SHOTS",62,76);
+   ctx.fillStyle="#f3c94e";ctx.beginPath();ctx.arc(664,52,22,0,Math.PI*2);ctx.fill();
+   ctx.fillStyle="#171522";ctx.font="800 18px system-ui";ctx.textAlign="center";ctx.fillText(String(index+1),664,59);ctx.textAlign="left";
+   drawKaraoke(time);
+   ctx.fillStyle="rgba(13,15,26,.72)";ctx.fillRect(0,1263,720,17);
+   ctx.fillStyle="#f3c94e";ctx.fillRect(0,1263,720*Math.min(1,time/duration),17);
   };
   let startedAudio=false;
   try{
@@ -2583,14 +2601,14 @@ resumePendingJobs();
    recorder.start(500);
    draw(0);
    started=performance.now();
-   const audioStart=audioCtx.currentTime+0.15;
+   const audioStart=audioCtx.currentTime+0.12;
    voiceSource.start(audioStart);
    if(musicSource)musicSource.start(audioStart);
    startedAudio=true;
    const frame=now=>{const elapsed=now-started;draw(elapsed);if(elapsed<duration*1000)raf=requestAnimationFrame(frame)};
    raf=requestAnimationFrame(frame);
-   setStatus("Merakit video final di browser ("+Math.round(duration)+" detik). Jangan tutup tab atau kunci layar HP.");
-   await new Promise(resolve=>setTimeout(resolve,duration*1000+350));
+   setStatus("Merakit delapan klip VIDEO AI dan subtitle karaoke per kata ("+Math.round(duration)+" detik). Biarkan tab tetap terbuka.");
+   await new Promise(resolve=>setTimeout(resolve,duration*1000+500));
    cancelAnimationFrame(raf);
    recorder.stop();await stopped;
    if(!chunks.length)throw new Error("Browser tidak menghasilkan data video.");
@@ -2599,7 +2617,7 @@ resumePendingJobs();
    if(raf)cancelAnimationFrame(raf);
    if(startedAudio){try{voiceSource.stop()}catch{};if(musicSource){try{musicSource.stop()}catch{}}}
    tracks.forEach(t=>t.stop());
-   assets.forEach(a=>{if(a.kind==="video")a.source.pause();URL.revokeObjectURL(a.url)});
+   assets.forEach(a=>{if(a.kind==="video"){a.source.pause();a.source.currentTime=0}URL.revokeObjectURL(a.url)});
   }
  }
  byId("voxGenerate").addEventListener("click",async()=>{
