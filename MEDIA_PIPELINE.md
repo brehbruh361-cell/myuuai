@@ -7,7 +7,7 @@ The Manual Studio path is a true Text-to-Video pipeline, separate from the free 
 1. Story plan: Cloudflare Workers AI creates eight timed scenes and a narration script.
 2. Narration: Gemini 2.5 Flash Preview TTS through the Gemini Developer API generateContent endpoint. The Worker returns a WAV file.
 3. Word timing: Gemini 3.5 Transcribe processes the generated WAV through generateContent with word timestamps enabled. The renderer checks transcript-to-script similarity and timestamp coverage before it spends video credits.
-4. Video: Magic Hour LTX 2.5 Text-to-Video creates eight separate moving video clips directly from text prompts. It does not generate still keyframes and does not use a slideshow fallback.
+4. Video: Magic Hour LTX 2.5 Text-to-Video creates eight separate moving video clips directly from text prompts. It does not generate still keyframes and does not use a slideshow fallback. Each downloaded clip is checked for 9:16 dimensions and measurable frame-to-frame pixel changes; near-static clips are rejected.
 5. Assembly: the browser combines the eight actual video clips, narration, optional music, scene labels, and word-by-word karaoke subtitles into a vertical 720×1280 WebM.
 6. Quality gates: all eight assets must decode as video, each clip must cover its planned scene duration, the total clip timeline must cover the audio, and word timing must be available and sufficiently aligned. Failed checks stop production rather than replacing video with a still image or guessed captions.
 
