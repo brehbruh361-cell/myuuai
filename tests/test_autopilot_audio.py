@@ -18,7 +18,7 @@ class AutopilotAudioTests(unittest.TestCase):
     def test_subtitle_wrap_is_kept_inside_vertical_safe_width(self):
         text = "Raka berlari mengejar kereta misterius ketika lampu stasiun mulai padam satu demi satu"
         wrapped = autopilot._subtitle_wrap(text, max_width=620)
-        lines = wrapped.split(r"\\N")
+        lines = wrapped.split(r"\N")
         self.assertLessEqual(len(lines), 2)
         subtitle_font = autopilot.font(42, True)
         self.assertTrue(all(subtitle_font.getlength(line) <= 620 for line in lines))
