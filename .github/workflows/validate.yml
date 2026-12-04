@@ -54,7 +54,9 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y ffmpeg fonts-dejavu-core espeak-ng
           python -m pip install -r requirements-autopilot.txt
-      - name: Render a sample motion-graphics Short offline
+      - name: Render a frame-by-frame animated Short offline (no paid API)
+        env:
+          MYUUAI_FORCE_LOCAL_TTS: "1"
         run: |
           python - <<'PY'
           import importlib.util
@@ -64,17 +66,35 @@ jobs:
           spec = importlib.util.spec_from_file_location("myuuai_autopilot", "scripts/autopilot.py")
           module = importlib.util.module_from_spec(spec)
           spec.loader.exec_module(module)
-          module.download_commons_image = lambda query, path: (False, "")
-          narration = "Raka melihat kereta misterius memasuki stasiun saat tengah malam. Biru menemukan tiket yang menunjukkan jalur rahasia. Bayangan bergerak muncul di jendela kereta. Merah menyembunyikan satu petunjuk penting. Mereka harus memilih turun atau melanjutkan perjalanan."
+          engine_spec = importlib.util.spec_from_file_location("myuuai_animation", "scripts/animation_engine.py")
+          engine = importlib.util.module_from_spec(engine_spec)
+          engine_spec.loader.exec_module(engine)
+          engine.FPS = 4  # CI smoke-test speed; production renders at 12 fps.
+          narration = ("Raka menemukan petunjuk misterius di stasiun pada tengah malam. "
+              "Biru memperhatikan jam yang bergerak mundur dan meminta Raka berhenti sejenak. "
+              "Merah datang membawa tiket yang berisi nama mereka bertiga. "
+              "Lampu peron mulai padam satu demi satu, sementara kereta tanpa masinis bergerak mendekat. "
+              "Raka mendengar suara yang memanggil namanya dari gerbong paling belakang. "
+              "Biru mencoba membuka peta rahasia untuk menemukan jalur keluar yang aman. "
+              "Namun bayangan mereka justru bergerak sendiri menuju pintu kereta yang terbuka. "
+              "Ketiganya harus memutuskan apakah mereka akan naik atau meninggalkan stasiun itu.")
+          scene_texts = [
+              ("Kereta misterius memasuki stasiun.", "KERETA TENGAH MALAM", "A mysterious train enters an empty midnight station."),
+              ("Raka melihat jam bergerak mundur.", "JAM BERGERAK", "Raka looks up as a large station clock spins backward."),
+              ("Biru membuka peta rahasia.", "PETA RAHASIA", "Biru unfolds a glowing map under dim station lights."),
+              ("Merah datang membawa tiga tiket.", "TIKET MISTERIUS", "Red rival runs toward the friends carrying three tickets."),
+              ("Lampu peron padam satu demi satu.", "LAMPU PADAM", "The station lights go dark in sequence."),
+              ("Raka mendengar namanya dipanggil.", "ADA SUARA", "Raka turns in shock toward an empty carriage."),
+              ("Bayangan mereka bergerak sendiri.", "BAYANGAN HIDUP", "The friends' detached shadows move toward an open train door."),
+              ("Mereka memilih masuk ke kereta.", "PILIHAN TERAKHIR", "The three friends run toward the mysterious train."),
+          ]
           plan = {
               "title": "Misteri Stasiun Terakhir",
               "narration": narration,
               "beats": [
-                  {"duration_seconds": 12, "narration": "Kereta misterius memasuki stasiun.", "caption": "Kereta tengah malam", "image_prompt": "A mysterious train arriving at an empty station platform", "motion_direction": "Pan kiri"},
-                  {"duration_seconds": 12, "narration": "Biru menemukan tiket rahasia.", "caption": "Tiket rahasia", "image_prompt": "A moving shadow in a dark clock tower city", "motion_direction": "Pan kanan"},
-                  {"duration_seconds": 12, "narration": "Mereka melihat paket yang aneh.", "caption": "Paket misterius", "image_prompt": "A mysterious parcel on a midnight shop counter", "motion_direction": "Tilt atas"},
-                  {"duration_seconds": 12, "narration": "Mereka mengejar kendaraan yang melaju.", "caption": "Kejaran di langit", "image_prompt": "A race between flying vehicles above clouds", "motion_direction": "Tilt bawah"},
-                  {"duration_seconds": 12, "narration": "Mereka menemukan pintu rahasia di pulau.", "caption": "Pintu rahasia", "image_prompt": "A hidden door on a mysterious island beach", "motion_direction": "Slow zoom in"},
+                  {"duration_seconds": 7.5, "narration": narration, "caption": cap,
+                   "image_prompt": visual, "motion_direction": "Karakter berjalan dan bergerak, kamera tracking."}
+                  for _, cap, visual in scene_texts
               ],
           }
           with tempfile.TemporaryDirectory(prefix="myuuai-smoke-") as directory:
@@ -84,5 +104,5 @@ jobs:
               report = module.inspect_video(output)
               if report["status"] != "passed":
                   raise SystemExit("Quality Inspector gagal: " + "; ".join(report["errors"]))
-              print(f"Rendered {report['duration_seconds']} seconds, {report['width']}x{report['height']}, {output.stat().st_size} bytes; QC passed.")
+              print(f"Animated render {report['duration_seconds']} seconds, {report['width']}x{report['height']}, {output.stat().st_size} bytes; QC passed.")
           PY
