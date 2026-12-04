@@ -191,7 +191,7 @@ async function generateVoxPlan(request, env) {
       const res = await fetch("https://raw.githubusercontent.com/" + skill.repo + "/HEAD/" + path);
       if (!res.ok) continue;
       const guide = (await res.text()).slice(0, 3500);
-      if (guide.trim()) guides.push({ name: skill.name, repo: skill.repo, stars: Number(skill.stars || 0), guide });
+      if (guide.trim()) guides.push({ id: skill.id, name: skill.name, repo: skill.repo, stars: Number(skill.stars || 0), guide });
     } catch { /* Continue with native workflow if a skill guide is unavailable. */ }
   }
   const refs = guides.map(g => "SKILL REFERENCE: " + g.name + " (" + g.repo + ", " + g.stars + " stars)\n" +
@@ -280,6 +280,7 @@ async function generateVoxPlan(request, env) {
       narration
     },
     selected_skills: guides.map(g => ({ name: g.name, repo: g.repo, stars: g.stars })),
+    selected_skill_ids: guides.map(g => g.id).filter(Boolean),
     workflow: "Eight-scene cinematic stickman storyboard for animated video + neural narration + word-timed subtitles"
   };
 }
