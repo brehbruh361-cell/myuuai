@@ -54,6 +54,38 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y ffmpeg fonts-dejavu-core espeak-ng
           python -m pip install -r requirements-autopilot.txt
+      - name: Probe free Indonesian Edge Neural TTS and word timings
+        continue-on-error: true
+        run: |
+          python - <<'PY'
+          import importlib.util
+          import json
+          import tempfile
+          from pathlib import Path
+
+          spec = importlib.util.spec_from_file_location("myuuai_autopilot_tts_probe", "scripts/autopilot.py")
+          module = importlib.util.module_from_spec(spec)
+          spec.loader.exec_module(module)
+          sample = ("Halo, ini contoh narasi MyuuAI. Raka berlari menuju kereta misterius "
+                    "sementara Biru menemukan petunjuk rahasia di stasiun.")
+          with tempfile.TemporaryDirectory(prefix="myuuai-tts-probe-") as folder:
+              workdir = Path(folder)
+              audio = module.synthesize_voice(sample, workdir)
+              provider = (workdir / "tts-provider.txt").read_text(encoding="utf-8")
+              duration = module.probe_duration(audio)
+              metadata = workdir / "narration-edge.jsonl"
+              word_count = 0
+              if metadata.exists():
+                  for line in metadata.read_text(encoding="utf-8").splitlines():
+                      try:
+                          if json.loads(line).get("type") == "WordBoundary":
+                              word_count += 1
+                      except Exception:
+                          pass
+              print(f"TTS probe provider={provider}; audio={duration:.2f}s; word-boundaries={word_count}")
+              if provider.startswith("Edge Neural") and word_count == 0:
+                  raise SystemExit("Edge Neural audio worked but word-boundary metadata was missing.")
+          PY
       - name: Render a frame-by-frame animated Short offline (no paid API)
         env:
           MYUUAI_FORCE_LOCAL_TTS: "1"
