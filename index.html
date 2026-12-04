@@ -222,12 +222,13 @@ details.final-prompt pre{white-space:pre-wrap;background:#0d0c1d;border:1px soli
 <button class="nav" data-page="story"><span class="ico" aria-hidden="true">▤</span>Story &amp; Episode</button>
 <button class="nav" data-page="prompt"><span class="ico" aria-hidden="true">✧</span>Prompt Builder</button>
 <button class="nav" data-page="aiStudio"><span class="ico" aria-hidden="true">✦</span>AI Content Lab</button>
-<button class="nav" data-page="vox"><span class="ico" aria-hidden="true">🎞</span>Vox Auto Producer</button>
+<button class="nav" data-page="vox"><span class="ico" aria-hidden="true">🎬</span>Manual Animation Studio</button>
 <button class="nav" data-page="trendRadar"><span class="ico" aria-hidden="true">↗</span>Trend Radar</button>
 <div class="nav-label">MANAGEMENT</div>
 <button class="nav" data-page="gallery"><span class="ico" aria-hidden="true">▦</span>Project Gallery</button>
 <button class="nav" data-page="projects"><span class="ico" aria-hidden="true">▣</span>Projects</button>
 <button class="nav" data-page="controlCenter"><span class="ico" aria-hidden="true">🛡</span>Autopilot Control Center</button>
+<button class="nav" data-page="codeAgent"><span class="ico" aria-hidden="true">⌘</span>AI Code Agent</button>
 <button class="nav" data-page="settings"><span class="ico" aria-hidden="true">⚙</span>Settings</button>
 </nav>
 <div class="sidebar-foot">✦ MYUUAI STUDIO<br><span id="activeProjectLabel">Project: Belum ada</span></div>
@@ -257,10 +258,15 @@ details.final-prompt pre{white-space:pre-wrap;background:#0d0c1d;border:1px soli
 </div>
 <img class="hero-mascot" src="assets/myuu-mascot.png" alt="Myuu, maskot MyuuAI: gadis anime berambut perak-lavender dengan busana hanfu futuristik ungu-biru" onerror="this.hidden=true">
 </div>
-<div class="section-head"><h2>Studio Tools</h2><div class="muted">Pilih ruang produksi.</div></div>
+<div class="section-head"><h2>Dua Mode Produksi</h2><div class="muted">Pilih produksi serial otomatis atau buat animasi sendiri.</div></div>
+<div class="cards">
+<button class="card" data-go="controlCenter"><div class="card-icon" aria-hidden="true">🤖</div><h3>Auto Pilot</h3><p>Jalankan serial Shorts otomatis, jaga kontinuitas karakter, render, QC, dan upload YouTube.</p></button>
+<button class="card" data-go="vox"><div class="card-icon" aria-hidden="true">🎬</div><h3>Manual Animation Studio</h3><p>Tentukan sendiri cerita, karakter, gaya animasi, gerakan, suara, dan hasil video.</p></button>
+</div>
+<div class="section-head"><h2>Studio Tools</h2><div class="muted">Pilih ruang produksi lainnya.</div></div>
 <div class="cards">
 <button class="card" data-go="video" data-go-tab="text"><div class="card-icon" aria-hidden="true">🎬</div><h3>Prompt to Video</h3><p>Buat adegan video dari deskripsi teks.</p></button>
-<button class="card" data-go="vox"><div class="card-icon" aria-hidden="true">🎞️</div><h3>Vox Auto Producer</h3><p>Produksi explainer otomatis dari topik sampai video final.</p></button>
+<button class="card" data-go="vox"><div class="card-icon" aria-hidden="true">🎬</div><h3>Manual Animation Studio</h3><p>Buat animasi dari cerita dan arahan visual sendiri.</p></button>
 <button class="card" data-go="video" data-go-tab="reference"><div class="card-icon" aria-hidden="true">🎞️</div><h3>Image to Video</h3><p>Hidupkan gambar menjadi video.</p></button>
 <button class="card" data-go="image"><div class="card-icon" aria-hidden="true">🎨</div><h3>Image Studio</h3><p>Text to Image dan referensi gambar.</p></button>
 <button class="card" data-go="audio"><div class="card-icon" aria-hidden="true">🎧</div><h3>Voice &amp; Audio</h3><p>Suara karakter, musik dan efek.</p></button>
@@ -773,8 +779,8 @@ details.final-prompt pre{white-space:pre-wrap;background:#0d0c1d;border:1px soli
 
 <!-- VOX AUTO PRODUCER -->
 <section class="page" id="vox">
-<h1>Vox <span class="gradient">Auto Producer</span></h1>
-<p class="muted">Ubah satu topik menjadi video explainer collage lengkap dengan naskah, keyframe, gerak kamera, voice-over, musik opsional dan subtitle tertanam.</p>
+<h1>Manual <span class="gradient">Animation Studio</span></h1>
+<p class="muted">Buat animasi sendiri: tentukan topik, karakter, character bible, gaya visual, durasi, gerakan kamera, dan skill produksi. Pipeline menyusun storyboard 8 adegan, membuat visual, voice-over, lalu merakit video vertikal.</p>
 <div class="studio">
  <div class="panel">
   <h3>1. Brief Produksi</h3>
@@ -783,17 +789,19 @@ details.final-prompt pre{white-space:pre-wrap;background:#0d0c1d;border:1px soli
    <div class="field"><label for="voxDuration">Durasi target</label><select id="voxDuration"><option value="30">30 detik</option><option value="45">45 detik</option><option value="60" selected>60 detik</option><option value="90">90 detik</option><option value="120">120 detik</option></select></div>
    <div class="field"><label for="voxLanguage">Bahasa narasi</label><select id="voxLanguage"><option>Bahasa Indonesia</option><option>English</option><option>中文 Mandarin</option></select></div>
   </div>
+  <div class="field"><label for="voxCharacterBible">Character Bible / konsistensi karakter</label><textarea id="voxCharacterBible" rows="3" placeholder="Contoh: Raka stickman putih dengan garis hitam, aksen biru di dada; Biru stickman biru, lebih pendek; pertahankan bentuk dan warna di semua adegan."></textarea><div class="hint">Isi penampilan, warna, sifat, pakaian, dan hubungan karakter agar AI menjaga konsistensi 8 adegan.</div></div>
   <div class="field"><label for="voxCharacter">Karakter suara</label><select id="voxCharacter"><option value="">Suara default laki-laki</option></select></div>
   <div class="field"><label for="voxVoiceSelect">Pilih suara Magic Hour</label><div class="grid2"><select id="voxVoiceSelect"><option value="">Memuat daftar suara...</option></select><button class="btn secondary" type="button" id="voxLoadVoices">Muat suara</button></div><input id="voxVoiceId" placeholder="Voice ID terpilih" readonly><div class="hint" id="voxVoiceHint">Daftar suara diambil otomatis dari akun Magic Hour yang terhubung ke Worker.</div></div>
-  <div class="field"><label for="voxStyle">Gaya visual</label><input id="voxStyle" value="Vox-inspired editorial paper collage, torn paper layers, bold cutout compositions, cinematic documentary colors, clear diagrams"></div>
+  <div class="field"><label for="voxStyle">Gaya visual</label><input id="voxStyle" value="2D cinematic stickman animation, expressive simple line characters, consistent black outlines and character colors, colorful detailed environments, dramatic lighting, dynamic camera movement"></div>
   <div class="field"><label for="voxMotionMode">Gerakan adegan</label><select id="voxMotionMode"><option value="panzoom" selected>Animasi keyframe + camera motion (lebih hemat kredit)</option><option value="ai_motion">AI Image-to-Video tiap adegan (kredit lebih banyak)</option></select></div>
   <div class="field" id="voxModelField" hidden><label for="voxVideoModel">Model animasi AI</label><select id="voxVideoModel"><option value="ltx-2.5">LTX 2.5</option><option value="seedance-2.0-fast">Seedance Fast</option><option value="wan-3.0">Wan 3.0</option><option value="kling-2.6">Kling 2.6</option></select><div class="hint">Mengirim 5 job Image-to-Video terpisah, di luar biaya gambar, voice dan musik.</div></div>
-  <label class="checkline"><input type="checkbox" id="voxMusic" checked> Buat musik latar AI</label>
+  <label class="checkline"><input type="checkbox" id="voxMusic"> Buat musik latar AI (opsional, dapat memakai kredit)</label>
   <div class="notice warn">Pembuatan gambar, voice-over, musik dan animasi AI memakai layanan Magic Hour dan dapat memotong kredit. Mode keyframe lebih hemat. Periksa kredit/provider sebelum mulai. Hasil akhir dirakit di browser HP menjadi WebM.</div>
-  <button class="btn primary" id="voxGenerate">✦ Buat Video Vox Otomatis</button>
+  <button class="btn primary" id="voxGenerate">✦ Generate Animasi Manual</button>
   <p class="notice" id="voxStatus" aria-live="polite">Isi topik dan Voice ID, lalu tekan tombol produksi.</p>
   <div class="divider"></div>
   <h3>Rencana Adegan</h3>
+  <p class="notice" id="voxSelectedSkills">Skill aktif akan dipilih otomatis dari Skill Library berdasarkan brief.</p>
   <pre id="voxPlanPreview" style="white-space:pre-wrap;overflow-wrap:anywhere;background:#0d0b1c;border:1px solid var(--line);border-radius:10px;padding:12px;min-height:100px;color:var(--white)">Storyboard akan muncul setelah AI menyusun rencana.</pre>
  </div>
  <div class="panel">
@@ -828,6 +836,51 @@ details.final-prompt pre{white-space:pre-wrap;background:#0d0c1d;border:1px soli
   </div>
   <p class="notice" id="skillRadarStatus">Jalankan migrasi D1 0002_skill_radar.sql sebelum scan pertama.</p>
   <div id="skillCatalog" class="muted">Katalog skill akan muncul di sini.</div>
+</section>
+
+<!-- AI CODE AGENT -->
+<section class="page" id="codeAgent">
+<h1>AI <span class="gradient">Code Agent</span></h1>
+<p class="muted">Pembaca source code MyuuAI. Muat struktur repo, baca file, lalu minta AI menganalisis bug dan menyusun patch. Mode aman saat ini read-only: tidak mengubah repo atau menjalankan kode eksternal.</p>
+<div class="panel">
+ <div class="section-head"><h2>Repository Reader</h2><span class="badge">READ ONLY</span></div>
+ <div class="grid2">
+  <div class="field"><label>Repository</label><input id="caRepo" value="brehbruh361-cell/myuuai" readonly></div>
+  <div class="field"><label>Branch</label><input id="caBranch" value="main" readonly></div>
+ </div>
+ <div class="toolbar">
+  <button class="btn primary" id="caLoadTree">↻ Baca struktur kode</button>
+  <button class="btn secondary" id="caClearFiles">Lepas semua file</button>
+ </div>
+ <p class="notice" id="caTreeStatus">Tekan Baca struktur kode untuk menelusuri file source MyuuAI.</p>
+ <div class="field"><label for="caFilter">Cari file</label><input id="caFilter" placeholder="Contoh: autopilot.py, worker.js, index.html"></div>
+ <div id="caFileList" class="panel" style="max-height:260px;overflow:auto;padding:8px">Daftar file akan muncul di sini.</div>
+ <div class="section-head"><h3>File yang sudah dibaca</h3><span class="muted" id="caSelectedCount">0 / 4</span></div>
+ <div id="caSelectedFiles" class="muted">Belum ada file dalam konteks analisis.</div>
+ <pre id="caFilePreview" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:320px;overflow:auto;background:#0d0b1c;border:1px solid var(--line);border-radius:10px;padding:12px;color:var(--white)">Pilih file untuk membaca source code.</pre>
+</div>
+<div class="panel">
+ <div class="section-head"><h2>Tanya Code Agent</h2></div>
+ <div class="field"><label for="caTask">Perintah / masalah</label><textarea id="caTask" rows="4" placeholder="Contoh: audit renderer stickman, cari penyebab animasi terlihat kaku, lalu berikan patch konkret untuk memperbaikinya."></textarea></div>
+ <div class="toolbar">
+  <button class="btn primary" id="caAsk">✦ Analisis dengan Code Agent</button>
+  <button class="btn secondary" id="caCopy" disabled>Salin hasil</button>
+ </div>
+ <p class="notice" id="caAskStatus">Code Agent akan membaca file yang dipilih dan memakai maksimal dua skill aktif yang paling relevan.</p>
+ <pre id="caOutput" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:520px;overflow:auto;background:#0d0b1c;border:1px solid var(--line);border-radius:10px;padding:14px;color:var(--white)">Hasil analisis dan patch yang disarankan akan tampil di sini.</pre>
+</div>
+<div class="panel">
+ <div class="section-head"><h2>Skill Library</h2></div>
+ <p class="muted">Tambahkan repo GitHub yang memiliki SKILL.md, scan katalog, lalu periksa dan aktifkan skill. Skill aktif dipakai sebagai panduan teks oleh Code Agent, AI Content Lab, dan Manual Animation Studio; file kode di dalam repo skill tidak dieksekusi.</p>
+ <div class="field"><label for="caSkillRepo">URL GitHub skill atau owner/repo</label><input id="caSkillRepo" placeholder="contoh: https://github.com/owner/video-animation-skill"></div>
+ <div class="toolbar">
+  <button class="btn primary" id="caAddSkill">＋ Tambahkan skill</button>
+  <button class="btn secondary" id="caScanSkills">Cari skill publik</button>
+  <button class="btn secondary" id="caRefreshSkills">Muat katalog</button>
+ </div>
+ <p class="notice" id="caSkillStatus">Skill baru masuk status menunggu pemeriksaan. Aktifkan hanya skill yang isinya sudah diperiksa.</p>
+ <div id="caSkillCatalog" class="muted">Katalog skill akan tampil di sini.</div>
+</div>
 </section>
 
 <!-- AUTOPILOT CONTROL CENTER -->
@@ -1026,7 +1079,7 @@ function updateStats(){
 }
 
 /* ---------- NAVIGATION ---------- */
-const TITLES={dashboard:"Dashboard",image:"Image Studio",video:"Video Studio",clips:"Clip Studio",subtitles:"Subtitle Otomatis",audio:"Voice & Audio Studio",characters:"Character Studio",story:"Story & Episode",prompt:"Prompt Builder",aiStudio:"AI Content Lab",vox:"Vox Auto Producer",trendRadar:"Trend Radar",gallery:"Project Gallery",projects:"Projects",controlCenter:"Autopilot Control Center",settings:"Settings"};
+const TITLES={dashboard:"Dashboard",image:"Image Studio",video:"Video Studio",clips:"Clip Studio",subtitles:"Subtitle Otomatis",audio:"Voice & Audio Studio",characters:"Character Studio",story:"Story & Episode",prompt:"Prompt Builder",aiStudio:"AI Content Lab",vox:"Manual Animation Studio",codeAgent:"AI Code Agent",trendRadar:"Trend Radar",gallery:"Project Gallery",projects:"Projects",controlCenter:"Autopilot Control Center",settings:"Settings"};
 function setSidebar(open){
  $("sidebar").classList.toggle("open",open);$("backdrop").classList.toggle("open",open);$("menuBtn").setAttribute("aria-expanded",String(open));
 }
@@ -2272,7 +2325,7 @@ resumePendingJobs();
 
 
 <script>
-/* Vox Auto Producer: plan -> keyframes -> optional AI motion -> voice/music -> browser render. */
+/* Manual Animation Studio: editable brief -> 8-scene storyboard -> keyframes -> optional AI motion -> voice/music -> browser render. */
 (function(){
  const byId=id=>document.getElementById(id);
  const required=["voxTopic","voxGenerate","voxStatus","voxPlanPreview","voxVideoResult"];
@@ -2520,8 +2573,9 @@ resumePendingJobs();
     language:byId("voxLanguage").value,visual_style:byId("voxStyle").value
    });
    const plan=data.plan;
-   if(!plan||!Array.isArray(plan.beats)||plan.beats.length!==5)throw new Error("Rencana adegan dari AI tidak lengkap.");
+   if(!plan||!Array.isArray(plan.beats)||plan.beats.length!==8)throw new Error("Rencana adegan dari AI tidak lengkap.");
    renderPlan(plan,data.selected_skills||[]);
+   byId("voxSelectedSkills").textContent="Skill yang dipakai: "+((data.selected_skills||[]).map(x=>x.name).join(", ")||"Tidak ada skill aktif yang cocok; memakai pipeline bawaan.");
    setStatus("2/5 Membuat 5 keyframe collage...");
    const assets=[];
    for(let i=0;i<plan.beats.length;i++){
@@ -2529,7 +2583,7 @@ resumePendingJobs();
     setStatus("2/5 Membuat keyframe "+(i+1)+"/5...");
     const form=new FormData();form.append("prompt",beat.image_prompt+"\\nVertical 9:16 composition. Consistent editorial paper-collage art direction across all five scenes. No readable text, no watermark.");
     form.append("aspect_ratio","9:16");
-    const image=await createMedia(db.settings.routeImage,form,"image","image","Vox keyframe "+(i+1),beat.image_prompt,setStatus);
+    const image=await createMedia(db.settings.routeImage,form,"image","image","Manual animation keyframe "+(i+1),beat.image_prompt,setStatus);
     const imageAsset=await loadImage(image.blob);
     if(aiMotion){
      setStatus("3/5 Menggerakkan adegan "+(i+1)+"/5 dengan AI video...");
@@ -2571,6 +2625,151 @@ resumePendingJobs();
    button.disabled=false;button.textContent=old;
   }
  });
+})();
+</script>
+
+<script>
+/* MyuuAI Code Agent UI: repository reader, read-only code analysis, and SKILL.md library. */
+(function(){
+ const $=id=>document.getElementById(id);
+ const memory=new Map();
+ let tree=[];
+ let lastOutput="";
+ function settings(){
+  try{return (JSON.parse(localStorage.getItem("myuuai_full_v3")||"{}").settings)||{}}
+  catch(_){return {}}
+ }
+ async function call(path,body){
+  const cfg=settings(),base=String(cfg.workerUrl||"").trim().replace(/\/+$/,"");
+  if(!base||!/^https:\/\//i.test(base))throw Error("Simpan Worker URL di Settings terlebih dahulu.");
+  const headers={"Content-Type":"application/json"};
+  if(cfg.accessToken)headers["X-MyuuAI-Token"]=cfg.accessToken;
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),45000);
+  try{
+   const response=await fetch(base+path,{method:body?"POST":"GET",headers,signal:controller.signal,...(body?{body:JSON.stringify(body)}:{})});
+   const data=await response.json().catch(()=>({}));
+   if(!response.ok||data.success===false)throw Error(data.error||("HTTP "+response.status));
+   return data;
+  }finally{clearTimeout(timer)}
+ }
+ function setStatus(id,value){if($(id))$(id).textContent=value}
+ function renderTree(filter){
+  const box=$("caFileList");box.replaceChildren();
+  const q=String(filter||"").trim().toLowerCase();
+  const visible=tree.filter(file=>!q||file.path.toLowerCase().includes(q)).slice(0,100);
+  if(!visible.length){box.textContent="Tidak ada file yang cocok.";return}
+  visible.forEach(file=>{
+   const row=document.createElement("div");row.style.cssText="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px;border-bottom:1px solid var(--line)";
+   const label=document.createElement("span");label.style.cssText="font-size:11px;overflow-wrap:anywhere";label.textContent=file.path+" · "+(file.size||0)+" B";
+   const button=document.createElement("button");button.className="btn secondary";button.textContent=memory.has(file.path)?"✓ Dibaca":"Baca";
+   button.disabled=memory.has(file.path);
+   button.onclick=()=>readFile(file.path,button);
+   row.append(label,button);box.append(row);
+  });
+ }
+ async function readFile(path,button){
+  if(memory.has(path))return;
+  if(memory.size>=4){setStatus("caTreeStatus","Maksimal 4 file dapat dimasukkan ke satu analisis. Lepas file yang tidak diperlukan.");return}
+  button.disabled=true;button.textContent="Membaca...";
+  try{
+   const data=await call("/api/code-agent/read?path="+encodeURIComponent(path));
+   memory.set(path,{path:data.path,content:data.content});
+   $("caFilePreview").textContent="// "+data.path+" · "+data.language+" · "+data.size+" bytes\n\n"+data.content;
+   renderSelected();renderTree($("caFilter").value);
+   setStatus("caTreeStatus","Berhasil membaca "+path+". File masuk ke konteks Code Agent.");
+  }catch(error){button.disabled=false;button.textContent="Baca";setStatus("caTreeStatus","Gagal membaca "+path+": "+error.message)}
+ }
+ function renderSelected(){
+  const box=$("caSelectedFiles");box.replaceChildren();
+  if(!memory.size)box.textContent="Belum ada file dalam konteks analisis.";
+  memory.forEach((file,path)=>{
+   const chip=document.createElement("button");chip.className="btn secondary";chip.style.margin="3px";chip.textContent="× "+path;
+   chip.title="Hapus dari konteks";chip.onclick=()=>{memory.delete(path);renderSelected();renderTree($("caFilter").value)};
+   box.append(chip);
+  });
+  setStatus("caSelectedCount",memory.size+" / 4");
+ }
+ async function loadTree(){
+  $("caLoadTree").disabled=true;setStatus("caTreeStatus","Membaca struktur repository di GitHub...");
+  try{
+   const data=await call("/api/code-agent/tree");tree=data.files||[];
+   $("caRepo").value=data.repo||"brehbruh361-cell/myuuai";$("caBranch").value=data.branch||"main";
+   setStatus("caTreeStatus","Berhasil memuat "+tree.length+" file source yang aman dibaca"+(data.truncated?" (tree GitHub terpotong; tampilkan file yang tersedia).":"."));
+   renderTree($("caFilter").value);
+  }catch(error){setStatus("caTreeStatus","Gagal memuat struktur repo: "+error.message)}
+  finally{$("caLoadTree").disabled=false}
+ }
+ async function ask(){
+  const task=$("caTask").value.trim();if(!task){setStatus("caAskStatus","Tulis perintah terlebih dahulu.");return}
+  $("caAsk").disabled=true;$("caCopy").disabled=true;setStatus("caAskStatus","Code Agent sedang membaca konteks dan skill aktif...");
+  try{
+   const data=await call("/api/code-agent/ask",{task,files:[...memory.values()]});
+   lastOutput=data.output||"Tidak ada output.";
+   $("caOutput").textContent=lastOutput;
+   const skills=(data.selected_skills||[]).map(x=>x.name).join(", ")||"tidak ada";
+   setStatus("caAskStatus","Analisis selesai · "+(data.files_read||[]).length+" file dibaca · skill: "+skills+". Mode read-only; patch belum diterapkan.");
+   $("caCopy").disabled=false;
+  }catch(error){setStatus("caAskStatus","Code Agent gagal: "+error.message);$("caOutput").textContent=error.message}
+  finally{$("caAsk").disabled=false}
+ }
+ async function loadSkills(){
+  setStatus("caSkillStatus","Memuat katalog skill...");
+  try{
+   const data=await call("/api/skills/catalog");const box=$("caSkillCatalog");box.replaceChildren();
+   const skills=data.skills||[];
+   if(!skills.length){box.textContent="Belum ada skill. Tambahkan repo dengan SKILL.md atau jalankan pencarian.";return}
+   skills.forEach(skill=>{
+    const card=document.createElement("div");card.className="item";
+    const title=document.createElement("b");title.textContent=skill.name+" · "+String(skill.status||"pending_review").toUpperCase();
+    const desc=document.createElement("p");desc.textContent=(skill.description||"Tanpa deskripsi")+" · "+skill.repo+" · "+(skill.skill_path||"SKILL.md")+" · lisensi "+(skill.license||"unknown");
+    const link=document.createElement("a");link.href=skill.url;link.target="_blank";link.rel="noopener";link.textContent="Lihat sumber GitHub";
+    card.append(title,desc,link);
+    if(skill.status!=="active"){
+     const activate=document.createElement("button");activate.className="btn primary";activate.textContent="Aktifkan";
+     activate.onclick=()=>setSkill(skill.id,"active",activate);
+     card.append(activate);
+    }
+    if(skill.status!=="rejected"){
+     const reject=document.createElement("button");reject.className="btn secondary";reject.textContent="Tolak";
+     reject.onclick=()=>setSkill(skill.id,"rejected",reject);
+     card.append(reject);
+    }
+    if(skill.status==="active"){
+     const disable=document.createElement("button");disable.className="btn secondary";disable.textContent="Nonaktifkan";
+     disable.onclick=()=>setSkill(skill.id,"pending_review",disable);
+     card.append(disable);
+    }
+    box.append(card);
+   });
+   setStatus("caSkillStatus",skills.length+" skill dalam katalog · "+skills.filter(x=>x.status==="active").length+" aktif. Skill dipakai sebagai panduan, bukan executable code.");
+  }catch(error){setStatus("caSkillStatus","Gagal memuat skill: "+error.message)}
+ }
+ async function setSkill(id,status,button){
+  button.disabled=true;
+  try{await call("/api/skills/status",{id,status});await loadSkills()}
+  catch(error){setStatus("caSkillStatus",error.message);button.disabled=false}
+ }
+ $("caLoadTree")?.addEventListener("click",loadTree);
+ $("caFilter")?.addEventListener("input",()=>renderTree($("caFilter").value));
+ $("caClearFiles")?.addEventListener("click",()=>{memory.clear();renderSelected();renderTree($("caFilter").value);$("caFilePreview").textContent="Pilih file untuk membaca source code."});
+ $("caAsk")?.addEventListener("click",ask);
+ $("caCopy")?.addEventListener("click",async()=>{try{await navigator.clipboard.writeText(lastOutput);setStatus("caAskStatus","Hasil analisis disalin.")}catch(_){setStatus("caAskStatus","Clipboard tidak tersedia di browser.")}});
+ $("caRefreshSkills")?.addEventListener("click",loadSkills);
+ $("caAddSkill")?.addEventListener("click",async()=>{
+  const repo=$("caSkillRepo").value.trim();if(!repo){setStatus("caSkillStatus","Masukkan URL GitHub atau owner/repo.");return}
+  $("caAddSkill").disabled=true;setStatus("caSkillStatus","Memeriksa repo dan mencari SKILL.md...");
+  try{const d=await call("/api/skills/add",{repo});setStatus("caSkillStatus","Skill ditemukan: "+d.skill.name+". Status pending review; periksa isinya sebelum aktif.");await loadSkills()}
+  catch(error){setStatus("caSkillStatus","Gagal menambahkan skill: "+error.message)}
+  finally{$("caAddSkill").disabled=false}
+ });
+ $("caScanSkills")?.addEventListener("click",async()=>{
+  $("caScanSkills").disabled=true;setStatus("caSkillStatus","Mencari skill di GitHub...");
+  try{const d=await call("/api/skills/scan",{});setStatus("caSkillStatus","Scan selesai: "+d.scanned+" repo, "+d.added+" baru, "+d.updated+" diperbarui, "+d.skipped+" dilewati.");await loadSkills()}
+  catch(error){setStatus("caSkillStatus","Scan gagal: "+error.message)}
+  finally{$("caScanSkills").disabled=false}
+ });
+ document.querySelector('[data-page="codeAgent"]')?.addEventListener("click",()=>{loadSkills()});
+ renderSelected();
 })();
 </script>
 
