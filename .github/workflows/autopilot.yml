@@ -2,11 +2,14 @@ name: MyuuAI Free Autopilot
 
 on:
   schedule:
-    # Daily schedule uses Jakarta time (UTC+7): 10:17, 10:47, and 11:17 WIB.
-    # Multiple staggered slots provide retry opportunities if GitHub delays a scheduled event.
+    # Jakarta time (UTC+7): 10:17, 10:47, 11:17, then retry windows 12:47, 13:17, and 13:47 WIB.
+    # Worker D1 claim blocks duplicates after a completed upload and permits retry only for failed/stale jobs.
     - cron: "17 3 * * *"
     - cron: "47 3 * * *"
     - cron: "17 4 * * *"
+    - cron: "47 5 * * *"
+    - cron: "17 6 * * *"
+    - cron: "47 6 * * *"
   workflow_dispatch:
 
 concurrency:
