@@ -292,38 +292,74 @@ async function generateGeminiTts(request, env, cors) {
   let audio = null, lastError = "";
   for (const model of models) {
     const payload = {
-      contents: [{ role:"user", parts:[{ text, speechMetadata:{style:"Native Bahasa Indonesia storyteller. Warm, lively, expressive, cinematic conversational pacing, clear pronunciation and natural pauses. Clean dry studio narration."} }] }],
-      generationConfig: {
-        responseModalities:["AUDIO"],
-        speechConfig:{ voiceConfig:{ prebuiltVoiceConfig:{ voiceName:voice } }, languageCode:"id-ID" }
-      }
+      model,
+      input: [{
+        type: "user_input",
+        content: [{
+          type: "text",
+          text,
+          annotations: [{
+            type: "speech_metadata",
+            style: "Native Bahasa Indonesia narrator. Warm, expressive, clear pronunciation, natural conversational pacing, confident storytelling, varied intonation and short dramatic pauses. Keep words distinct and avoid rushing. Clean dry studio voice."
+          }]
+        }]
+      }],
+      response_format: { type: "audio" },
+      generation_config: { speech_config: [{ voice }] }
     };
-    const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent", {
-      method:"POST",
-      headers:{"x-goog-api-key":key,"Content-Type":"application/json"},
-      body:JSON.stringify(payload),
-      signal:AbortSignal.timeout(90000)
-    });
-    const data = await response.json().catch(()=>({}));
-    if (!response.ok) { lastError = model + " HTTP " + response.status + ": " + String(data.error?.message || "").slice(0,220); continue; }
-    for (const candidate of data.candidates || []) {
-      for (const part of candidate.content?.parts || []) {
-        const inline = part.inlineData || part.inline_data || {};
-        if (String(inline.mimeType || inline.mime_type || "").startsWith("audio/") && inline.data) { audio=inline.data; break; }
+    let response;
+    try {
+      response = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
+        method: "POST",
+        headers: {
+          "x-goog-api-key": key,
+          "Content-Type": "application/json",
+          "Api-Revision": "2026-05-20"
+        },
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(120000)
+      });
+    } catch (error) {
+      lastError = model + " koneksi gagal: " + String(error?.message || error).slice(0, 180);
+      continue;
+    }
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      lastError = model + " HTTP " + response.status + ": " + String(data.error?.message || data.message || "").slice(0, 260);
+      continue;
+    }
+    // REST Interactions response returns base64 audio in model_output steps.
+    for (const step of data.steps || []) {
+      for (const part of step.content || []) {
+        if (part.type === "audio" && typeof part.data === "string" && part.data.length > 100) {
+          audio = part.data;
+          break;
+        }
       }
       if (audio) break;
     }
+    // Keep SDK-style response support for compatible gateway responses.
+    if (!audio && typeof data.output_audio?.data === "string") audio = data.output_audio.data;
     if (audio) break;
-    lastError = "Gemini tidak mengembalikan audio.";
+    lastError = model + " tidak mengembalikan blok audio.";
   }
   if (!audio) throw new HttpError(502, "Gemini TTS gagal: " + lastError + ". Manual Studio akan mencoba provider cadangan.");
   let bytes;
   try { bytes = Uint8Array.from(atob(audio), c => c.charCodeAt(0)); }
   catch { throw new HttpError(502, "Data audio Gemini tidak valid."); }
-  if (bytes.length < 20000 || String.fromCharCode(...bytes.slice(0,4)) !== "RIFF") {
-    throw new HttpError(502, "Gemini mengembalikan audio kosong atau bukan WAV PCM.");
+  if (bytes.length < 20000 || String.fromCharCode(...bytes.slice(0, 4)) !== "RIFF") {
+    throw new HttpError(502, "Gemini TTS tidak mengembalikan WAV PCM lengkap (RIFF).");
   }
-  return new Response(bytes, { status:200, headers:{ ...cors, "Content-Type":"audio/wav", "Content-Length":String(bytes.length), "Cache-Control":"no-store", "X-MyuuAI-TTS-Provider":"Gemini TTS" } });
+  return new Response(bytes, {
+    status: 200,
+    headers: {
+      ...cors,
+      "Content-Type": "audio/wav",
+      "Content-Length": String(bytes.length),
+      "Cache-Control": "no-store",
+      "X-MyuuAI-TTS-Provider": "Gemini 3.8 Flash TTS"
+    }
+  });
 }
 
 async function readAutopilotSettings(env) {
