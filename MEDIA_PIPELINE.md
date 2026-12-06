@@ -13,17 +13,19 @@ The Manual Studio path is a true Text-to-Video pipeline, separate from the free 
 
 Manual Studio's free-first video path requires `AGNES_API_KEY`, `GEMINI_API_KEY` for Gemini 2.5 Flash Preview TTS, and `GROQ_API_KEY` for real per-word Whisper timestamps. Gemini and Groq publish free tiers, but their quotas and rate limits apply. Agnes Video 2.5 Flash is currently listed as a limited-time $0 promotion in public provider references; check the Agnes console before generating because that promotion can change. The app spaces video task submissions by at least 61 seconds, matching the conservative free-access request-rate reference; eight clips can take several minutes. No API provider can guarantee zero errors or unlimited free usage.
 
-## AI-cartoon Autopilot renderer
+## Local 2D cartoon Autopilot renderer (no Agnes dependency)
 
-The daily GitHub Actions workflow uses a reference-led AI image-to-video pipeline in production. It does not use the local looping stickman renderer as a production fallback:
+The daily GitHub Actions workflow uses a local frame-by-frame 2D cut-out/cartoon renderer. It does not call a video-generation API.
 
-1. Story plan: Cloudflare Workers AI plans eight Indonesian scenes. A local story outline is available if planning fails, but the video still must pass through the AI visual pipeline.
-2. Character lock: Agnes Image 2.5 Flash creates one character model sheet from the saved series Character Bible. The model sheet is reused as a visual reference for all scene illustrations.
-3. Scene art: Agnes Image 2.5 Flash generates a distinct vertical 9:16 illustrated keyframe for each of the eight scenes, using the model sheet as a reference. The prompt calls for large expressive cartoon faces, consistent clothing and proportions, detailed environments, readable poses and cinematic lighting.
-4. Real motion: Agnes Video 2.5 Flash animates each illustrated scene in reference mode. Each clip receives the scene illustration and character sheet; prompts require continuous body acting, facial changes, prop/environment movement and purposeful camera motion. A still image or generic stickman fallback is never silently uploaded.
-5. Narration: Gemini TTS is preferred when configured; Edge Neural TTS follows, with Piper Indonesian and eSpeak as offline speech fallbacks. Audio longer than 60 seconds is rejected rather than cut off.
-6. Captions and sound: Edge TTS word boundaries or available speech timestamps drive subtitles; local generated sound effects are mixed with narration. Offline speech fallbacks use per-scene proportional subtitle timing.
-7. Output and QC: the episode is 45–60 seconds, vertical 9:16, upscaled from Agnes Flash 720P to 1080×1920 for delivery, with audio/video tracks and file size ≤60 MB. Upscaling changes the output dimensions but does not create native 1080P source detail. Failed QC prevents YouTube upload.
+1. Story plan: Cloudflare Workers AI creates eight Indonesian story beats. A local fallback story remains available if planning fails.
+2. Character drawing: Pillow draws consistent large round expressive faces, hood/hoodie bodies, hands, joints, shoes and facial expressions using the series character bible and character color.
+3. Environment drawing: the renderer selects scene-specific background layouts (bedroom/window/curtains/bed/lamp, station/platform/train windows, shop shelves, island or street) and adds story props and atmospheric particles.
+4. Animation: each beat is classified into an action such as phone use, sitting, looking, fear, reaching, pointing, walking or running. Limbs are posed from separate key poses and animated over frames. Suspense scenes can reveal a shadow figure in the window; camera push-in and short shake effects are layered on selected beats. It is real frame-by-frame motion, not still images with pan/zoom.
+5. Narration and sound: Gemini TTS is preferred when configured; Edge Neural TTS, Piper Indonesian and eSpeak are fallbacks. Locally generated sound effects are mixed with narration.
+6. Captions: Edge TTS word boundaries are used when available. Other speech engines use proportional scene timing as a fallback.
+7. Output: 45–60 seconds, vertical 9:16. The 720×1280 local render is scaled to 1080×1920 in final assembly; this is upscaling, not native 1080P detail. ffprobe checks audio/video tracks, duration, resolution and upload size before YouTube upload.
+
+This avoids Agnes, Magic Hour and paid video-generation APIs in the daily Autopilot. The tradeoff is that the local engine uses designed character rigs and known actions/backgrounds rather than a generative video model. It is predictable and has no video credits, but cannot produce arbitrary complex motion beyond its rig and scene library.
 
 ## Edge Neural TTS
 
