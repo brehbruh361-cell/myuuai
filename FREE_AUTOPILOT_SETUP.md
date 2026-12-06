@@ -1,4 +1,4 @@
-# MyuuAI AI-Cartoon Story Autopilot
+# MyuuAI Local 2D Cartoon Story Autopilot
 
 MyuuAI's daily story Autopilot uses a fully local procedural 2D cut-out/cartoon renderer on GitHub Actions. It draws expressive hoodie characters, detailed illustrated environments and story props, animates different character poses per scene, adds camera movement, then mixes Indonesian narration, subtitles and sound with FFmpeg. The daily video pipeline does not call Agnes or any external video-generation API.
 
@@ -6,7 +6,7 @@ MyuuAI's daily story Autopilot uses a fully local procedural 2D cut-out/cartoon 
 
 1. Runs the main daily production attempt at **10:17 WIB** through GitHub Actions, with automatic backup attempts at **10:47 WIB** and **11:17 WIB**. You can also start a run manually from Actions > MyuuAI Free Autopilot > Run workflow. The D1 daily job lock allows at most one completed upload per Jakarta date; a later slot only retries when an earlier job was recorded as failed.
 2. Starts an original story from the built-in Story Universe library. It does **not** select the story plot from Google Trends or current news.
-3. Uses the MyuuAI Cloudflare Worker / Workers AI `/api/vox/plan` endpoint to plan eight scenes in Bahasa Indonesia (target 58 seconds), with a local eight-scene fallback. The recurring cast is Raka (black-and-white stickman), Biru (blue stickman), and Merah (red stickman).
+3. Uses the MyuuAI Cloudflare Worker / Workers AI `/api/vox/plan` endpoint to plan eight scenes in Bahasa Indonesia (target 58 seconds), with a local eight-scene fallback. The recurring cast is Raka (black hoodie, pale expressive face), Biru (blue hoodie, pale expressive face), and Merah (maroon hoodie, pale expressive face).
 4. Continues the previous episode using the saved series state, character bible, and recap. A story is planned as a ten-episode arc; after its finale, the next run chooses a new story universe.
 5. If Workers AI planning fails, a local fallback storyboard is available, with a different opening for each built-in story universe.
 6. Creates Indonesian narration with Edge Neural TTS (`id-ID-ArdiNeural`, rate +5%) and captures word-boundary timestamps. Piper Indonesian is the offline fallback; eSpeak is the emergency fallback. Edge Neural uses a community client and is not a guaranteed service.
