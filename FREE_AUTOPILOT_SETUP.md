@@ -47,13 +47,29 @@ Open MyuuAI > Settings, paste the same value into the app's **Access Token** fie
 Optional repository variable:
 - `MYUUAI_WORKER_URL` = the actual Worker URL, for example `https://myuuai.example.workers.dev`.
 
-### 3. Connect YouTube once
+### 3. Set up AI cartoon generation safely
+
+The current production renderer creates one character model sheet and eight illustrated scene references using Agnes Image 2.5 Flash, then animates eight video clips using Agnes Video 2.5 Flash.
+
+Add the provider key only as a GitHub Actions repository secret:
+- Secret name: `AGNES_API_KEY`
+- Never paste this key into the repository, a public variable, or chat.
+
+The workflow defaults both provider switches to OFF. Before enabling them, open the Agnes pricing/billing dashboard and confirm that your own account is charged **$0** for both Flash models. The published trial price is not a permanent unlimited-free promise; Agent Plan usage is billed at list price and is not eligible for model-level limited-time trial offers.
+
+Only when the account page confirms the $0 trial price, add these GitHub Actions repository variables:
+- `AGNES_VIDEO_ENABLED` = `1`
+- `AGNES_FREE_TRIAL_CONFIRMED` = `1`
+
+If the pricing screen shows a non-zero rate, do not set these variables. Autopilot will stop before submitting a video task, rather than risk an unexpected charge. Image/video service availability and trial eligibility can change.
+
+### 4. Connect YouTube once
 
 In MyuuAI > YouTube Studio, select Login Google / YouTube and grant the YouTube upload permission. The Worker stores the refresh token encrypted in D1.
 
 Cloudflare secrets `YOUTUBE_CLIENT_ID`, `YOUTUBE_CLIENT_SECRET`, and `YOUTUBE_SESSION_SECRET` must be configured. Keep the session secret stable. Google's OAuth app in Testing mode can expire refresh tokens after 7 days; use an appropriate production/published OAuth configuration if Google requires it for durable access.
 
-### 4. Enable autopilot deliberately
+### 5. Enable autopilot deliberately
 
 Open the MyuuAI YouTube Studio panel:
 - Set the channel niche.
@@ -63,7 +79,7 @@ Open the MyuuAI YouTube Studio panel:
 
 The master switch is OFF by default. The workflow produces at most one video per Jakarta day. After checking the private upload in YouTube Studio, you can explicitly switch privacy to Unlisted or Public.
 
-### 5. Monitor and test
+### 6. Monitor and test
 
 Open **Autopilot Control Center** in MyuuAI to inspect Worker, D1, Workers AI binding, YouTube connection, latest story memory, QC report, and recent job history. The **Buka GitHub Actions** button opens the workflow page.
 
@@ -73,7 +89,7 @@ If a run fails after rendering, GitHub Actions preserves the MP4 as a failure ar
 
 ## Cost and limits
 
-- The default workflow does not call Magic Hour or ElevenLabs. The Agnes connector is disabled by default and is hard-coded to the Flash model only; it never switches to the paid Agnes Video 2.5 model.
+- The default workflow does not call Magic Hour or ElevenLabs. Agnes AI video is OFF by default and locked to Agnes Image 2.5 Flash + Agnes Video 2.5 Flash. It only runs after the API key, provider-enable variable, and explicit $0 trial-price confirmation are configured. The official trial price may be $0 for eligible default trial users; Agent Plan use is billed at list price.
 - Workers AI has a limited account-specific allowance; it is not unlimited.
 - Piper model downloads can take time on a cold run; eSpeak is the offline fallback.
 - GitHub Actions scheduling is not guaranteed to start at the exact minute.
