@@ -9,7 +9,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
 W, H = 720, 1280
-FPS = int(os.getenv("MYUUAI_TEST_RENDER_FPS", "12"))
+FPS = int(os.getenv("MYUUAI_TEST_RENDER_FPS", "30"))
 INK = (13, 11, 20, 255)
 FACE = (249, 248, 242, 255)
 PURPLE_WALL = (39, 30, 62, 255)
