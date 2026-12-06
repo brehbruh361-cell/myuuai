@@ -37,7 +37,8 @@ jobs:
       MYUUAI_TTS_RATE: '+8%'
       MYUUAI_TTS_PITCH: '+1Hz'
       AGNES_API_KEY: ${{ secrets.AGNES_API_KEY }}
-      AGNES_VIDEO_ENABLED: ${{ vars.AGNES_VIDEO_ENABLED || '1' }}
+      AGNES_VIDEO_ENABLED: ${{ vars.AGNES_VIDEO_ENABLED || '0' }}
+      AGNES_FREE_TRIAL_CONFIRMED: ${{ vars.AGNES_FREE_TRIAL_CONFIRMED || '0' }}
     steps:
       - name: Checkout MyuuAI
         uses: actions/checkout@v4
