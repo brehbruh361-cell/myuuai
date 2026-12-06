@@ -70,7 +70,13 @@ jobs:
           grep -Fq 'if (!/^daily-\d{4}-\d{2}-\d{2}$/.test(id) || !status)' worker.js
       - name: Check autopilot Python syntax and free-only boundary
         run: |
-          python -m py_compile scripts/autopilot.py
+          python -m py_compile scripts/autopilot.py scripts/agnes_video.py
+          grep -Fq 'agnes-image-2.5-flash' scripts/agnes_video.py
+          grep -Fq 'agnes-video-2.5-flash' scripts/agnes_video.py
+          grep -Fq 'mode": "reference"' scripts/agnes_video.py
+          grep -Fq 'MYUUAI_FORCE_LOCAL_RENDER' scripts/autopilot.py
+          grep -Fq 'resolusi bukan 1080x1920' scripts/autopilot.py
+          grep -Fq 'durasi bukan target Shorts 45–60 detik' scripts/autopilot.py
           grep -Fq 'def inspect_video' scripts/autopilot.py
           grep -Fq 'quality_report' scripts/autopilot.py
           grep -Fq 'Cerita orisinal MyuuAI • tanpa tren' scripts/autopilot.py
@@ -128,9 +134,10 @@ jobs:
               if provider.startswith("Edge Neural") and word_count == 0:
                   raise SystemExit("Edge Neural audio worked but word-boundary metadata was missing.")
           PY
-      - name: Render a frame-by-frame animated Short offline (no paid API)
+      - name: Render an offline animation smoke test (no paid API)
         env:
           MYUUAI_FORCE_LOCAL_TTS: "1"
+          MYUUAI_FORCE_LOCAL_RENDER: "1"
         run: |
           python - <<'PY'
           import importlib.util
