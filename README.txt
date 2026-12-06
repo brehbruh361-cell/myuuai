@@ -5,8 +5,8 @@ CORE FILES
 - myuuai-control-center.js: health, story-memory and quality-status panel
 - code-agent.js: read-only GitHub repository reader, AI code analysis and approved skill context
 - worker.js: Cloudflare Worker backend
-- scripts/autopilot.py: episodic AI-cartoon story planner, narration, subtitles and upload orchestration
-- scripts/agnes_video.py: character model sheet, scene-reference illustration and AI video animation pipeline
+- scripts/autopilot.py: episodic story planner, narration, subtitles and upload orchestration
+- scripts/cartoon_engine.py: local layered 2D cartoon character, environment and frame animation renderer
 - index.html: Manual Animation Studio (custom brief, character bible, 8-scene story plan, keyframes, optional AI motion)
 - .github/workflows/autopilot.yml: daily/manual YouTube autopilot
 - .github/workflows/validate.yml: syntax and offline render validation
@@ -22,8 +22,8 @@ FREE-FIRST AUTOPILOT
 - Original Story Universe selection; the story plot is not selected from Google Trends.
 - Ten-episode story arcs with persistent Raka/Biru/Merah Character Bible and recap.
 - Workers AI story planning with an offline local-story fallback.
-- Character model-sheet locking plus eight distinct AI-illustrated scene references.
-- Agnes Video 2.5 Flash reference animation with real scene motion; no silent generic-stickman fallback.
+- Local layered 2D cartoon rigs with large expressive heads, hoodie bodies, pose-based movement and scene-specific backgrounds/props.
+- No Agnes, no video API, and no video-generation credits required by daily Autopilot.
 - Indonesian TTS, timed subtitles, sound mix, 45–60 second vertical delivery and ffprobe Quality Inspector.
 - No Magic Hour or ElevenLabs calls in the daily autopilot workflow. Agnes trial pricing/availability is account-specific and can change.
 
@@ -33,7 +33,7 @@ MANUAL ANIMATION STUDIO
 - Image and voice generation still depend on configured Magic Hour services and may consume credits. Music generation is off by default.
 
 IMPORTANT LIMITS
-The result is 2D stickman motion-graphics with camera movement, not yet fully rigged character animation or text-to-video diffusion. Workers AI, GitHub Actions and YouTube still have their own availability and usage limits. "Free-first" does not mean unlimited.
+The result is procedural 2D cut-out/cartoon animation with a controlled character rig, not generative AI video or unrestricted full-body animation. Workers AI, GitHub Actions and YouTube still have their own availability and usage limits. "Free-first" does not mean unlimited.
 
 SECURITY
 Never put provider API keys in index.html, GitHub Pages source, or browser settings.
