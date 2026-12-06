@@ -295,8 +295,9 @@ def _draw_hoodie_character(d, x, ground, scale, phase, action="idle",
     d.line((x+17*s,body_top+18*s,x+8*s,body_top+78*s),fill=(182,174,180,190),width=max(2,int(3*s)))
     # Arms and hand poses.
     if action in ("phone_sit","phone"):
-        left=[(x-59*s,body_top+46*s),(x-75*s,body_top+103*s),(x-23*s,body_top+124*s)]
-        right=[(x+59*s,body_top+46*s),(x+76*s,body_top+99*s),(x+24*s,body_top+124*s)]
+        phone_motion=math.sin(phase*3.0)*4*s
+        left=[(x-59*s,body_top+46*s),(x-75*s,body_top+103*s+phone_motion),(x-23*s,body_top+124*s+phone_motion)]
+        right=[(x+59*s,body_top+46*s),(x+76*s,body_top+99*s-phone_motion),(x+24*s,body_top+124*s-phone_motion)]
     elif action in ("fear",):
         lift=(math.sin(phase*2)+1)*.5
         left=[(x-60*s,body_top+48*s),(x-105*s,body_top+5*s),(x-91*s,body_top-45*s-lift*13*s)]
@@ -364,7 +365,7 @@ def _draw_hoodie_character(d, x, ground, scale, phase, action="idle",
             brow_lift=13*s if emotion in ("fear","shock") else 0
             d.line((ex-17*s,brow_y-brow_lift,ex+15*s,brow_y-6*s-brow_lift),
                    fill=(8,8,14,255),width=max(3,int(7*s)))
-            d.ellipse((ex-eye_w,head_y-2*s-eye_h,ex+eye_w,head_y-2*s+eye_h),
+            d.ellipse((ex-eye_w,head_y-2*s-eye_h*blink_scale,ex+eye_w,head_y-2*s+eye_h*blink_scale),
                       fill=(9,9,17,255))
             d.ellipse((ex-5*s,head_y-14*s,ex+3*s,head_y-6*s),fill=(255,255,255,235))
         if emotion in ("fear","shock"):
@@ -374,15 +375,18 @@ def _draw_hoodie_character(d, x, ground, scale, phase, action="idle",
         elif emotion=="sad":
             d.arc((x-25*s,head_y+43*s,x+25*s,head_y+80*s),200,340,fill=(8,8,15,255),width=max(3,int(6*s)))
         else:
-            d.arc((x-24*s,head_y+46*s,x+24*s,head_y+79*s),8,172,fill=(8,8,15,255),width=max(3,int(6*s)))
+            # A calm, nearly straight mouth is the default expression in the reference.
+            _line(d,[(x-13*s,head_y+66*s),(x,head_y+69*s),(x+13*s,head_y+66*s)],
+                  (8,8,15,255),max(3,int(5*s)))
     # Mobile phone held close to the chest.
     if action in ("phone","phone_sit") and not monster:
         px=x
         py=body_top+147*s
         d.rounded_rectangle((px-24*s,py-56*s,px+24*s,py+28*s),radius=int(8*s),
                             fill=(7,9,18,255),outline=(173,177,191,255),width=max(2,int(4*s)))
+        pulse=int(145+45*(0.5+0.5*math.sin(phase*3)))
         d.rounded_rectangle((px-17*s,py-45*s,px+17*s,py+14*s),radius=4,
-                            fill=(73,153,236,255))
+                            fill=(73,153,pulse,255))
         d.ellipse((px-3*s,py+18*s,px+3*s,py+24*s),fill=(200,200,205,255))
 
 def _draw_phone_message(d, text):
