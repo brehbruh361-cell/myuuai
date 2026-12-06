@@ -70,11 +70,12 @@ jobs:
           grep -Fq 'if (!/^daily-\d{4}-\d{2}-\d{2}$/.test(id) || !status)' worker.js
       - name: Check autopilot Python syntax and free-only boundary
         run: |
-          python -m py_compile scripts/autopilot.py scripts/agnes_video.py
-          grep -Fq 'agnes-image-2.5-flash' scripts/agnes_video.py
-          grep -Fq 'agnes-video-2.5-flash' scripts/agnes_video.py
-          grep -Fq 'mode": "reference"' scripts/agnes_video.py
-          grep -Fq 'MYUUAI_FORCE_LOCAL_RENDER' scripts/autopilot.py
+          python -m py_compile scripts/autopilot.py scripts/cartoon_engine.py
+          grep -Fq 'from cartoon_engine import render_cartoon_video' scripts/autopilot.py
+          if grep -Fq 'from agnes_video import' scripts/autopilot.py; then
+            echo "Autopilot must not import Agnes"
+            exit 1
+          fi
           grep -Fq 'resolusi bukan 1080x1920' scripts/autopilot.py
           grep -Fq 'durasi bukan target Shorts 45–60 detik' scripts/autopilot.py
           grep -Fq 'def inspect_video' scripts/autopilot.py
@@ -137,7 +138,7 @@ jobs:
       - name: Render an offline animation smoke test (no paid API)
         env:
           MYUUAI_FORCE_LOCAL_TTS: "1"
-          MYUUAI_FORCE_LOCAL_RENDER: "1"
+          MYUUAI_TEST_RENDER_FPS: "4"
         run: |
           python - <<'PY'
           import importlib.util
@@ -147,10 +148,6 @@ jobs:
           spec = importlib.util.spec_from_file_location("myuuai_autopilot", "scripts/autopilot.py")
           module = importlib.util.module_from_spec(spec)
           spec.loader.exec_module(module)
-          engine_spec = importlib.util.spec_from_file_location("myuuai_animation", "scripts/animation_engine.py")
-          engine = importlib.util.module_from_spec(engine_spec)
-          engine_spec.loader.exec_module(engine)
-          engine.FPS = 4  # CI smoke-test speed; production renders at 12 fps.
           narration = ("Raka menemukan petunjuk misterius di stasiun pada tengah malam. "
               "Biru memperhatikan jam yang bergerak mundur dan meminta Raka berhenti sejenak. "
               "Merah datang membawa tiket yang berisi nama mereka bertiga. "
