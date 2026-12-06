@@ -369,6 +369,8 @@ def _draw_hoodie_character(d, x, ground, scale, phase, action="idle",
             d.ellipse((ex-5*s,head_y-14*s,ex+3*s,head_y-6*s),fill=(255,255,255,235))
         if emotion in ("fear","shock"):
             d.ellipse((x-18*s,head_y+48*s,x+18*s,head_y+82*s),fill=(7,7,14,255))
+        elif emotion=="worried":
+            _line(d,[(x-22*s,head_y+68*s),(x-9*s,head_y+61*s),(x+4*s,head_y+70*s),(x+22*s,head_y+62*s)],(8,8,15,255),max(3,int(6*s)))
         elif emotion=="sad":
             d.arc((x-25*s,head_y+43*s,x+25*s,head_y+80*s),200,340,fill=(8,8,15,255),width=max(3,int(6*s)))
         else:
@@ -493,9 +495,16 @@ def render_frame(beat,index,progress,plan=None):
         else:
             x,ground,scale=205,1080,.83
         # Bed supports the seated actor; the animation isn't just a standing sprite.
+        if action in ("fear","back_away") or (show_ghost and ghost_placement=="behind"):
+            emotion="fear"
+        elif action=="look_window":
+            emotion="worried"
+        elif any(k in text for k in ("kaget","terkejut","shock")):
+            emotion="shock"
+        else:
+            emotion="normal"
         _draw_hoodie_character(d,x,ground,scale,progress*math.pi*2.2,action,
-                               "fear" if action=="fear" else ("shock" if any(k in text for k in ("kaget","terkejut","shock")) else "normal"),
-                               hoodie=(9,9,18,255))
+                               emotion, hoodie=(9,9,18,255))
         if any(x in text for x in ("kaca retak","jendela retak","glass cracks","window cracks")):
             _draw_cracks(d,progress)
         # A short flicker/shake only near the end of a scare shot.
@@ -516,19 +525,46 @@ def render_frame(beat,index,progress,plan=None):
             d2=ImageDraw.Draw(bg,"RGBA")
             _draw_hoodie_character(d2,520,1090,.69,progress*math.pi*2,"idle",
                                    "normal",hoodie=(48,80,132,255))
-    # Camera language alternates between stable wide shot, slow push-in, and pan.
-    if index%4==2:
-        zoom=1.0+0.075*progress
-    elif index%4==1:
-        zoom=1.0+0.035*progress
+    # Camera grammar follows the scene action like the reference short:
+    # wide bedroom establishers, medium reactions, phone inserts and reveal close-ups.
+    target_x,target_y=360,735
+    zoom=1.025
+    if theme=="bedroom":
+        if action=="phone_sit":
+            if any(k in text for k in ("jangan lihat","membaca pesan","pesan masuk","message")):
+                target_x,target_y,zoom=315,770,1.34
+            elif index==0:
+                target_x,target_y,zoom=280,800,1.04
+            else:
+                target_x,target_y,zoom=260,770,1.20
+        elif action=="look_window":
+            target_x,target_y,zoom=330,735,1.18
+        elif action in ("fear","back_away"):
+            if show_ghost and ghost_placement=="behind":
+                target_x,target_y,zoom=360,760,1.25
+            elif show_ghost:
+                target_x,target_y,zoom=365,730,1.08
+            else:
+                target_x,target_y,zoom=220,760,1.17
+        elif action=="point_camera" and show_ghost:
+            target_x,target_y,zoom=505,745,1.50
+        elif show_ghost and ghost_placement=="window":
+            target_x,target_y,zoom=375,735,1.08
+        elif any(k in text for k in ("menghilang","lenyap","lampu berkedip")):
+            target_x,target_y,zoom=500,590,1.20
+        else:
+            target_x,target_y,zoom=300,760,1.04
     else:
-        zoom=1.0+0.012*math.sin(progress*math.pi)
+        # Other locations use alternating establishing, medium and close compositions.
+        shots=[(360,720,1.02),(255,760,1.18),(420,730,1.10),(360,760,1.32)]
+        target_x,target_y,zoom=shots[index%len(shots)]
+    zoom += 0.035*progress
+    nw,nh=int(W*zoom),int(H*zoom)
     if zoom>1.005:
-        nw,nh=int(W*zoom),int(H*zoom)
         bg=bg.resize((nw,nh),Image.Resampling.BICUBIC)
-        drift=int(math.sin(progress*math.pi*2+index)*12)
-        ox=max(0,min(nw-W,(nw-W)//2+drift))
-        oy=max(0,min(nh-H,(nh-H)//2))
+        drift=int(math.sin(progress*math.pi*2+index)*18)
+        ox=max(0,min(nw-W,int(target_x*zoom-W/2)+drift))
+        oy=max(0,min(nh-H,int(target_y*zoom-H/2)))
         bg=bg.crop((ox,oy,ox+W,oy+H))
     return bg
 
