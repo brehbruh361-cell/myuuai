@@ -421,6 +421,26 @@ def _draw_cracks(d, progress):
         _line(d,[(cx,cy),(mx-7,my+7),(ex,ey)],(225,233,247,alpha),3)
     d.ellipse((cx-8,cy-8,cx+8,cy+8),outline=(240,245,250,alpha),width=3)
 
+def _ghost_state(plan, index):
+    """Carry the apparition's location through adjacent beats for continuity."""
+    beats=(plan or {}).get("beats") or []
+    active=False
+    placement="window"
+    for scene in beats[:index+1]:
+        t=_text(scene)
+        gone=any(x in t for x in ("menghilang","sudah hilang","lenyap","vanishes","disappears","gone"))
+        present=any(x in t for x in ("sosok","bayangan hitam","hantu","makhluk","monster","stranger","figure","creature","shadow"))
+        if gone:
+            active=False
+        elif present:
+            active=True
+            if any(x in t for x in ("belakangnya","di belakang","behind him","behind her","behind alex","behind the character")):
+                placement="behind"
+            elif any(x in t for x in ("jendela","di balik kaca","window","outside the window")):
+                placement="window"
+    return active, placement
+
+
 def render_frame(beat,index,progress,plan=None):
     text=_text(beat); theme=_theme(text); action=_action(text,index)
     bg=_background(theme,0).copy()
@@ -433,11 +453,10 @@ def render_frame(beat,index,progress,plan=None):
         d.ellipse((414,570,680,940),fill=(255,176,100,glow))
         if any(x in text for x in ("pesan","message","notifikasi","jangan lihat")):
             _draw_phone_message(d,text)
-        ghost_gone=any(x in text for x in ("menghilang","menghilang","sudah hilang","lenyap","vanishes","disappears","gone"))
-        show_ghost=(not ghost_gone) and any(x in text for x in ("sosok","bayangan","hantu","makhluk","monster","stranger","figure","di balik kaca","sesosok"))
+        show_ghost, ghost_placement = _ghost_state(plan,index)
         if show_ghost:
-            if any(x in text for x in ("belakangnya","di belakang","behind him","behind her","behind the character")):
-                # Shadow is drawn before the hero so it reads as standing behind him.
+            if ghost_placement=="behind":
+                # Keep the apparition behind the hero in follow-up beats until it disappears.
                 _draw_hoodie_character(d,510,1090,.88,progress*2,"idle","normal",monster=True)
             else:
                 _draw_window_ghost(d,progress,scale=.93,x=500,ground=795)
