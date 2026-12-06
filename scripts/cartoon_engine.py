@@ -389,6 +389,28 @@ def _draw_window_ghost(d, progress, scale=0.70, x=500, ground=795):
         d.ellipse((ex-6*scale,y-30*scale,ex+6*scale,y-9*scale),fill=(246,245,238,int(255*reveal)))
     d.arc((x-25*scale,y-4*scale,x+25*scale,y+31*scale),0,180,fill=(246,245,238,int(255*reveal)),width=4)
 
+def _draw_window_ghost(d, progress, scale=0.80, x=505, ground=800):
+    reveal = max(0.0, min(1.0, (progress - 0.12) / 0.43))
+    if reveal <= 0:
+        return
+    head_y = ground - 300*scale
+    alpha = int(255*reveal)
+    dark = (3, 3, 9, alpha)
+    d.ellipse((x-58*scale, head_y-90*scale, x+58*scale, head_y+25*scale), fill=dark)
+    d.rounded_rectangle((x-48*scale, head_y+5*scale, x+48*scale, ground-45*scale),
+                        radius=int(27*scale), fill=dark)
+    for ex in (x-22*scale, x+22*scale):
+        d.ellipse((ex-10*scale, head_y-45*scale, ex+10*scale, head_y-12*scale),
+                  fill=(248,247,239,alpha))
+        d.ellipse((ex-4*scale, head_y-38*scale, ex+4*scale, head_y-17*scale),
+                  fill=(5,5,12,alpha))
+    d.rounded_rectangle((x-34*scale, head_y+14*scale, x+34*scale, head_y+51*scale),
+                        radius=int(12*scale), fill=(246,245,238,alpha))
+    for tooth in (-23,-8,8,23):
+        d.line((x+tooth*scale,head_y+15*scale,x+tooth*scale,head_y+42*scale),
+               fill=(5,5,12,alpha),width=max(2,int(3*scale)))
+
+
 def _draw_cracks(d, progress):
     alpha=int(140+90*progress)
     cx,cy=500,510
@@ -411,7 +433,7 @@ def render_frame(beat,index,progress,plan=None):
         d.ellipse((414,570,680,940),fill=(255,176,100,glow))
         if any(x in text for x in ("pesan","message","notifikasi","jangan lihat")):
             _draw_phone_message(d,text)
-        show_ghost=any(x in text for x in ("sosok","bayangan","hantu","makhluk","monster","stranger","figure","di balik kaca","jendela"))
+        show_ghost=any(x in text for x in ("sosok","bayangan","hantu","makhluk","monster","stranger","figure","di balik kaca","sesosok"))
         if show_ghost:
             if any(x in text for x in ("belakangnya","di belakang","behind him","behind her","behind the character")):
                 # Shadow is drawn before the hero so it reads as standing behind him.
