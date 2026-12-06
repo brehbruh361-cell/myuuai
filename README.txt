@@ -22,9 +22,10 @@ FREE-FIRST AUTOPILOT
 - Original Story Universe selection; the story plot is not selected from Google Trends.
 - Ten-episode story arcs with persistent Raka/Biru/Merah Character Bible and recap.
 - Workers AI story planning with an offline local-story fallback.
-- Piper Indonesian TTS with eSpeak fallback, local stickman keyframes, FFmpeg camera movement and subtitles.
-- Scene retry and local ffprobe Quality Inspector before upload.
-- No Magic Hour or ElevenLabs calls in the daily autopilot workflow.
+- Character model-sheet locking plus eight distinct AI-illustrated scene references.
+- Agnes Video 2.5 Flash reference animation with real scene motion; no silent generic-stickman fallback.
+- Indonesian TTS, timed subtitles, sound mix, 45–60 second vertical delivery and ffprobe Quality Inspector.
+- No Magic Hour or ElevenLabs calls in the daily autopilot workflow. Agnes trial pricing/availability is account-specific and can change.
 
 MANUAL ANIMATION STUDIO
 - Create a one-off animation from a custom topic, character bible, visual style and 30–120 second duration.
