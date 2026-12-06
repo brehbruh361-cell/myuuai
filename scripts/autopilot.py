@@ -778,9 +778,9 @@ def _subtitle_emphasize(text: str) -> str:
         "menghilang", "retak", "terkejut", "misterius", "menunjuk",
         "ketukan", "berdarah", "kamera", "sendirian", "lantai"
     )
-    pattern = re.compile(r"\\b(" + "|".join(re.escape(word) for word in emphasis) + r")\\b", re.I)
+    pattern = re.compile(r"\b(" + "|".join(re.escape(word) for word in emphasis) + r")\b", re.I)
     return pattern.sub(
-        lambda match: r"{\\1c&H000000FF&}" + match.group(0) + r"{\\rDefault}",
+        lambda match: r"{\1c&H000000FF&}" + match.group(0) + r"{\rDefault}",
         text,
     )
 
