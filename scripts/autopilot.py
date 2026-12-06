@@ -1155,29 +1155,30 @@ def main() -> None:
             "genre": seed["genre"],
             "title": seed["title"],
             "premise": seed["premise"],
-            "character_bible": "Raka: tokoh utama kartun 2D dengan kepala bulat putih besar, mata oval hitam ekspresif, rambut hitam pendek berponi, hoodie hitam, celana gelap dan sepatu hitam; berani tetapi ceroboh. Biru: sahabat kartun 2D dengan kepala bulat putih besar, mata ekspresif, hoodie biru yang jelas, celana gelap dan sepatu; cerdas dan humoris. Merah: rival kartun 2D dengan kepala bulat putih besar, alis tegas, hoodie merah marun, celana gelap dan sepatu; menyimpan alasan pribadi. Semua memiliki proporsi kepala besar, tubuh ringkas, anggota badan ramping, outline gelap bersih, gaya vector-cartoon 2D yang sama; wajah, rambut, pakaian, warna dan proporsi tidak boleh berubah di semua adegan.",
+            "character_bible": "Raka: tokoh utama kartun 2D dengan kepala putih bulat sangat besar, rambut hitam pendek bergerigi dengan poni tidak rata, mata oval hitam besar dengan highlight putih, alis dan mulut kecil yang sangat ekspresif; memakai hoodie hitam dengan tali hoodie dan kantong depan, celana panjang gelap dan sepatu hitam bulat; berani tetapi ceroboh. Biru: sahabat dengan kepala putih bulat besar, rambut hitam bergerigi, mata oval besar dan hoodie biru dengan kantong depan, celana gelap dan sepatu; cerdas dan humoris. Merah: rival dengan kepala putih bulat besar, rambut hitam bergerigi, mata ekspresif dan hoodie merah marun, celana gelap dan sepatu; menyimpan alasan pribadi. Semua memiliki outline hitam tebal bersih, bentuk seperti kartun 2D cut-out yang rapi, warna flat dengan sedikit shading; ukuran kepala, bentuk rambut, mata, hoodie, pakaian, warna dan proporsi harus identik pada semua adegan dan episode.",
             "episode": 0, "max_episodes": 10, "recap": "Episode pertama; cerita baru dimulai."
         }
     # Migrate the existing series bible from line-only stick figures to the
     # illustrated cartoon proportions used by the new reference-led renderer.
     if "stickman" in str(series.get("character_bible", "")).lower():
         series["character_bible"] = (
-            "Raka: tokoh utama kartun 2D dengan kepala bulat putih besar, mata oval hitam "
-            "ekspresif, rambut hitam pendek berponi, hoodie hitam, celana gelap dan sepatu hitam; "
-            "berani tetapi ceroboh. Biru: sahabat kartun 2D dengan kepala bulat putih besar, "
-            "mata ekspresif, hoodie biru yang jelas, celana gelap dan sepatu; cerdas dan humoris. "
-            "Merah: rival kartun 2D dengan kepala bulat putih besar, alis tegas, hoodie merah "
-            "marun, celana gelap dan sepatu; menyimpan alasan pribadi. Semua memiliki proporsi "
-            "kepala besar, tubuh ringkas, anggota badan ramping, outline gelap bersih, gaya "
-            "vector-cartoon 2D yang sama; wajah, rambut, pakaian, warna dan proporsi tidak boleh "
-            "berubah di semua adegan."
+            "Raka: tokoh utama kartun 2D dengan kepala putih bulat sangat besar, rambut hitam pendek "
+            "bergerigi dengan poni tidak rata, mata oval hitam besar dengan highlight putih, alis "
+            "dan mulut kecil ekspresif; memakai hoodie hitam dengan tali dan kantong depan, celana "
+            "gelap dan sepatu hitam bulat; berani tetapi ceroboh. Biru: sahabat berkepala putih "
+            "bulat besar, rambut hitam bergerigi, mata oval besar, hoodie biru berkantong, celana "
+            "gelap dan sepatu; cerdas dan humoris. Merah: rival berkepala putih bulat besar, rambut "
+            "hitam bergerigi, mata ekspresif, hoodie merah marun, celana gelap dan sepatu. Semua "
+            "memiliki outline hitam tebal bersih, gaya kartun 2D cut-out yang rapi, warna flat "
+            "dengan sedikit shading; ukuran kepala, rambut, mata, hoodie, pakaian dan proporsi "
+            "harus identik di semua adegan dan episode."
         )
     episode = int(series.get("episode",0)) + 1
     brief = (
         "Serial cerita animasi kartun 2D vertikal. Judul: " + str(series["title"]) +
         ". Genre: " + str(series.get("genre", "Petualangan")) +
         ". Premis: " + str(series["premise"]) + ". Karakter: " + str(series["character_bible"]) +
-        ". Gaya visual wajib seperti serial kartun 2D YouTube Shorts berkualitas: kepala karakter bulat besar dan ekspresif, mata besar, mulut terbaca, tubuh sederhana dengan hoodie/pakaian khas, anggota badan ramping, outline bersih tebal, warna flat dengan cel-shading halus. Background setiap lokasi harus detail dan berlapis (kamar, jendela, pintu, furnitur, lampu, benda cerita), pencahayaan sinematik dramatis, bayangan dan atmosfer kuat. Jangan gunakan manusia fotorealistik, 3D, infografis, atau stickman garis kosong. Pertahankan bentuk wajah, pakaian, warna, dan proporsi karakter di semua adegan." +
+        ". Gaya visual wajib mengikuti kartun horror-story 2D dari referensi: kepala putih berbentuk bulat besar, rambut hitam pendek bergerigi/berponi, mata oval hitam besar dengan titik highlight, alis dan mulut mungil yang ekspresif; tubuh ringkas memakai hoodie hitam dengan tali dan kantong, celana gelap, tangan pucat, sepatu hitam; outline hitam tebal dan bersih, warna flat, shading lembut dan lighting sinematik. Background kamar malam harus punya dinding ungu gelap, jendela besar dengan bingkai kayu, tirai merah marun, bulan dan gedung bercahaya, jam dinding, tempat tidur, meja samping dan lampu hangat. Pertahankan layout kamar bila adegan berlangsung di lokasi yang sama. Variasikan ukuran shot, posisi karakter, ekspresi wajah, pose dan sudut kamera. Jangan gunakan manusia fotorealistik, 3D, infografis, emoji atau stickman garis kosong. Pertahankan desain wajah, rambut, pakaian, warna dan proporsi karakter di semua adegan." +
         ". Buat episode " + str(episode) + " dari " + str(series["max_episodes"]) +
         ". Ringkasan episode lalu: " + str(series.get("recap","Awal cerita")) +
         ". Lanjutkan tepat dari kejadian sebelumnya, jangan reset cerita. Buat tepat 8 adegan yang jika digabung berdurasi 45–60 detik; narasi Bahasa Indonesia sekitar 85–110 kata. Setiap adegan wajib memiliki image_prompt yang menjelaskan lokasi, background, karakter, properti, ekspresi dan komposisi kamera secara spesifik, serta motion_direction yang menjelaskan gerak tubuh, wajah, benda dan kamera dalam bahasa Inggris yang jelas untuk model video. Variasikan wide shot, medium shot, close-up, over-the-shoulder, reveal dan camera push-in sesuai cerita. Hook muncul pada 0–3 detik, konflik berkembang, lalu cliffhanger. Episode terakhir wajib menutup semua konflik dan tamat. Tidak ada teks atau subtitle di dalam gambar karena subtitle ditambahkan terpisah."
@@ -1195,7 +1196,7 @@ def main() -> None:
                 "topic": brief,
                 "duration_seconds": 58,
                 "language": "Bahasa Indonesia",
-                "visual_style": "Polished vertical 2D vector-cartoon story animation, oversized expressive round faces, big eyes, consistent recurring characters and costumes, detailed colorful cinematic backgrounds, moody dramatic lighting, strong character acting, varied close-up and wide camera shots, no photorealism, no 3D, no text inside artwork",
+                "visual_style": "Reference-matched 2D horror cartoon short: oversized round pale face, short messy jagged black hair, huge oval expressive black eyes, small clear mouth, black hoodie with front pouch and strings, slim dark trousers, rounded shoes, thick clean outlines, flat colors and soft shading; detailed dark purple bedroom with wood-framed night window, maroon curtains, moon, glowing city, wall clock, bed and warm bedside lamp; stable room layout, varied camera framing, emotional character acting, no photorealism, no 3D, no text in artwork",
                 "model": "llama-small",
             })
             plan = plan_data.get("plan")
