@@ -359,7 +359,9 @@ def _draw_hoodie_character(d, x, ground, scale, phase, action="idle",
         # Fear and shock widen eyes and raise eyebrows; idle and speaking vary mouth.
         eye_w=(18 if emotion in ("fear","shock") else 14)*s
         eye_h=(26 if emotion in ("fear","shock") else 20)*s
-        look_shift=math.sin(phase*.72)*5*s
+        look_shift=(17*s if action=="look_window" else math.sin(phase*.72)*5*s)
+        blink_phase=phase%(math.tau)
+        blink_scale=0.10 if 5.25 < blink_phase < 5.48 else 1.0
         for side in (-1,1):
             ex=x+side*39*s+look_shift
             brow_lift=13*s if emotion in ("fear","shock") else 0
