@@ -659,10 +659,10 @@ def inspect_video(path: Path) -> dict:
         errors.append("track video tidak ditemukan")
     if not audio_stream:
         errors.append("track audio/narasi tidak ditemukan")
-    if video_stream and (int(video_stream.get("width") or 0), int(video_stream.get("height") or 0)) != (WIDTH, HEIGHT):
-        errors.append("resolusi bukan 720x1280")
-    if not 55 <= duration <= 110:
-        errors.append(f"durasi bukan target 1–2 menit ({duration:.1f} detik)")
+    if video_stream and (int(video_stream.get("width") or 0), int(video_stream.get("height") or 0)) != (1080, 1920):
+        errors.append("resolusi bukan 1080x1920")
+    if not 45 <= duration <= 60:
+        errors.append(f"durasi bukan target Shorts 45–60 detik ({duration:.1f} detik)")
     if path.stat().st_size > 60000000:
         errors.append("file melebihi batas upload 60 MB")
     return {
@@ -976,6 +976,8 @@ def generator_health_check() -> dict:
         "espeak": bool(shutil.which("espeak-ng") or shutil.which("espeak")),
     }
     missing = [name for name in ("ffmpeg", "ffprobe") if not status[name]]
+    if not status["agnes_video_key"] or os.getenv("AGNES_VIDEO_ENABLED", "0").strip() != "1":
+        missing.append("AI video (AGNES_API_KEY + AGNES_VIDEO_ENABLED=1)")
     if not status["gemini_tts_key"] and not status["edge_neural_tts"] and not status["piper"] and not status["espeak"]:
         missing.append("TTS (Gemini/Edge/Piper/eSpeak)")
     log("GENERATOR HEALTH: " + ", ".join(
@@ -1068,30 +1070,28 @@ def render_video(plan: dict, trend: str, image_credits: list[str], workdir: Path
     make_ass(plan, durations, captions, metadata_path=metadata_path)
     sfx_track = make_sound_effect_track(plan, total_duration, workdir / "sound-effects.wav")
 
-    # Primary real text/image-to-video provider is opt-in and locked to its $0 trial Flash model.
-    # If no key is configured, the local frame-by-frame 2D animation engine runs without credits.
-    base_video = None
-    animation_provider = "Local 2D frame-by-frame stickman animation"
-    try:
-        from agnes_video import render_agnes_video
-        base_video = render_agnes_video(plan, durations, workdir)
-        if base_video:
-            animation_provider = "Agnes Video 2.5 Flash (free-trial model; opt-in)"
-    except Exception as exc:
-        log("VIDEO AI gagal/kuota penuh; fallback ke animasi lokal asli: " + str(exc)[:220])
-        base_video = None
-
-    if base_video is None:
+    # Production must use AI-illustrated scenes and AI motion. The local
+    # stickman renderer is permitted only for the offline CI smoke test.
+    if os.getenv("MYUUAI_FORCE_LOCAL_RENDER", "0").strip() == "1":
         from animation_engine import render_animation_video
         base_video = workdir / "animated-stickman-local.mp4"
         render_animation_video(beats, durations, base_video)
+        animation_provider = "Local frame animation (CI smoke test only)"
+    else:
+        if not os.getenv("AGNES_API_KEY", "").strip() or os.getenv("AGNES_VIDEO_ENABLED", "0").strip() != "1":
+            raise RuntimeError("Produksi dibatalkan: AGNES_API_KEY dan AGNES_VIDEO_ENABLED=1 wajib aktif untuk video kartun AI.")
+        from agnes_video import render_agnes_video
+        base_video = render_agnes_video(plan, durations, workdir)
+        if not base_video:
+            raise RuntimeError("Generator ilustrasi/video AI tidak aktif. Video stickman generik tidak akan diunggah.")
+        animation_provider = "Agnes Image 2.5 Flash + Agnes Video 2.5 Flash (AI illustrated scene animation)"
     (workdir / "animation-provider.txt").write_text(animation_provider, encoding="utf-8")
 
     output = workdir / "myuuai-autopilot.mp4"
     command = ["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-i", base_video.as_posix(),
                "-i", voice.as_posix(), "-i", sfx_track.as_posix()]
     filters = [
-        f"[0:v]fps={FPS},ass={captions.as_posix()},format=yuv420p[vout]",
+        f"[0:v]fps={FPS},ass={captions.as_posix()},scale=1080:1920:flags=lanczos,format=yuv420p[vout]",
         "[1:a]volume=1.0[voice]",
         "[2:a]volume=0.22[sfx]",
         "[voice][sfx]amix=inputs=2:duration=longest:dropout_transition=2[a0];"
@@ -1166,13 +1166,13 @@ def main() -> None:
         }
     episode = int(series.get("episode",0)) + 1
     brief = (
-        "Serial fiksi animasi stickman 2D. Judul: " + str(series["title"]) +
+        "Serial cerita animasi kartun 2D vertikal. Judul: " + str(series["title"]) +
         ". Genre: " + str(series.get("genre", "Petualangan")) +
         ". Premis: " + str(series["premise"]) + ". Karakter: " + str(series["character_bible"]) +
-        ". Bertindak sebagai AI Director: setiap adegan punya aksi visual berbeda, ekspresi jelas, gerak kamera terarah (pan kiri/kanan, tilt atas/bawah, push-in atau tracking), pencahayaan dan transisi yang mendukung emosi. Jangan memakai komposisi sama untuk semua adegan." +
+        ". Gaya visual wajib seperti serial kartun 2D YouTube Shorts berkualitas: kepala karakter bulat besar dan ekspresif, mata besar, mulut terbaca, tubuh sederhana dengan hoodie/pakaian khas, anggota badan ramping, outline bersih tebal, warna flat dengan cel-shading halus. Background setiap lokasi harus detail dan berlapis (kamar, jendela, pintu, furnitur, lampu, benda cerita), pencahayaan sinematik dramatis, bayangan dan atmosfer kuat. Jangan gunakan manusia fotorealistik, 3D, infografis, atau stickman garis kosong. Pertahankan bentuk wajah, pakaian, warna, dan proporsi karakter di semua adegan." +
         ". Buat episode " + str(episode) + " dari " + str(series["max_episodes"]) +
         ". Ringkasan episode lalu: " + str(series.get("recap","Awal cerita")) +
-        ". Lanjutkan tepat dari kejadian sebelumnya, jangan reset cerita. Delapan adegan berisi aksi visual stickman yang berbeda, dialog alami, hook 0-3 detik, konflik, emosi/komedi, perkembangan karakter, dan cliffhanger. Episode terakhir wajib menutup semua konflik dan tamat. Bukan explainer, bukan infografis, jangan gunakan tren sebagai alur."
+        ". Lanjutkan tepat dari kejadian sebelumnya, jangan reset cerita. Buat tepat 8 adegan yang jika digabung berdurasi 45–60 detik; narasi Bahasa Indonesia sekitar 85–110 kata. Setiap adegan wajib memiliki image_prompt yang menjelaskan lokasi, background, karakter, properti, ekspresi dan komposisi kamera secara spesifik, serta motion_direction yang menjelaskan gerak tubuh, wajah, benda dan kamera dalam bahasa Inggris yang jelas untuk model video. Variasikan wide shot, medium shot, close-up, over-the-shoulder, reveal dan camera push-in sesuai cerita. Hook muncul pada 0–3 detik, konflik berkembang, lalu cliffhanger. Episode terakhir wajib menutup semua konflik dan tamat. Tidak ada teks atau subtitle di dalam gambar karena subtitle ditambahkan terpisah."
     )
     clean_trend = str(series["title"]) + " — Episode " + str(episode)
     claim = api("POST", "/api/autopilot/claim", json_body={"day": day, "topic": clean_trend, "source": source})
@@ -1185,18 +1185,21 @@ def main() -> None:
         try:
             plan_data = api("POST", "/api/vox/plan", json_body={
                 "topic": brief,
-                "duration_seconds": 75,
+                "duration_seconds": 58,
                 "language": "Bahasa Indonesia",
-                "visual_style": "Cinematic 2D stickman story animation, expressive black-and-white stickman hero, recurring blue friend and red rival, colorful detailed environments, dramatic lighting, dynamic action and camera movement",
+                "visual_style": "Polished vertical 2D vector-cartoon story animation, oversized expressive round faces, big eyes, consistent recurring characters and costumes, detailed colorful cinematic backgrounds, moody dramatic lighting, strong character acting, varied close-up and wide camera shots, no photorealism, no 3D, no text inside artwork",
                 "model": "llama-small",
             })
             plan = plan_data.get("plan")
-            if not plan or len(plan.get("beats", [])) != 8 or not plan.get("narration") or len(str(plan.get("narration")).split()) < 120:
+            if not plan or len(plan.get("beats", [])) != 8 or not plan.get("narration") or not 80 <= len(str(plan.get("narration")).split()) <= 125:
                 raise RuntimeError("AI belum menghasilkan storyboard yang lengkap.")
             log("AI storyboard aktif; skill: " + ", ".join(x.get("name", "") for x in plan_data.get("selected_skills", [])))
         except Exception as exc:
             log("AI cerita gagal; memakai storyboard stickman offline: " + str(exc)[:180])
             plan = fallback_story_plan(series, episode)
+        plan["character_bible"] = str(series.get("character_bible") or "")
+        plan["series_title"] = str(series.get("title") or "")
+        plan["episode_number"] = episode
         # Execute only MCP tools explicitly approved for Autopilot. Gemini TTS remains native in synthesize_voice().
         try:
             plugin_workflow = api("POST", "/api/plugins/workflow", json_body={
@@ -1227,14 +1230,14 @@ def main() -> None:
             quality_report = inspect_video(video)
             if quality_report["status"] != "passed":
                 raise RuntimeError("Quality Inspector menolak video: " + "; ".join(quality_report["errors"]))
-            log("QUALITY INSPECTOR PASS: " + str(quality_report["duration_seconds"]) + " detik, audio/video valid, 720x1280.")
+            log("QUALITY INSPECTOR PASS: " + str(quality_report["duration_seconds"]) + " detik, audio/video valid, 1080x1920.")
             title = safe_text(plan.get("title") or f"Kenapa {clean_trend} menarik?", 92)
             if "#Shorts" not in title:
                 title = title[:83].rstrip() + " #Shorts"
             description = safe_text(plan.get("description") or "", 800)
             description += (
-                "\n\nVideo dibuat otomatis oleh MyuuAI menggunakan workflow motion-graphics, "
-                "Neural TTS (Piper/eSpeak sebagai cadangan), animasi 2D frame-by-frame, subtitle sinkron, dan FFmpeg."
+                "\n\nVideo dibuat otomatis oleh MyuuAI menggunakan ilustrasi adegan AI, animasi video AI 2D, "
+                "Neural TTS, subtitle sinkron, audio mix, dan FFmpeg."
             )
             description += f"\n\nCerita orisinal: {clean_trend} ({source})."
             if credits:
