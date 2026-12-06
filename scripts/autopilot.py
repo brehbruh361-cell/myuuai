@@ -971,7 +971,7 @@ def generator_health_check() -> dict:
         "ffprobe": bool(shutil.which("ffprobe")),
         "gemini_tts_key": bool(os.getenv("GEMINI_API_KEY", "").strip()),
         "edge_neural_tts": edge_tts,
-        "agnes_video_key": bool(os.getenv("AGNES_API_KEY", "").strip()),
+        "local_cartoon_engine": True,
         "piper": bool(shutil.which("piper")),
         "espeak": bool(shutil.which("espeak-ng") or shutil.which("espeak")),
     }
@@ -1077,27 +1077,12 @@ def render_video(plan: dict, trend: str, image_credits: list[str], workdir: Path
 
     # Production must use AI-illustrated scenes and AI motion. The local
     # stickman renderer is permitted only for the offline CI smoke test.
-    if os.getenv("MYUUAI_FORCE_LOCAL_RENDER", "0").strip() == "1":
-        from animation_engine import render_animation_video
-        base_video = workdir / "animated-stickman-local.mp4"
-        render_animation_video(beats, durations, base_video)
-        animation_provider = "Local frame animation (CI smoke test only)"
-    else:
-        if not os.getenv("AGNES_API_KEY", "").strip() or os.getenv("AGNES_VIDEO_ENABLED", "0").strip() != "1":
-            raise RuntimeError("Produksi dibatalkan: AGNES_API_KEY dan AGNES_VIDEO_ENABLED=1 wajib aktif untuk video kartun AI.")
-        if os.getenv("AGNES_FREE_TRIAL_CONFIRMED", "0").strip() != "1":
-            raise RuntimeError(
-                "Produksi AI belum dijalankan demi mencegah biaya tak terduga. "
-                "Periksa dashboard Agnes: pastikan akun menunjukkan Angel User Trial Price $0 "
-                "untuk Agnes Image 2.5 Flash dan Agnes Video 2.5 Flash. "
-                "Hanya setelah memastikan akun bukan Agent Plan berbayar, set "
-                "AGNES_FREE_TRIAL_CONFIRMED=1 pada GitHub Actions Variables."
-            )
-        from agnes_video import render_agnes_video
-        base_video = render_agnes_video(plan, durations, workdir)
-        if not base_video:
-            raise RuntimeError("Generator ilustrasi/video AI tidak aktif. Video stickman generik tidak akan diunggah.")
-        animation_provider = "Agnes Image 2.5 Flash + Agnes Video 2.5 Flash (AI illustrated scene animation)"
+    # Fully local scene-by-scene 2D cut-out/vector cartoon renderer.
+    # No Agnes, external video API, or paid media endpoint is called.
+    from cartoon_engine import render_cartoon_video
+    base_video = workdir / "myuuai-local-cartoon.mp4"
+    render_cartoon_video(beats, durations, base_video, plan=plan)
+    animation_provider = "MyuuAI Local 2D Cartoon Engine (Pillow + FFmpeg; no video API)"
     (workdir / "animation-provider.txt").write_text(animation_provider, encoding="utf-8")
 
     output = workdir / "myuuai-autopilot.mp4"
