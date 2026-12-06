@@ -1058,8 +1058,13 @@ def render_video(plan: dict, trend: str, image_credits: list[str], workdir: Path
         raise RuntimeError(f"Storyboard harus memiliki 8 adegan; ditemukan {len(beats)}.")
     voice = synthesize_voice(plan["narration"], workdir)
     voice_duration = probe_duration(voice)
-    # Keep output in the requested 1–2 minute range; use a low ambient bed if speech is a little short.
-    total_duration = min(100.0, max(60.0, voice_duration))
+    if voice_duration > 60.0:
+        raise RuntimeError(
+            f"Narasi {voice_duration:.1f} detik melewati batas Shorts 60 detik. "
+            "Storyboard ditolak agar kalimat akhir tidak terpotong."
+        )
+    # Eight AI clips are allocated to a strict 45–60 second episode.
+    total_duration = min(60.0, max(45.0, voice_duration))
     weights = [max(1.0, float(b.get("duration_seconds") or 1)) for b in beats]
     weight_sum = sum(weights)
     durations = [total_duration * w / weight_sum for w in weights]
@@ -1161,7 +1166,7 @@ def main() -> None:
             "genre": seed["genre"],
             "title": seed["title"],
             "premise": seed["premise"],
-            "character_bible": "Raka: stickman hitam-putih, kepala bulat dan mata ekspresif, tokoh utama berani tetapi ceroboh. Biru: stickman biru, sahabat cerdas dan humoris. Merah: stickman merah, rival dengan alasan pribadi. Bentuk kepala, proporsi badan garis, dan warna tiap tokoh harus sama di semua adegan.",
+            "character_bible": "Raka: tokoh utama kartun 2D dengan kepala bulat putih besar, mata oval hitam ekspresif, rambut hitam pendek berponi, hoodie hitam, celana gelap dan sepatu hitam; berani tetapi ceroboh. Biru: sahabat kartun 2D dengan kepala bulat putih besar, mata ekspresif, hoodie biru yang jelas, celana gelap dan sepatu; cerdas dan humoris. Merah: rival kartun 2D dengan kepala bulat putih besar, alis tegas, hoodie merah marun, celana gelap dan sepatu; menyimpan alasan pribadi. Semua memiliki proporsi kepala besar, tubuh ringkas, anggota badan ramping, outline gelap bersih, gaya vector-cartoon 2D yang sama; wajah, rambut, pakaian, warna dan proporsi tidak boleh berubah di semua adegan.",
             "episode": 0, "max_episodes": 10, "recap": "Episode pertama; cerita baru dimulai."
         }
     episode = int(series.get("episode",0)) + 1
