@@ -41,7 +41,7 @@ SESSION.headers.update({"User-Agent": "MyuuAI-Free-Autopilot/1.0"})
 if TOKEN:
     SESSION.headers["X-MyuuAI-Token"] = TOKEN
 
-WIDTH, HEIGHT, FPS = 720, 1280, 24
+WIDTH, HEIGHT, FPS = 720, 1280, 30
 FONT_REG = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
 FONT_BOLD = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
 PIPER_MODEL_NAME = "id_ID-news_tts-medium"
