@@ -138,7 +138,7 @@ jobs:
       - name: Render an offline animation smoke test (no paid API)
         env:
           MYUUAI_FORCE_LOCAL_TTS: "1"
-          MYUUAI_TEST_RENDER_FPS: "4"
+          MYUUAI_TEST_RENDER_FPS: "12"
         run: |
           python - <<'PY'
           import importlib.util
