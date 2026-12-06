@@ -1,6 +1,6 @@
-# MyuuAI Free-First Stickman Story Autopilot
+# MyuuAI AI-Cartoon Story Autopilot
 
-MyuuAI's daily story autopilot is designed to run without Magic Hour, ElevenLabs, or a paid video-generation API. It uses Cloudflare Workers AI for story planning, local offline speech/rendering tools, and GitHub Actions.
+MyuuAI's daily story Autopilot now targets polished vertical 2D cartoon episodes rather than the old looping procedural stickman renderer. GitHub Actions runs the production workflow; Cloudflare Workers AI plans the story, Agnes Image 2.5 Flash creates a character model sheet and scene illustrations, Agnes Video 2.5 Flash animates the scene references, and FFmpeg adds Indonesian narration, synchronized subtitles and sound. The production path never silently falls back to generic stickman loops.
 
 ## What it does
 
