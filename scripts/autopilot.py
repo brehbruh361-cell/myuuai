@@ -976,8 +976,6 @@ def generator_health_check() -> dict:
         "espeak": bool(shutil.which("espeak-ng") or shutil.which("espeak")),
     }
     missing = [name for name in ("ffmpeg", "ffprobe") if not status[name]]
-    if not status["agnes_video_key"] or os.getenv("AGNES_VIDEO_ENABLED", "0").strip() != "1":
-        log("VIDEO AI BELUM SIAP: produksi akan ditolak sampai AGNES_API_KEY dan AGNES_VIDEO_ENABLED=1 tersedia.")
     if not status["gemini_tts_key"] and not status["edge_neural_tts"] and not status["piper"] and not status["espeak"]:
         missing.append("TTS (Gemini/Edge/Piper/eSpeak)")
     log("GENERATOR HEALTH: " + ", ".join(
@@ -1075,8 +1073,6 @@ def render_video(plan: dict, trend: str, image_credits: list[str], workdir: Path
     make_ass(plan, durations, captions, metadata_path=metadata_path)
     sfx_track = make_sound_effect_track(plan, total_duration, workdir / "sound-effects.wav")
 
-    # Production must use AI-illustrated scenes and AI motion. The local
-    # stickman renderer is permitted only for the offline CI smoke test.
     # Fully local scene-by-scene 2D cut-out/vector cartoon renderer.
     # No Agnes, external video API, or paid media endpoint is called.
     from cartoon_engine import render_cartoon_video
@@ -1290,7 +1286,7 @@ def main() -> None:
                 "privacy_status": privacy,
                 "duration_seconds": round(probe_duration(video), 2),
                 "quality_report": quality_report,
-                "workflow": "GitHub Actions + Neural TTS/fallback + animated 2D stickman renderer or opt-in Agnes Video 2.5 Flash + word-timed subtitles + FFmpeg + Cloudflare Workers AI",
+                "workflow": "GitHub Actions + MyuuAI local 2D cartoon renderer + Indonesian Neural TTS/fallback + synchronized subtitles + sound mix + FFmpeg + Cloudflare Workers AI",
                 "animation_provider": (workdir / "animation-provider.txt").read_text(encoding="utf-8"),
                 "tts_provider": (workdir / "tts-provider.txt").read_text(encoding="utf-8") if (workdir / "tts-provider.txt").exists() else "unknown",
                 "series_state": {
