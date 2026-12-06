@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """MyuuAI free-first daily Shorts autopilot.
 
-Uses Cloudflare Workers AI for story planning, Indonesian Edge Neural TTS with
-Piper/eSpeak fallbacks, optional free Agnes Video 2.5 Flash generation, and a
-frame-by-frame 2D stickman renderer with timed subtitles before YouTube upload.
-No Magic Hour, ElevenLabs, or paid video-generation API is called here.
+Uses Cloudflare Workers AI for story planning, Indonesian Gemini/Edge Neural
+TTS with Piper/eSpeak fallbacks, and a local layered 2D cartoon character rig
+renderer. FFmpeg assembles moving scenes, timed subtitles and sound before
+YouTube upload. No Agnes, Magic Hour, ElevenLabs or video-generation API is called.
 """
 from __future__ import annotations
 
@@ -944,14 +944,14 @@ def fallback_story_plan(series: dict, episode: int) -> dict:
     narration = " ".join(narration_texts)
     return {
         "title": str(series.get("title", "Petualangan Stickman")) + f" — Episode {episode}",
-        "description": f"Episode {episode} dari serial animasi stickman MyuuAI.",
+        "description": f"Episode {episode} dari serial animasi kartun 2D MyuuAI.",
         "duration_seconds": 75,
         "beats": [
             {
                 "duration_seconds": 75 / 8,
                 "narration": n,
                 "caption": cap,
-                "image_prompt": visual + " cinematic colorful environment, expressive consistent stickman character design, strong silhouette.",
+                "image_prompt": visual + " cinematic colorful environment, expressive consistent 2D cartoon hoodie character design, large round face, clear silhouette.",
                 "motion_direction": "Karakter bergerak, gestur jelas, kamera tracking mengikuti aksi."
             }
             for n, cap, visual in beats
@@ -1203,7 +1203,7 @@ def main() -> None:
                 raise RuntimeError("AI belum menghasilkan storyboard yang lengkap.")
             log("AI storyboard aktif; skill: " + ", ".join(x.get("name", "") for x in plan_data.get("selected_skills", [])))
         except Exception as exc:
-            log("AI cerita gagal; memakai storyboard stickman offline: " + str(exc)[:180])
+            log("AI cerita gagal; memakai storyboard kartun offline: " + str(exc)[:180])
             plan = fallback_story_plan(series, episode)
         plan["character_bible"] = str(series.get("character_bible") or "")
         plan["series_title"] = str(series.get("title") or "")
