@@ -69,6 +69,10 @@ def _action(text, index):
         return "phone_sit"
     if any(x in text for x in ("mundur ketakutan", "mundur perlahan", "steps backwards", "backs away", "backing away")):
         return "back_away"
+    if any(x in text for x in ("menemukan sosok", "menemukan makhluk", "sosok tepat di belakang", "creature behind", "figure behind")):
+        return "fear"
+    if any(x in text for x in ("lampu berkedip", "sosok menghilang", "shadow vanishes", "figure disappears")):
+        return "fear"
     if any(x in text for x in ("menunjuk ke kamera", "menunjuk kamera", "points at camera", "pointing at camera")):
         return "point_camera"
     groups = [
