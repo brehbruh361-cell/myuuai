@@ -771,6 +771,20 @@ def _subtitle_wrap(text: str, max_width: int = 620) -> str:
     return _subtitle_layout(text, max_width)[0]
 
 
+def _subtitle_emphasize(text: str) -> str:
+    """Tint story-critical words red like the supplied short's captions."""
+    emphasis = (
+        "jangan", "jendela", "sosok", "hitam", "ketakutan", "belakang",
+        "menghilang", "retak", "terkejut", "misterius", "menunjuk",
+        "ketukan", "berdarah", "kamera", "sendirian", "lantai"
+    )
+    pattern = re.compile(r"\\b(" + "|".join(re.escape(word) for word in emphasis) + r")\\b", re.I)
+    return pattern.sub(
+        lambda match: r"{\\1c&H000000FF&}" + match.group(0) + r"{\\rDefault}",
+        text,
+    )
+
+
 def make_ass(plan: dict, beat_durations: list[float], path: Path,
              metadata_path: Path | None = None) -> None:
     """Use Whisper segment timestamps, Edge word boundaries, or safe per-scene timing."""
@@ -783,7 +797,7 @@ ScaledBorderAndShadow: yes
 
 [V4+ Styles]
 Format: Name,Fontname,Fontsize,PrimaryColour,SecondaryColour,OutlineColour,BackColour,Bold,Italic,Underline,StrikeOut,ScaleX,ScaleY,Spacing,Angle,BorderStyle,Outline,Shadow,Alignment,MarginL,MarginR,MarginV,Encoding
-Style: Default,DejaVu Sans,42,&H00FFFFFF,&H0000FFFF,&H00101420,&HCC101420,-1,0,0,0,100,100,0,0,1,4,2,2,60,60,300,1
+Style: Default,DejaVu Sans,42,&H00FFFFFF,&H0000FFFF,&H00101420,&HCC101420,-1,0,0,0,100,100,0,0,1,4,2,2,60,60,230,1
 
 [Events]
 Format: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text
@@ -851,6 +865,7 @@ Format: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text
         wrapped, cue_font_size = _subtitle_layout(chunk)
         if not wrapped:
             continue
+        wrapped = _subtitle_emphasize(wrapped)
         lines.append(
             f"Dialogue: 0,{ass_time(start)},{ass_time(end)},Default,,0,0,0,,{{\\fs{cue_font_size}}}{wrapped}\n"
         )
