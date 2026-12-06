@@ -31,7 +31,7 @@ The free-first Autopilot pipeline uses the community edge-tts client to access M
 
 ## Optional AI video for Autopilot
 
-The selected video model is agnes-video-2.5-flash. Public documentation may describe a limited-time promotion, but this is not a permanent free-price guarantee. Confirm the current price and quota in the provider dashboard before enabling it. The connector is disabled unless both AGNES_VIDEO_ENABLED=1 and AGNES_API_KEY are configured.
+The selected video model is agnes-video-2.5-flash. Public documentation lists the Flash trial price as $0 for eligible default trial users, but this is not a permanent or universal free-price guarantee. Agent Plan use is billed at list price and excluded from model-level trial offers. Production also requires AGNES_FREE_TRIAL_CONFIRMED=1, which should only be set after checking that the user's own billing dashboard shows $0 for both Agnes Image 2.5 Flash and Agnes Video 2.5 Flash. All provider switches default OFF; no task is submitted without the explicit confirmation. Flash video is 720P and the assembled final file is upscaled to 1080×1920.
 
 ## Tests and limits
 
