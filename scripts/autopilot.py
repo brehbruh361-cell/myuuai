@@ -977,7 +977,7 @@ def generator_health_check() -> dict:
     }
     missing = [name for name in ("ffmpeg", "ffprobe") if not status[name]]
     if not status["agnes_video_key"] or os.getenv("AGNES_VIDEO_ENABLED", "0").strip() != "1":
-        missing.append("AI video (AGNES_API_KEY + AGNES_VIDEO_ENABLED=1)")
+        log("VIDEO AI BELUM SIAP: produksi akan ditolak sampai AGNES_API_KEY dan AGNES_VIDEO_ENABLED=1 tersedia.")
     if not status["gemini_tts_key"] and not status["edge_neural_tts"] and not status["piper"] and not status["espeak"]:
         missing.append("TTS (Gemini/Edge/Piper/eSpeak)")
     log("GENERATOR HEALTH: " + ", ".join(
