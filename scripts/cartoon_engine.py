@@ -58,7 +58,7 @@ def _action(text, index):
     if any(x in text for x in ("menunjuk ke kamera", "menunjuk kamera", "points at camera", "pointing at camera")):
         return "point_camera"
     groups = [
-        ("phone_sit", ("bermain hp sendirian", "bermain hp", "main hp", "memegang hp", "ponsel", "handphone", "phone", "smartphone")),
+        ("phone_sit", ("bermain hp sendirian", "bermain hp", "main hp", "memegang hp", "melihat hp", "membaca hp", "membaca pesan di hp", "ponsel", "handphone", "phone", "smartphone", "reading phone")),
         ("fear", ("ketakutan", "ketakutan", "terkejut", "kaget", "shock", "startled", "menjerit", "scream")),
         ("look_window", ("menoleh ke jendela", "melihat ke jendela", "menatap jendela", "mengintip", "look at the window", "turns to the window")),
         ("point", ("menunjuk", "pointing", "points", "gesture toward")),
@@ -433,7 +433,8 @@ def render_frame(beat,index,progress,plan=None):
         d.ellipse((414,570,680,940),fill=(255,176,100,glow))
         if any(x in text for x in ("pesan","message","notifikasi","jangan lihat")):
             _draw_phone_message(d,text)
-        show_ghost=any(x in text for x in ("sosok","bayangan","hantu","makhluk","monster","stranger","figure","di balik kaca","sesosok"))
+        ghost_gone=any(x in text for x in ("menghilang","menghilang","sudah hilang","lenyap","vanishes","disappears","gone"))
+        show_ghost=(not ghost_gone) and any(x in text for x in ("sosok","bayangan","hantu","makhluk","monster","stranger","figure","di balik kaca","sesosok"))
         if show_ghost:
             if any(x in text for x in ("belakangnya","di belakang","behind him","behind her","behind the character")):
                 # Shadow is drawn before the hero so it reads as standing behind him.
