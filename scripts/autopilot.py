@@ -1085,6 +1085,14 @@ def render_video(plan: dict, trend: str, image_credits: list[str], workdir: Path
     else:
         if not os.getenv("AGNES_API_KEY", "").strip() or os.getenv("AGNES_VIDEO_ENABLED", "0").strip() != "1":
             raise RuntimeError("Produksi dibatalkan: AGNES_API_KEY dan AGNES_VIDEO_ENABLED=1 wajib aktif untuk video kartun AI.")
+        if os.getenv("AGNES_FREE_TRIAL_CONFIRMED", "0").strip() != "1":
+            raise RuntimeError(
+                "Produksi AI belum dijalankan demi mencegah biaya tak terduga. "
+                "Periksa dashboard Agnes: pastikan akun menunjukkan Angel User Trial Price $0 "
+                "untuk Agnes Image 2.5 Flash dan Agnes Video 2.5 Flash. "
+                "Hanya setelah memastikan akun bukan Agent Plan berbayar, set "
+                "AGNES_FREE_TRIAL_CONFIRMED=1 pada GitHub Actions Variables."
+            )
         from agnes_video import render_agnes_video
         base_video = render_agnes_video(plan, durations, workdir)
         if not base_video:
