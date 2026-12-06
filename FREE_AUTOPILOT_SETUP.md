@@ -10,7 +10,7 @@ MyuuAI's daily story Autopilot uses a fully local procedural 2D cut-out/cartoon 
 4. Continues the previous episode using the saved series state, character bible, and recap. A story is planned as a ten-episode arc; after its finale, the next run chooses a new story universe.
 5. If Workers AI planning fails, a local fallback storyboard is available, with a different opening for each built-in story universe.
 6. Creates Indonesian narration with Edge Neural TTS (`id-ID-ArdiNeural`, rate +5%) and captures word-boundary timestamps. Piper Indonesian is the offline fallback; eSpeak is the emergency fallback. Edge Neural uses a community client and is not a guaranteed service.
-7. Renders actual frame-by-frame 2D cartoon animation at 12 fps with Pillow + FFmpeg: oversized expressive heads, hoodie bodies, articulated arms/legs, pose changes, facial expressions, room/station/shop backgrounds, props, lighting and camera movement. It is not a still-image slideshow and does not depend on Agnes.
+7. Renders actual frame-by-frame 2D cartoon animation at 30 fps with Pillow + FFmpeg: oversized expressive heads, hoodie bodies, articulated arms/legs, pose changes, facial expressions, room/station/shop backgrounds, props, lighting and camera movement. It is not a still-image slideshow and does not depend on Agnes.
 8. Retries a scene if its rendered image is invalid. Before upload, the local Quality Inspector checks that the MP4 has video and audio tracks, is 720×1280, is between 55 and 110 seconds, and is no larger than 60 MB.
 9. Uploads to the connected YouTube channel and records the episode state, recap, character bible, video link, and QC report in D1.
 
