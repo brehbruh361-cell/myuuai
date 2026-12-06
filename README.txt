@@ -5,7 +5,8 @@ CORE FILES
 - myuuai-control-center.js: health, story-memory and quality-status panel
 - code-agent.js: read-only GitHub repository reader, AI code analysis and approved skill context
 - worker.js: Cloudflare Worker backend
-- scripts/autopilot.py: free-first 2D stickman episodic story renderer
+- scripts/autopilot.py: episodic AI-cartoon story planner, narration, subtitles and upload orchestration
+- scripts/agnes_video.py: character model sheet, scene-reference illustration and AI video animation pipeline
 - index.html: Manual Animation Studio (custom brief, character bible, 8-scene story plan, keyframes, optional AI motion)
 - .github/workflows/autopilot.yml: daily/manual YouTube autopilot
 - .github/workflows/validate.yml: syntax and offline render validation
