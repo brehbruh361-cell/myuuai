@@ -148,23 +148,21 @@ jobs:
           spec = importlib.util.spec_from_file_location("myuuai_autopilot", "scripts/autopilot.py")
           module = importlib.util.module_from_spec(spec)
           spec.loader.exec_module(module)
-          narration = ("Raka menemukan petunjuk misterius di stasiun pada tengah malam. "
-              "Biru memperhatikan jam yang bergerak mundur dan meminta Raka berhenti sejenak. "
-              "Merah datang membawa tiket yang berisi nama mereka bertiga. "
-              "Lampu peron mulai padam satu demi satu, sementara kereta tanpa masinis bergerak mendekat. "
-              "Raka mendengar suara yang memanggil namanya dari gerbong paling belakang. "
-              "Biru mencoba membuka peta rahasia untuk menemukan jalur keluar yang aman. "
-              "Namun bayangan mereka justru bergerak sendiri menuju pintu kereta yang terbuka. "
-              "Ketiganya harus memutuskan apakah mereka akan naik atau meninggalkan stasiun itu.")
+          narration = ("Alex tinggal sendirian. Tengah malam, suara ketukan terdengar dari jendela kamarnya. "
+              "Dia melihat ke sana, tetapi tidak menemukan siapa pun. Saat kembali bermain HP, sebuah pesan muncul: jangan lihat ke jendela. "
+              "Alex mengangkat kepalanya perlahan. Sosok hitam dengan senyum lebar berdiri di balik kaca. "
+              "Padahal kamar Alex berada di lantai sepuluh. Dia mundur ketakutan saat lampu berkedip. "
+              "Sosok itu menghilang, tetapi ketika Alex berbalik, makhluk yang sama sudah berdiri tepat di belakangnya. "
+              "Makhluk itu mengangkat tangan dan menunjuk ke arah kamera. Siapa yang sedang menonton?")
           scene_texts = [
-              ("Kereta misterius memasuki stasiun.", "KERETA TENGAH MALAM", "A mysterious train enters an empty midnight station."),
-              ("Raka melihat jam bergerak mundur.", "JAM BERGERAK", "Raka looks up as a large station clock spins backward."),
-              ("Biru membuka peta rahasia.", "PETA RAHASIA", "Biru unfolds a glowing map under dim station lights."),
-              ("Merah datang membawa tiga tiket.", "TIKET MISTERIUS", "Red rival runs toward the friends carrying three tickets."),
-              ("Lampu peron padam satu demi satu.", "LAMPU PADAM", "The station lights go dark in sequence."),
-              ("Raka mendengar namanya dipanggil.", "ADA SUARA", "Raka turns in shock toward an empty carriage."),
-              ("Bayangan mereka bergerak sendiri.", "BAYANGAN HIDUP", "The friends' detached shadows move toward an open train door."),
-              ("Mereka memilih masuk ke kereta.", "PILIHAN TERAKHIR", "The three friends run toward the mysterious train."),
+              ("Alex duduk di atas tempat tidur sambil bermain HP sendirian di kamar pada tengah malam.", "KETUKAN JENDELA", "Alex sits on his bed using his phone alone in a dark purple bedroom at midnight."),
+              ("Alex mendengar ketukan lalu menoleh dan melihat ke arah jendela kamar.", "SIAPA DI LUAR?", "Alex turns his head and looks toward the large bedroom window after a knock."),
+              ("Alex kembali melihat HP dan membaca pesan JANGAN LIHAT KE JENDELA.", "PESAN MISTERIUS", "Alex reads a disturbing message on his glowing smartphone while sitting on the bed."),
+              ("Sosok hitam berdiri sambil tersenyum lebar di balik kaca jendela.", "SOSOK DI KACA", "A black smiling shadow figure slowly appears outside the bedroom window behind the glass."),
+              ("Alex mundur perlahan dengan wajah sangat ketakutan.", "JANGAN MENDEKAT", "Alex steps backwards in fear, eyes wide, both hands raised."),
+              ("Lampu kamar berkedip lalu sosok di jendela menghilang.", "DIA MENGHILANG", "The bedroom light flickers and the shadow at the window vanishes."),
+              ("Alex berbalik dan menemukan sosok hitam yang sama tepat berdiri di belakangnya.", "SUDAH DI BELAKANG", "The same grinning shadow figure stands directly behind Alex inside the bedroom."),
+              ("Sosok itu mengangkat tangan dan menunjuk ke arah kamera.", "KAMU MELIHATNYA?", "The creepy shadow creature points directly at the camera while Alex looks terrified."),
           ]
           plan = {
               "title": "Misteri Stasiun Terakhir",
@@ -175,12 +173,24 @@ jobs:
                   for _, cap, visual in scene_texts
               ],
           }
-          with tempfile.TemporaryDirectory(prefix="myuuai-smoke-") as directory:
-              output = module.render_video(plan, "MISTERI STASIUN TERAKHIR", [], Path(directory))
-              if not output.exists() or output.stat().st_size < 10000:
-                  raise SystemExit("Video smoke test kosong atau terlalu kecil")
-              report = module.inspect_video(output)
-              if report["status"] != "passed":
-                  raise SystemExit("Quality Inspector gagal: " + "; ".join(report["errors"]))
-              print(f"Animated render {report['duration_seconds']} seconds, {report['width']}x{report['height']}, {output.stat().st_size} bytes; QC passed.")
+          from pathlib import Path
+          workdir = Path("artifacts")
+          workdir.mkdir(exist_ok=True)
+          output = module.render_video(plan, "SOSOK DI BALIK JENDELA", [], workdir)
+          if not output.exists() or output.stat().st_size < 10000:
+              raise SystemExit("Video smoke test kosong atau terlalu kecil")
+          preview = workdir / "myuuai-cartoon-reference-preview.mp4"
+          output.replace(preview)
+          report = module.inspect_video(preview)
+          if report["status"] != "passed":
+              raise SystemExit("Quality Inspector gagal: " + "; ".join(report["errors"]))
+          print(f"Reference-style cartoon render {report['duration_seconds']} seconds, {report['width']}x{report['height']}, {preview.stat().st_size} bytes; QC passed.")
           PY
+      - name: Upload cartoon reference preview
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: myuuai-cartoon-reference-preview
+          path: artifacts/myuuai-cartoon-reference-preview.mp4
+          if-no-files-found: error
+          retention-days: 3
