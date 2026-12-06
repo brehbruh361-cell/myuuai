@@ -1169,6 +1169,20 @@ def main() -> None:
             "character_bible": "Raka: tokoh utama kartun 2D dengan kepala bulat putih besar, mata oval hitam ekspresif, rambut hitam pendek berponi, hoodie hitam, celana gelap dan sepatu hitam; berani tetapi ceroboh. Biru: sahabat kartun 2D dengan kepala bulat putih besar, mata ekspresif, hoodie biru yang jelas, celana gelap dan sepatu; cerdas dan humoris. Merah: rival kartun 2D dengan kepala bulat putih besar, alis tegas, hoodie merah marun, celana gelap dan sepatu; menyimpan alasan pribadi. Semua memiliki proporsi kepala besar, tubuh ringkas, anggota badan ramping, outline gelap bersih, gaya vector-cartoon 2D yang sama; wajah, rambut, pakaian, warna dan proporsi tidak boleh berubah di semua adegan.",
             "episode": 0, "max_episodes": 10, "recap": "Episode pertama; cerita baru dimulai."
         }
+    # Migrate the existing series bible from line-only stick figures to the
+    # illustrated cartoon proportions used by the new reference-led renderer.
+    if "stickman" in str(series.get("character_bible", "")).lower():
+        series["character_bible"] = (
+            "Raka: tokoh utama kartun 2D dengan kepala bulat putih besar, mata oval hitam "
+            "ekspresif, rambut hitam pendek berponi, hoodie hitam, celana gelap dan sepatu hitam; "
+            "berani tetapi ceroboh. Biru: sahabat kartun 2D dengan kepala bulat putih besar, "
+            "mata ekspresif, hoodie biru yang jelas, celana gelap dan sepatu; cerdas dan humoris. "
+            "Merah: rival kartun 2D dengan kepala bulat putih besar, alis tegas, hoodie merah "
+            "marun, celana gelap dan sepatu; menyimpan alasan pribadi. Semua memiliki proporsi "
+            "kepala besar, tubuh ringkas, anggota badan ramping, outline gelap bersih, gaya "
+            "vector-cartoon 2D yang sama; wajah, rambut, pakaian, warna dan proporsi tidak boleh "
+            "berubah di semua adegan."
+        )
     episode = int(series.get("episode",0)) + 1
     brief = (
         "Serial cerita animasi kartun 2D vertikal. Judul: " + str(series["title"]) +
