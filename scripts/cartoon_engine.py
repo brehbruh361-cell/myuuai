@@ -41,6 +41,7 @@ def _theme(text):
         ("shop", ("toko", "kasir", "paket", "rak", "shop", "store")),
         ("island", ("pantai", "pulau", "laut", "pasir", "island", "beach", "ocean")),
         ("tower", ("menara", "jam besar", "clock tower", "tower")),
+        ("street", ("jalan raya", "jalanan", "trotoar", "perempatan", "street", "road", "sidewalk")),
     ]
     for theme, words in rules:
         if any(word in text for word in words):
@@ -48,6 +49,19 @@ def _theme(text):
     if any(word in text for word in ("malam", "gelap", "bayangan", "sosok", "hantu", "lorong")):
         return "bedroom"
     return "street"
+
+def _scene_theme(plan, index, current_text):
+    """Keep a location consistent through consecutive beats unless the story moves."""
+    theme=_theme(current_text)
+    if theme!="street":
+        return theme
+    beats=(plan or {}).get("beats") or []
+    for previous in reversed(beats[:index]):
+        previous_theme=_theme(_text(previous))
+        if previous_theme!="street":
+            return previous_theme
+    return theme
+
 
 def _action(text, index):
     # Specific compound actions are checked before their simpler components.
@@ -442,7 +456,7 @@ def _ghost_state(plan, index):
 
 
 def render_frame(beat,index,progress,plan=None):
-    text=_text(beat); theme=_theme(text); action=_action(text,index)
+    text=_text(beat); theme=_scene_theme(plan,index,text); action=_action(text,index)
     bg=_background(theme,0).copy()
     # Main room shot remains spatially consistent while props and actors change.
     d=ImageDraw.Draw(bg,"RGBA")
@@ -457,7 +471,10 @@ def render_frame(beat,index,progress,plan=None):
         if show_ghost:
             if ghost_placement=="behind":
                 # Keep the apparition behind the hero in follow-up beats until it disappears.
-                _draw_hoodie_character(d,510,1090,.88,progress*2,"idle","normal",monster=True)
+                monster_action="point_camera" if action=="point_camera" else "idle"
+                monster_scale=1.08 if action=="point_camera" else .88
+                _draw_hoodie_character(d,510,1100,monster_scale,progress*2,
+                                       monster_action,"normal",monster=True)
             else:
                 _draw_window_ghost(d,progress,scale=.93,x=500,ground=795)
         # Character staging varies per beat like the source: wide, medium and close-up.
