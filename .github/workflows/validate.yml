@@ -155,22 +155,22 @@ jobs:
               "Sosok itu menghilang, tetapi ketika Alex berbalik, makhluk yang sama sudah berdiri tepat di belakangnya. "
               "Makhluk itu mengangkat tangan dan menunjuk ke arah kamera. Siapa yang sedang menonton?")
           scene_texts = [
-              ("Alex duduk di atas tempat tidur sambil bermain HP sendirian di kamar pada tengah malam.", "KETUKAN JENDELA", "Alex sits on his bed using his phone alone in a dark purple bedroom at midnight."),
-              ("Alex mendengar ketukan lalu menoleh dan melihat ke arah jendela kamar.", "SIAPA DI LUAR?", "Alex turns his head and looks toward the large bedroom window after a knock."),
-              ("Alex kembali melihat HP dan membaca pesan JANGAN LIHAT KE JENDELA.", "PESAN MISTERIUS", "Alex reads a disturbing message on his glowing smartphone while sitting on the bed."),
-              ("Sosok hitam berdiri sambil tersenyum lebar di balik kaca jendela.", "SOSOK DI KACA", "A black smiling shadow figure slowly appears outside the bedroom window behind the glass."),
-              ("Alex mundur perlahan dengan wajah sangat ketakutan.", "JANGAN MENDEKAT", "Alex steps backwards in fear, eyes wide, both hands raised."),
-              ("Lampu kamar berkedip lalu sosok di jendela menghilang.", "DIA MENGHILANG", "The bedroom light flickers and the shadow at the window vanishes."),
-              ("Alex berbalik dan menemukan sosok hitam yang sama tepat berdiri di belakangnya.", "SUDAH DI BELAKANG", "The same grinning shadow figure stands directly behind Alex inside the bedroom."),
-              ("Sosok itu mengangkat tangan dan menunjuk ke arah kamera.", "KAMU MELIHATNYA?", "The creepy shadow creature points directly at the camera while Alex looks terrified."),
+              ("Alex duduk di atas tempat tidur sambil bermain HP sendirian di kamar pada tengah malam.", "Alex tinggal sendirian pada malam itu.", "KETUKAN JENDELA", "Alex sits on his bed using his phone alone in a dark purple bedroom at midnight."),
+              ("Alex mendengar ketukan lalu menoleh dan melihat ke arah jendela kamar.", "Tiba-tiba terdengar ketukan dari jendela. Alex menoleh perlahan.", "SIAPA DI LUAR?", "Alex turns his head and looks toward the large bedroom window after a knock."),
+              ("Alex kembali melihat HP dan membaca pesan JANGAN LIHAT KE JENDELA.", "Di HP-nya muncul pesan: jangan lihat ke jendela.", "PESAN MISTERIUS", "Alex reads a disturbing message on his glowing smartphone while sitting on the bed."),
+              ("Sosok hitam berdiri sambil tersenyum lebar di balik kaca jendela.", "Di balik kaca, sosok hitam mulai terlihat dan tersenyum.", "SOSOK DI KACA", "A black smiling shadow figure slowly appears outside the bedroom window behind the glass."),
+              ("Alex mundur perlahan dengan wajah sangat ketakutan.", "Alex mundur ketakutan tanpa melepaskan pandangan dari jendela.", "JANGAN MENDEKAT", "Alex steps backwards in fear, eyes wide, both hands raised."),
+              ("Lampu kamar berkedip dan sosok di jendela menghilang.", "Lampu kamar berkedip. Sosok itu tiba-tiba menghilang.", "DIA MENGHILANG", "The bedroom light flickers and the shadow at the window vanishes."),
+              ("Alex berbalik dan menemukan sosok hitam yang sama tepat berdiri di belakangnya.", "Saat berbalik, sosok yang sama sudah berdiri tepat di belakang Alex.", "SUDAH DI BELAKANG", "The same grinning shadow figure stands directly behind Alex inside the bedroom."),
+              ("Sosok itu mengangkat tangan dan menunjuk ke arah kamera.", "Makhluk itu mengangkat tangan dan menunjuk ke arah kamera.", "KAMU MELIHATNYA?", "The creepy shadow creature points directly at the camera while Alex looks terrified."),
           ]
           plan = {
               "title": "Misteri Stasiun Terakhir",
               "narration": narration,
               "beats": [
-                  {"duration_seconds": 7.5, "narration": narration, "caption": cap,
-                   "image_prompt": visual, "motion_direction": "Karakter berjalan dan bergerak, kamera tracking."}
-                  for _, cap, visual in scene_texts
+                  {"duration_seconds": 7.5, "narration": scene_narration, "caption": cap,
+                   "image_prompt": visual, "motion_direction": "Animate the exact scene action naturally; use a distinct cinematic composition and camera move."}
+                  for _, scene_narration, cap, visual in scene_texts
               ],
           }
           from pathlib import Path
