@@ -25,7 +25,11 @@ def theme_for(t):
     return "bedroom" if any(x in t for x in ("malam","gelap","bayangan","sosok","hantu")) else "street"
 
 def action_for(t,i):
-    groups=[("phone",("bermain hp","main hp","memegang hp","ponsel","handphone","phone","mengetik")),
+    phone_words=("bermain hp","main hp","memegang hp","ponsel","handphone","phone","mengetik","smartphone")
+    sit_words=("duduk","duduk di","bersandar","sit","sits","sitting","on the bed")
+    if any(x in t for x in phone_words) and any(x in t for x in sit_words):
+        return "phone_sit"
+    groups=[("phone",phone_words),
     ("look",("melihat","menoleh","mengintip","look","turns","looks","memeriksa")),
     ("fear",("takut","ketakutan","terkejut","kaget","shock","startled","scream","menjerit")),
     ("run",("berlari","lari","mengejar","run","running","chase")),
@@ -100,8 +104,11 @@ def draw_character(d,x,ground,s,phase,action,emotion="normal",color=(20,19,31,25
         raisev=(math.sin(phase*2)+1)*.5
         legs=[(x-12*s,ground-112*s),(x-38*s,ground-55*s),(x-48*s,ground-5*s),(x+12*s,ground-112*s),(x+42*s,ground-58*s),(x+55*s,ground-5*s)]
         arms=[(x-22*s,cy+155*s),(x-70*s,cy+120*s),(x-88*s,cy+85*s-raisev*20*s),(x+22*s,cy+155*s),(x+70*s,cy+120*s),(x+88*s,cy+85*s-raisev*20*s)]
-    elif action=="phone":
-        legs=[(x-12*s,ground-112*s),(x-32*s,ground-58*s),(x-42*s,ground-5*s),(x+12*s,ground-112*s),(x+32*s,ground-58*s),(x+42*s,ground-5*s)]
+    elif action in ("phone","phone_sit"):
+        if action=="phone_sit":
+            legs=[(x-12*s,ground-90*s),(x-48*s,ground-62*s),(x-83*s,ground-62*s),(x+12*s,ground-90*s),(x+48*s,ground-62*s),(x+83*s,ground-62*s)]
+        else:
+            legs=[(x-12*s,ground-112*s),(x-32*s,ground-58*s),(x-42*s,ground-5*s),(x+12*s,ground-112*s),(x+32*s,ground-58*s),(x+42*s,ground-5*s)]
         arms=[(x-22*s,cy+155*s),(x-58*s,cy+190*s),(x-15*s,cy+200*s),(x+22*s,cy+155*s),(x+58*s,cy+190*s),(x+20*s,cy+200*s)]
     elif action=="point":
         legs=[(x-12*s,ground-112*s),(x-32*s,ground-58*s),(x-42*s,ground-5*s),(x+12*s,ground-112*s),(x+32*s,ground-58*s),(x+42*s,ground-5*s)]
@@ -144,7 +151,7 @@ def draw_character(d,x,ground,s,phase,action,emotion="normal",color=(20,19,31,25
             d.ellipse((ex-6*s,cy-87*s,ex+3*s,cy-78*s),fill=(255,255,255,235))
         if emotion=="fear": d.ellipse((x-23*s,cy-8*s,x+23*s,cy+42*s),fill=(8,8,17,255))
         else: d.arc((x-27*s,cy-5*s,x+27*s,cy+38*s),10,170,fill=(8,8,17,255),width=max(4,int(7*s)))
-    if action=="phone" and not monster:
+    if action in ("phone","phone_sit") and not monster:
         d.rounded_rectangle((x-27*s,cy+70*s,x+27*s,cy+145*s),radius=int(9*s),fill=(6,8,18,255),outline=(155,165,190,255),width=4)
         d.rounded_rectangle((x-19*s,cy+80*s,x+19*s,cy+132*s),radius=4,fill=(130,190,255,255))
 
@@ -161,7 +168,11 @@ def render_frame(beat,index,progress,plan):
         d.ellipse((x,y,x+3,y+3),fill=(220,225,244,65))
     if theme=="bedroom":
         x=210 if index%3 else 180; ground=1080 if action!="sit" else 1000
-        draw_character(d,x,ground,.86,progress*math.pi*2,action,"fear" if action=="fear" else "normal")
+        shot=index%4
+        shot_scale=(.80,.91,1.04,.88)[shot]
+        shot_x=(175,225,270,195)[shot]
+        shot_ground=(1080,1080,1045,1080)[shot]
+        draw_character(d,shot_x,shot_ground,shot_scale,progress*math.pi*2,action,"fear" if action=="fear" else "normal")
         if any(k in t for k in ("sosok","bayangan","hantu","makhluk","monster","stranger","figure")):
             reveal=max(0,min(1,(progress-.24)/.42))
             if reveal: draw_character(d,500,740,.40+.22*reveal,progress*3,"idle",monster=True)
@@ -176,9 +187,12 @@ def render_frame(beat,index,progress,plan):
     if action=="fear" and progress>.72:
         import random
         r=random.Random(index*1000+int(progress*100)); shifted=Image.new("RGB",(W,H),(0,0,0)); shifted.paste(bg,(r.randint(-8,8),r.randint(-6,6))); bg=shifted
-    zoom=1+(0.045*progress if index%3==2 else 0.018*math.sin(progress*math.pi))
+    zoom=1+((.075*progress) if index%4==2 else (.035*progress if index%3==1 else .018*math.sin(progress*math.pi)))
     if zoom>1.005:
-        nw,nh=int(W*zoom),int(H*zoom); bg=bg.resize((nw,nh),Image.Resampling.BICUBIC); ox=(nw-W)//2; oy=(nh-H)//2; bg=bg.crop((ox,oy,ox+W,oy+H))
+        nw,nh=int(W*zoom),int(H*zoom); bg=bg.resize((nw,nh),Image.Resampling.BICUBIC)
+        drift=int(math.sin(progress*math.pi*2+index)*10)
+        ox=max(0,min(nw-W,(nw-W)//2+drift)); oy=max(0,min(nh-H,(nh-H)//2))
+        bg=bg.crop((ox,oy,ox+W,oy+H))
     return bg
 
 def render_cartoon_video(beats,durations,output,plan=None):
