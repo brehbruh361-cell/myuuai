@@ -1,218 +1,507 @@
-"""Local, no-API 2D cartoon story animator for MyuuAI.
-Draws layered cartoon characters, scene props and atmospheric backgrounds for
-story beats, then renders real frame-by-frame motion with FFmpeg.
+"""MyuuAI's local 2D cartoon story renderer.
+A reference-matched illustrated bedroom/cartoon look, with pose-based acting,
+stable scene layouts and frame-by-frame motion. No image/video API is used.
 """
 from __future__ import annotations
-import math, re, subprocess, os
+import math, os, random, subprocess
 from functools import lru_cache
 from pathlib import Path
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFont
+
 W, H = 720, 1280
 FPS = int(os.getenv("MYUUAI_TEST_RENDER_FPS", "12"))
-INK=(13,13,24,255); WHITE=(246,245,242,255)
+INK = (13, 11, 20, 255)
+FACE = (249, 248, 242, 255)
+PURPLE_WALL = (39, 30, 62, 255)
+FLOOR = (43, 31, 49, 255)
+MAROON = (96, 24, 54, 255)
+GOLD = (236, 185, 111, 255)
+_FONT = None
 
-def txt(beat):
-    return " ".join(str(beat.get(k,"")) for k in ("caption","narration","image_prompt","motion_direction")).lower()
+def _font(size=20):
+    global _FONT
+    if _FONT is None:
+        try:
+            _FONT = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", size)
+        except OSError:
+            _FONT = ImageFont.load_default()
+    try:
+        return ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", size)
+    except OSError:
+        return ImageFont.load_default()
 
-def theme_for(t):
-    tests=[("bedroom",("kamar","jendela","tidur","hp","ponsel","bedroom","window","phone","rumah")),
-    ("station",("stasiun","kereta","peron","gerbong","station","train")),
-    ("shop",("toko","kasir","paket","rak","shop","store")),
-    ("island",("pantai","pulau","laut","pasir","island","beach","ocean")),
-    ("tower",("menara","jam","clock tower","tower"))]
-    for name,words in tests:
-        if any(x in t for x in words): return name
-    return "bedroom" if any(x in t for x in ("malam","gelap","bayangan","sosok","hantu")) else "street"
+def _text(beat):
+    return " ".join(str(beat.get(k, "")) for k in
+                    ("caption", "narration", "image_prompt", "motion_direction")).lower()
 
-def action_for(t,i):
-    phone_words=("bermain hp","main hp","memegang hp","ponsel","handphone","phone","mengetik","smartphone")
-    sit_words=("duduk","duduk di","bersandar","sit","sits","sitting","on the bed")
-    if any(x in t for x in phone_words) and any(x in t for x in sit_words):
+def _theme(text):
+    rules = [
+        ("bedroom", ("kamar", "jendela", "tidur", "hp", "ponsel", "bedroom", "window", "phone", "rumah", "kasur")),
+        ("station", ("stasiun", "kereta", "peron", "gerbong", "station", "train")),
+        ("shop", ("toko", "kasir", "paket", "rak", "shop", "store")),
+        ("island", ("pantai", "pulau", "laut", "pasir", "island", "beach", "ocean")),
+        ("tower", ("menara", "jam besar", "clock tower", "tower")),
+    ]
+    for theme, words in rules:
+        if any(word in text for word in words):
+            return theme
+    if any(word in text for word in ("malam", "gelap", "bayangan", "sosok", "hantu", "lorong")):
+        return "bedroom"
+    return "street"
+
+def _action(text, index):
+    # Specific compound actions are checked before their simpler components.
+    if any(x in text for x in ("duduk sambil bermain hp", "duduk bermain hp", "duduk main hp", "sitting and using phone", "sitting while using phone")):
         return "phone_sit"
-    groups=[("phone",phone_words),
-    ("look",("melihat","menoleh","mengintip","look","turns","looks","memeriksa")),
-    ("fear",("takut","ketakutan","terkejut","kaget","shock","startled","scream","menjerit")),
-    ("run",("berlari","lari","mengejar","run","running","chase")),
-    ("point",("menunjuk","point","gesture toward")),("reach",("meraih","mengambil","membuka","menarik","reach","grabs","opens")),
-    ("sit",("duduk","bersandar","sit","sitting")),("walk",("berjalan","mendekat","melangkah","walk","approach"))]
-    for name,words in groups:
-        if any(x in t for x in words): return name
-    return ["idle","look","walk","fear","reach","point","run","idle"][i%8]
+    if any(x in text for x in ("mundur ketakutan", "mundur perlahan", "steps backwards", "backs away", "backing away")):
+        return "back_away"
+    if any(x in text for x in ("menunjuk ke kamera", "menunjuk kamera", "points at camera", "pointing at camera")):
+        return "point_camera"
+    groups = [
+        ("phone_sit", ("bermain hp sendirian", "bermain hp", "main hp", "memegang hp", "ponsel", "handphone", "phone", "smartphone")),
+        ("fear", ("ketakutan", "ketakutan", "terkejut", "kaget", "shock", "startled", "menjerit", "scream")),
+        ("look_window", ("menoleh ke jendela", "melihat ke jendela", "menatap jendela", "mengintip", "look at the window", "turns to the window")),
+        ("point", ("menunjuk", "pointing", "points", "gesture toward")),
+        ("reach", ("meraih", "mengambil", "membuka", "menarik", "reach", "grabs", "opens")),
+        ("run", ("berlari", "lari", "mengejar", "run", "running", "chase")),
+        ("walk", ("berjalan", "mendekat", "melangkah", "walk", "approach")),
+        ("sit", ("duduk", "bersandar", "duduk di", "sit", "sitting", "sits on")),
+        ("turn", ("berbalik", "berputar", "turns around", "turn around")),
+        ("look", ("melihat", "menoleh", "memeriksa", "looks", "turns")),
+    ]
+    for action, words in groups:
+        if any(word in text for word in words):
+            return action
+    return ("idle", "look_window", "walk", "fear", "reach", "point", "run", "idle")[index % 8]
 
-def _gradient(top,bottom):
-    im=Image.new("RGB",(W,H)); p=im.load()
+def _line(draw, points, fill, width):
+    draw.line([(int(x), int(y)) for x, y in points], fill=fill, width=max(1, int(width)), joint="curve")
+
+def _outlined_line(draw, points, fill, width):
+    _line(draw, points, INK, width + 7)
+    _line(draw, points, fill, width)
+
+def _gradient(top, bottom):
+    im = Image.new("RGB", (W, H))
+    pix = im.load()
     for y in range(H):
-        q=y/(H-1); col=tuple(int(top[i]*(1-q)+bottom[i]*q) for i in range(3))
-        for x in range(W): p[x,y]=col
+        q = y / (H - 1)
+        col = tuple(int(top[c] * (1-q) + bottom[c] * q) for c in range(3))
+        for x in range(W):
+            pix[x, y] = col
     return im
 
-@lru_cache(maxsize=16)
-def make_background(theme,seed):
-    palettes={"bedroom":((20,18,39),(69,42,53),(255,190,115)),"station":((9,19,39),(39,54,75),(115,190,225)),
-    "shop":((26,18,34),(81,48,49),(255,183,108)),"island":((11,34,59),(31,91,112),(132,218,226)),
-    "street":((12,19,39),(35,45,70),(134,172,232)),"tower":((15,14,37),(54,40,75),(186,148,255))}
-    top,bottom,accent=palettes[theme]; im=_gradient(top,bottom); d=ImageDraw.Draw(im,"RGBA")
-    d.ellipse((420,110,820,510),fill=(*accent,28)); d.ellipse((500,170,625,295),fill=(255,239,204,190))
+def _draw_clock(d, cx, cy, r=34):
+    d.ellipse((cx-r, cy-r, cx+r, cy+r), fill=(220, 218, 205, 255), outline=(22, 18, 32, 255), width=7)
+    d.ellipse((cx-r+7, cy-r+7, cx+r-7, cy+r-7), outline=(119, 107, 112, 255), width=2)
     for n in range(12):
-        x=(n*83+seed*19)%W; bw=45+(n*17)%45; bh=130+(n*71)%310
-        d.rectangle((x,850-bh,x+bw,850),fill=(10,14,29,225))
-        for yy in range(850-bh+22,830,48):
-            for xx in (x+12,x+30): d.rectangle((xx,yy,xx+7,yy+14),fill=(*accent,100))
-    if theme=="bedroom":
-        d.rectangle((0,0,W,1015),fill=(47,36,53,115)); d.polygon([(0,1015),(W,1015),(W,H),(0,H)],fill=(37,25,37,255)); d.line((0,1014,W,1014),fill=(12,11,25,255),width=16)
-        d.rounded_rectangle((300,220,655,735),radius=13,fill=(10,13,34,255),outline=(100,71,57,255),width=20); d.rectangle((322,244,633,710),fill=(8,15,37,255))
-        for n in range(20):
-            x=335+(n*59)%285; y=270+(n*83)%390; d.ellipse((x,y,x+4,y+4),fill=(255,239,190,210))
-        d.ellipse((500,310,580,390),fill=(224,221,198,180)); d.rectangle((280,205,675,235),fill=(83,51,45,255))
-        d.polygon([(280,220),(365,220),(355,785),(255,810)],fill=(74,25,48,255)); d.polygon([(590,220),(675,220),(700,810),(610,785)],fill=(74,25,48,255))
-        d.rectangle((0,900,W,1010),fill=(63,39,50,255)); d.rounded_rectangle((35,820,355,1030),radius=35,fill=(26,28,48,255),outline=(10,10,22,255),width=14)
-        d.rounded_rectangle((55,800,215,900),radius=25,fill=(111,70,88,255)); d.rectangle((440,800,650,1020),fill=(81,47,43,255),outline=(28,20,30,255),width=10)
-        d.ellipse((475,775,615,820),fill=(116,76,57,255)); d.rectangle((530,605,545,780),fill=(42,31,35,255))
-        d.polygon([(470,610),(600,610),(630,760),(445,760)],fill=(255,194,112,45),outline=(164,117,79,255))
-    elif theme=="station":
-        d.rectangle((0,890,W,H),fill=(33,39,52,255)); d.rounded_rectangle((50,320,670,880),radius=20,fill=(12,25,43,220),outline=(139,166,189,180),width=7)
-        for x in (95,245,395,545): d.rectangle((x,380,x+105,760),fill=(23,60,85,210),outline=(177,203,220,200),width=7)
-        d.line((0,1050,W,1050),fill=(237,190,118,210),width=9); d.line((0,1120,W,1120),fill=(190,198,210,160),width=5)
-    elif theme=="shop":
-        d.rectangle((0,850,W,H),fill=(58,39,42,255)); d.rounded_rectangle((80,250,640,850),radius=20,fill=(38,29,42,255),outline=(175,116,75,255),width=10)
-        for y in (420,590,760):
-            d.line((100,y,620,y),fill=(186,139,94,255),width=10)
-            for x in (135,235,335,435,535): d.rounded_rectangle((x,y-95,x+52,y-12),radius=8,fill=(112,74,61,255),outline=(217,175,126,180),width=4)
-    elif theme=="island":
-        d.rectangle((0,850,W,H),fill=(12,87,115,255))
-        for y in (920,1010,1100): d.arc((20,y-55,700,y+70),0,180,fill=(142,225,229,190),width=7)
-        d.polygon([(0,890),(150,780),(310,900),(470,760),(720,900),(720,1010),(0,1010)],fill=(142,123,92,255))
-    elif theme=="tower":
-        d.rectangle((0,880,W,H),fill=(24,25,45,255)); d.polygon([(180,880),(280,350),(440,350),(550,880)],fill=(34,30,57,255),outline=(*accent,200))
-        d.ellipse((285,390,435,540),fill=(15,17,33,255),outline=(*accent,230),width=9); d.line((360,465,360,410),fill=(255,239,199,255),width=8); d.line((360,465,405,485),fill=(255,239,199,255),width=8)
-    else:
-        d.rectangle((0,930,W,H),fill=(27,31,48,255)); d.polygon([(0,930),(W,930),(W,1060),(0,1060)],fill=(52,53,63,255)); d.line((0,1090,W,1090),fill=(216,195,143,150),width=6)
+        ang = n * math.pi / 6
+        x1, y1 = cx + math.sin(ang)*r*.72, cy - math.cos(ang)*r*.72
+        x2, y2 = cx + math.sin(ang)*r*.84, cy - math.cos(ang)*r*.84
+        _line(d, [(x1,y1),(x2,y2)], (56, 48, 57, 255), 3)
+    _line(d, [(cx,cy),(cx-5,cy-15)], (28,24,37,255), 4)
+    _line(d, [(cx,cy),(cx+15,cy+5)], (28,24,37,255), 3)
+
+def _draw_bedroom(seed=0):
+    # Reusable, stable room layout: same window, red curtains, clock, bed and lamp.
+    im = _gradient((30, 24, 54), (60, 39, 60))
+    d = ImageDraw.Draw(im, "RGBA")
+    d.rectangle((0, 0, W, 955), fill=(42, 32, 64, 255))
+    # Purple wall panels and baseboards.
+    for x in range(18, W, 118):
+        d.line((x, 0, x, 950), fill=(93, 68, 101, 65), width=3)
+        d.line((x+5, 0, x+5, 950), fill=(17, 15, 35, 38), width=2)
+    d.rectangle((0, 936, W, 966), fill=(26, 20, 39, 255))
+    d.line((0, 940, W, 940), fill=(130, 87, 103, 190), width=5)
+    # Night sky in the window.
+    d.rounded_rectangle((332, 255, 666, 790), radius=8, fill=(8, 13, 34, 255), outline=(18, 14, 27, 255), width=19)
+    d.rectangle((350, 275, 648, 771), fill=(7, 14, 37, 255))
+    # Distant illuminated city skyline.
+    rng = random.Random(2026 + seed)
+    for n in range(19):
+        x = 351 + n*16
+        bh = rng.randint(55, 215)
+        d.rectangle((x, 758-bh, x+13, 758), fill=(19, 27, 53, 255))
+        for yy in range(758-bh+16, 750, 28):
+            if rng.random() > .32:
+                d.rectangle((x+4, yy, x+7, yy+8), fill=(255, 203, 125, rng.randint(80,190)))
+    # Moon and sparse stars.
+    d.ellipse((516, 335, 594, 413), fill=(232, 228, 205, 235))
+    d.ellipse((540, 321, 613, 402), fill=(7, 14, 37, 255))
+    for n in range(29):
+        x = 365 + (n*47) % 265
+        y = 295 + (n*83) % 380
+        rr = 1 + n % 2
+        d.ellipse((x-rr,y-rr,x+rr,y+rr), fill=(236, 232, 219, 185))
+    # Window frame and central bars.
+    d.rectangle((324, 244, 674, 262), fill=(95, 56, 48, 255), outline=(20, 15, 29, 255), width=5)
+    d.rectangle((324, 780, 674, 799), fill=(91, 53, 47, 255), outline=(20, 15, 29, 255), width=5)
+    d.rectangle((329, 255, 344, 789), fill=(100, 61, 50, 255))
+    d.rectangle((654, 255, 670, 789), fill=(100, 61, 50, 255))
+    d.rectangle((488, 263, 495, 778), fill=(94, 59, 51, 255))
+    d.rectangle((345, 515, 653, 522), fill=(94, 59, 51, 255))
+    # Heavy maroon curtains with folds.
+    d.polygon([(300,220),(382,238),(369,765),(277,829),(286,465)], fill=(99, 25, 57, 255), outline=(29, 17, 35, 255))
+    d.polygon([(618,235),(700,218),(712,807),(640,775)], fill=(100, 25, 57, 255), outline=(29, 17, 35, 255))
+    for x in (310,330,350,670,688):
+        d.line((x,245,x-10,735), fill=(155, 53, 84, 105), width=5)
+    d.rectangle((288, 210, 698, 239), fill=(91, 47, 48, 255), outline=(25, 16, 29, 255), width=5)
+    # Clock on the left wall.
+    _draw_clock(d, 112, 260, 32)
+    # Small framed night picture.
+    d.rectangle((37, 390, 171, 545), fill=(18, 16, 35, 255), outline=(117, 75, 83, 255), width=8)
+    d.ellipse((83, 415, 128, 460), fill=(223, 220, 201, 210))
+    d.polygon([(40,520),(91,465),(167,530)], fill=(52, 51, 76, 255))
+    # Bed and headboard to lower left.
+    d.rectangle((0, 700, 300, 865), fill=(35, 27, 46, 255), outline=(15, 13, 27, 255), width=11)
+    d.rounded_rectangle((0, 778, 322, 1015), radius=34, fill=(26, 28, 50, 255), outline=(13, 12, 25, 255), width=10)
+    d.rounded_rectangle((19, 753, 165, 874), radius=28, fill=(105, 79, 111, 255), outline=(24, 21, 37, 255), width=8)
+    d.polygon([(156, 835),(311,810),(355,1005),(135,1005)], fill=(49, 43, 71, 255), outline=(17,15,29,255))
+    # Nightstand and warm table lamp under the window.
+    d.rectangle((431, 811, 665, 1015), fill=(72, 43, 39, 255), outline=(23,16,27,255), width=10)
+    d.ellipse((446, 787, 653, 835), fill=(121, 76, 56, 255), outline=(23,16,27,255), width=7)
+    d.rectangle((544, 620, 555, 790), fill=(43, 30, 34, 255))
+    d.polygon([(486, 622),(612,622),(640,759),(456,759)], fill=(238, 177, 100, 52), outline=(167, 112, 76, 255))
+    d.ellipse((500, 608, 599, 633), fill=(255, 216, 153, 200))
+    d.ellipse((477, 720, 628, 878), fill=(255, 168, 89, 25))
+    # Floor, rug and lower shadows.
+    d.rectangle((0, 966, W, H), fill=(38, 26, 44, 255))
+    d.line((0, 968, W, 968), fill=(17, 14, 27, 255), width=10)
+    d.ellipse((80, 1064, 590, 1192), fill=(24, 18, 36, 255), outline=(107, 66, 88, 230), width=7)
+    d.ellipse((109,1081,562,1176), outline=(171,109,112,110), width=3)
     return im
 
-def _limb(d,pts,color,width):
-    d.line([(int(x),int(y)) for x,y in pts],fill=(7,7,15,255),width=width+7,joint="curve")
-    d.line([(int(x),int(y)) for x,y in pts],fill=color,width=width,joint="curve")
-    for x,y in pts[1:-1]: d.ellipse((x-width//2,y-width//2,x+width//2,y+width//2),fill=color,outline=INK,width=3)
-
-def draw_character(d,x,ground,s,phase,action,emotion="normal",color=(20,19,31,255),monster=False):
-    bob=math.sin(phase*2)*4*s; cy=ground-385*s+bob
-    if action=="run":
-        step=math.sin(phase*2.1); arm=math.sin(phase*2.1+math.pi)
-        legs=[(x-12*s,ground-112*s),(x-48*s+step*28*s,ground-52*s),(x-68*s+step*65*s,ground-5*s),(x+12*s,ground-112*s),(x+48*s-step*28*s,ground-65*s),(x+66*s-step*65*s,ground-5*s)]
-        arms=[(x-22*s,cy+155*s),(x-68*s,cy+185*s+arm*30*s),(x-90*s,cy+205*s+arm*46*s),(x+22*s,cy+155*s),(x+68*s,cy+125*s-arm*30*s),(x+90*s,cy+105*s-arm*46*s)]
-    elif action=="fear":
-        raisev=(math.sin(phase*2)+1)*.5
-        legs=[(x-12*s,ground-112*s),(x-38*s,ground-55*s),(x-48*s,ground-5*s),(x+12*s,ground-112*s),(x+42*s,ground-58*s),(x+55*s,ground-5*s)]
-        arms=[(x-22*s,cy+155*s),(x-70*s,cy+120*s),(x-88*s,cy+85*s-raisev*20*s),(x+22*s,cy+155*s),(x+70*s,cy+120*s),(x+88*s,cy+85*s-raisev*20*s)]
-    elif action in ("phone","phone_sit"):
-        if action=="phone_sit":
-            legs=[(x-12*s,ground-90*s),(x-48*s,ground-62*s),(x-83*s,ground-62*s),(x+12*s,ground-90*s),(x+48*s,ground-62*s),(x+83*s,ground-62*s)]
-        else:
-            legs=[(x-12*s,ground-112*s),(x-32*s,ground-58*s),(x-42*s,ground-5*s),(x+12*s,ground-112*s),(x+32*s,ground-58*s),(x+42*s,ground-5*s)]
-        arms=[(x-22*s,cy+155*s),(x-58*s,cy+190*s),(x-15*s,cy+200*s),(x+22*s,cy+155*s),(x+58*s,cy+190*s),(x+20*s,cy+200*s)]
-    elif action=="point":
-        legs=[(x-12*s,ground-112*s),(x-32*s,ground-58*s),(x-42*s,ground-5*s),(x+12*s,ground-112*s),(x+32*s,ground-58*s),(x+42*s,ground-5*s)]
-        arms=[(x-22*s,cy+155*s),(x-65*s,cy+190*s),(x-78*s,cy+205*s),(x+22*s,cy+155*s),(x+70*s,cy+125*s),(x+130*s,cy+58*s)]
-    elif action=="reach":
-        legs=[(x-12*s,ground-112*s),(x-32*s,ground-58*s),(x-42*s,ground-5*s),(x+12*s,ground-112*s),(x+32*s,ground-58*s),(x+42*s,ground-5*s)]
-        arms=[(x-22*s,cy+155*s),(x-63*s,cy+185*s),(x-86*s,cy+205*s),(x+22*s,cy+155*s),(x+72*s,cy+95*s),(x+120*s,cy+30*s)]
-    elif action=="sit":
-        legs=[(x-12*s,ground-90*s),(x-48*s,ground-62*s),(x-83*s,ground-62*s),(x+12*s,ground-90*s),(x+48*s,ground-62*s),(x+83*s,ground-62*s)]
-        arms=[(x-22*s,cy+155*s),(x-60*s,cy+195*s),(x-75*s,cy+220*s),(x+22*s,cy+155*s),(x+60*s,cy+195*s),(x+75*s,cy+220*s)]
+def _draw_simple_environment(theme, seed):
+    if theme == "bedroom":
+        return _draw_bedroom(seed)
+    palettes = {
+        "station": ((8,17,34),(37,49,68),(117,187,220)),
+        "shop": ((28,18,35),(74,46,48),(246,181,112)),
+        "island": ((8,36,57),(25,94,112),(145,220,221)),
+        "tower": ((15,13,38),(57,42,75),(186,146,255)),
+        "street": ((12,18,37),(42,50,71),(134,171,228)),
+    }
+    top,bottom,accent = palettes.get(theme,palettes["street"])
+    im = _gradient(top,bottom); d=ImageDraw.Draw(im,"RGBA")
+    if theme=="station":
+        d.rectangle((0,880,W,H),fill=(31,39,54,255))
+        d.rounded_rectangle((36,250,684,900),radius=22,fill=(12,25,43,255),outline=(132,158,181,220),width=8)
+        for x in (68,222,376,530):
+            d.rectangle((x,315,x+108,755),fill=(20,54,80,255),outline=(173,195,214,230),width=7)
+        d.line((0,1060,W,1060),fill=(226,182,112,220),width=9)
+        d.line((0,1130,W,1130),fill=(178,191,202,170),width=5)
+        _draw_clock(d, 355, 160, 48)
+    elif theme=="shop":
+        d.rectangle((0,920,W,H),fill=(65,44,49,255))
+        d.rounded_rectangle((50,260,670,890),radius=20,fill=(39,29,43,255),outline=(174,122,78,255),width=9)
+        for y in (430,605,780):
+            d.line((80,y,640,y),fill=(188,143,98,255),width=11)
+            for x in (112,220,328,436,544):
+                d.rounded_rectangle((x,y-112,x+66,y-15),radius=9,fill=(118,75,60,255),outline=(220,177,130,200),width=4)
+    elif theme=="island":
+        d.rectangle((0,900,W,H),fill=(11,91,119,255))
+        for y in (950,1040,1130):
+            d.arc((15,y-50,705,y+65),0,180,fill=(145,224,227,200),width=7)
+        d.polygon([(0,890),(145,780),(310,895),(478,780),(720,896),(720,1030),(0,1030)],fill=(158,137,99,255))
+    elif theme=="tower":
+        d.rectangle((0,900,W,H),fill=(25,24,47,255))
+        d.polygon([(180,900),(275,270),(445,270),(550,900)],fill=(38,32,61,255),outline=(*accent,220))
+        _draw_clock(d,360,450,76)
     else:
-        sway=math.sin(phase)*5*s
-        legs=[(x-12*s,ground-112*s),(x-32*s,ground-58*s),(x-42*s,ground-5*s),(x+12*s,ground-112*s),(x+32*s,ground-58*s),(x+42*s,ground-5*s)]
-        arms=[(x-22*s,cy+155*s),(x-62*s,cy+177*s-sway),(x-74*s,cy+215*s-sway),(x+22*s,cy+155*s),(x+62*s,cy+177*s+sway),(x+74*s,cy+215*s+sway)]
-    hood=(5,5,11,255) if monster else (10,10,20,255); cloth=(8,7,14,255) if monster else color
-    face=(7,7,13,255) if monster else WHITE
-    d.ellipse((x-78*s,cy-93*s,x+78*s,cy+70*s),fill=hood,outline=(3,3,10,255),width=max(3,int(9*s)))
-    d.rounded_rectangle((x-62*s,cy+25*s,x+62*s,ground-105*s),radius=int(34*s),fill=cloth,outline=INK,width=max(4,int(8*s)))
-    if not monster:
-        d.rounded_rectangle((x-34*s,cy+118*s,x+34*s,cy+157*s),radius=int(12*s),fill=(28,28,43,255),outline=(5,5,12,255),width=3)
-        d.line((x-15*s,cy+28*s,x-8*s,cy+82*s),fill=(170,165,170,180),width=max(2,int(3*s)))
-        d.line((x+15*s,cy+28*s,x+8*s,cy+82*s),fill=(170,165,170,180),width=max(2,int(3*s)))
-    _limb(d,legs[:3],(20,20,31,255),max(5,int(12*s))); _limb(d,legs[3:],(20,20,31,255),max(5,int(12*s)))
-    for fx,fy in (legs[2],legs[5]): d.ellipse((fx-20*s,fy-12*s,fx+22*s,fy+8*s),fill=(8,8,16,255),outline=(180,177,181,190),width=3)
-    _limb(d,arms[:3],cloth,max(6,int(16*s))); _limb(d,arms[3:],cloth,max(6,int(16*s)))
-    for hx,hy in (arms[2],arms[5]): d.ellipse((hx-13*s,hy-13*s,hx+13*s,hy+13*s),fill=face,outline=INK,width=max(3,int(5*s)))
-    head=116*s
-    d.ellipse((x-head,cy-190*s,x+head,cy+42*s),fill=face,outline=(5,5,13,255),width=max(5,int(10*s)))
+        d.rectangle((0,930,W,H),fill=(30,36,52,255))
+        for n in range(10):
+            x=n*80; bh=180+(n*71)%270
+            d.rectangle((x,920-bh,x+62,920),fill=(17,24,43,255))
+            for yy in range(920-bh+24,910,38):
+                d.rectangle((x+16,yy,x+25,yy+12),fill=(*accent,145))
+    return im
+
+@lru_cache(maxsize=18)
+def _background(theme, seed):
+    return _draw_simple_environment(theme, seed)
+
+def _jointed(d, pts, color, width, outlined=True):
+    if outlined:
+        _line(d, pts, INK, width+7)
+    _line(d, pts, color, width)
+    radius=max(4,width//2)
+    for x,y in pts[1:-1]:
+        d.ellipse((x-radius,y-radius,x+radius,y+radius),fill=color,outline=INK,width=2)
+
+def _draw_hoodie_character(d, x, ground, scale, phase, action="idle",
+                           emotion="normal", hoodie=(12,12,21,255), monster=False,
+                           closeup=False):
+    s=scale
+    bounce=math.sin(phase*2)*3*s
+    head_y=ground-395*s+bounce
+    # Character body proportions: oversized round head and compact hoodie body.
+    # Special seated pose puts the hips on the bed and feet forward.
+    seated=action in ("phone_sit","sit")
+    if seated:
+        head_y=ground-330*s+bounce
+        hip_y=head_y+230*s
+        shoulders_y=head_y+105*s
+        legs_left=[(x-18*s,hip_y),(x-68*s,hip_y+44*s),(x-126*s,hip_y+48*s)]
+        legs_right=[(x+18*s,hip_y),(x+76*s,hip_y+48*s),(x+132*s,hip_y+48*s)]
+    elif action=="run":
+        hip_y=head_y+250*s
+        step=math.sin(phase*2.6)
+        legs_left=[(x-16*s,hip_y),(x-50*s+step*38*s,hip_y+60*s),(x-82*s+step*82*s,ground-5*s)]
+        legs_right=[(x+16*s,hip_y),(x+53*s-step*36*s,hip_y+90*s),(x+74*s-step*75*s,ground-5*s)]
+    elif action=="back_away":
+        hip_y=head_y+250*s
+        legs_left=[(x-16*s,hip_y),(x-46*s,hip_y+76*s),(x-85*s,ground-5*s)]
+        legs_right=[(x+16*s,hip_y),(x+54*s,hip_y+63*s),(x+75*s,ground-5*s)]
+    else:
+        hip_y=head_y+250*s
+        legs_left=[(x-16*s,hip_y),(x-42*s,hip_y+85*s),(x-49*s,ground-5*s)]
+        legs_right=[(x+16*s,hip_y),(x+43*s,hip_y+85*s),(x+50*s,ground-5*s)]
+    # Feet and lower legs first, behind the hoodie.
+    trouser=(22,21,34,255) if not monster else (4,4,10,255)
+    _jointed(d,legs_left,trouser,max(7,int(19*s)))
+    _jointed(d,legs_right,trouser,max(7,int(19*s)))
+    for fx,fy in (legs_left[-1],legs_right[-1]):
+        d.ellipse((fx-24*s,fy-13*s,fx+23*s,fy+12*s),fill=(7,7,14,255),outline=(3,3,9,255),width=4)
+        d.line((fx-12*s,fy-6*s,fx+11*s,fy-6*s),fill=(150,145,155,150),width=2)
+    # Hoodie body silhouette, hood behind shoulders, pouch and drawstrings.
+    body_top=shoulders_y-6*s if seated else head_y+95*s
+    hood_color=(5,5,12,255) if monster else (7,7,14,255)
+    d.ellipse((x-81*s,body_top-25*s,x+81*s,body_top+130*s),fill=hood_color,outline=INK,width=max(3,int(8*s)))
+    body=[(x-55*s,body_top+17*s),(x-80*s,body_top+42*s),(x-72*s,hip_y+12*s),
+          (x-48*s,hip_y+30*s),(x+48*s,hip_y+30*s),(x+72*s,hip_y+12*s),
+          (x+80*s,body_top+42*s),(x+55*s,body_top+17*s)]
+    d.polygon(body,fill=hoodie,outline=INK)
+    d.rounded_rectangle((x-35*s,body_top+123*s,x+35*s,body_top+176*s),radius=int(13*s),
+                        fill=(24,23,36,255),outline=(3,3,10,255),width=max(2,int(4*s)))
+    d.line((x-17*s,body_top+18*s,x-8*s,body_top+78*s),fill=(182,174,180,190),width=max(2,int(3*s)))
+    d.line((x+17*s,body_top+18*s,x+8*s,body_top+78*s),fill=(182,174,180,190),width=max(2,int(3*s)))
+    # Arms and hand poses.
+    if action in ("phone_sit","phone"):
+        left=[(x-59*s,body_top+46*s),(x-75*s,body_top+103*s),(x-23*s,body_top+124*s)]
+        right=[(x+59*s,body_top+46*s),(x+76*s,body_top+99*s),(x+24*s,body_top+124*s)]
+    elif action in ("fear",):
+        lift=(math.sin(phase*2)+1)*.5
+        left=[(x-60*s,body_top+48*s),(x-105*s,body_top+5*s),(x-91*s,body_top-45*s-lift*13*s)]
+        right=[(x+60*s,body_top+48*s),(x+105*s,body_top+5*s),(x+91*s,body_top-45*s-lift*13*s)]
+    elif action in ("point","point_camera"):
+        left=[(x-59*s,body_top+48*s),(x-92*s,body_top+112*s),(x-106*s,body_top+160*s)]
+        right=[(x+59*s,body_top+48*s),(x+108*s,body_top-2*s),(x+155*s,body_top-52*s)]
+    elif action in ("reach","look_window"):
+        left=[(x-59*s,body_top+48*s),(x-90*s,body_top+101*s),(x-99*s,body_top+146*s)]
+        right=[(x+59*s,body_top+48*s),(x+105*s,body_top+14*s),(x+121*s,body_top-36*s)]
+    elif action=="back_away":
+        left=[(x-59*s,body_top+48*s),(x-104*s,body_top+18*s),(x-124*s,body_top-13*s)]
+        right=[(x+59*s,body_top+48*s),(x+104*s,body_top+18*s),(x+124*s,body_top-13*s)]
+    elif action=="run":
+        swing=math.sin(phase*2.6)
+        left=[(x-59*s,body_top+48*s),(x-104*s,body_top+12*s+swing*32*s),(x-120*s,body_top-14*s+swing*52*s)]
+        right=[(x+59*s,body_top+48*s),(x+104*s,body_top+88*s-swing*32*s),(x+120*s,body_top+116*s-swing*52*s)]
+    else:
+        sway=math.sin(phase)*9*s
+        left=[(x-59*s,body_top+48*s),(x-93*s,body_top+102*s-sway),(x-103*s,body_top+153*s-sway)]
+        right=[(x+59*s,body_top+48*s),(x+93*s,body_top+102*s+sway),(x+103*s,body_top+153*s+sway)]
+    arm_color=hoodie if not monster else (3,3,8,255)
+    _jointed(d,left,arm_color,max(8,int(19*s)))
+    _jointed(d,right,arm_color,max(8,int(19*s)))
+    # Hands: pale dots, except monster's shadow-black hands.
+    hand_color=(6,6,12,255) if monster else FACE
+    for hx,hy in (left[-1],right[-1]):
+        d.ellipse((hx-12*s,hy-12*s,hx+12*s,hy+12*s),fill=hand_color,outline=INK,width=max(2,int(4*s)))
+    # Hoodie hood/head silhouette and pale face.
+    head_rx,head_ry=99*s,105*s
     if monster:
-        for ex in (x-31*s,x+31*s):
-            d.ellipse((ex-14*s,cy-105*s,ex+14*s,cy-68*s),fill=(245,245,240,255))
-            d.ellipse((ex-7*s,cy-98*s,ex+7*s,cy-75*s),fill=(6,6,12,255))
-        d.arc((x-63*s,cy-64*s,x+63*s,cy+17*s),0,180,fill=(245,245,240,255),width=max(5,int(10*s)))
-        for tx in (-38,-13,13,38): d.line((x+tx*s,cy-26*s,x+tx*s,cy-8*s),fill=(245,245,240,255),width=max(3,int(5*s)))
+        face_color=(4,4,9,255)
     else:
-        ew=(22 if emotion=="fear" else 15)*s; eh=(34 if emotion=="fear" else 24)*s; look=math.sin(phase*.8)*5*s
+        face_color=FACE
+    d.ellipse((x-head_rx-13*s,head_y-head_ry-13*s,x+head_rx+13*s,head_y+head_ry+9*s),
+              fill=hood_color,outline=(2,2,8,255),width=max(4,int(9*s)))
+    d.ellipse((x-head_rx,head_y-head_ry,x+head_rx,head_y+head_ry),
+              fill=face_color,outline=(5,5,12,255),width=max(4,int(8*s)))
+    if monster:
+        # Black apparition with pale eyes and a long toothy grin.
+        for ex in (x-36*s,x+36*s):
+            d.ellipse((ex-19*s,head_y-33*s,ex+19*s,head_y+9*s),fill=(247,247,242,255))
+            d.ellipse((ex-8*s,head_y-24*s,ex+8*s,head_y+4*s),fill=(4,4,10,255))
+        d.rounded_rectangle((x-58*s,head_y+25*s,x+58*s,head_y+71*s),radius=int(16*s),
+                            fill=(245,244,235,255),outline=(2,2,8,255),width=3)
+        for tx in range(-42,43,14):
+            d.line((x+tx*s,head_y+26*s,x+tx*s,head_y+49*s),fill=(10,9,17,255),width=max(2,int(3*s)))
+    else:
+        # Messy black hair cap with irregular fringe, matching the supplied cartoon.
+        hair=[(x-head_rx-5*s,head_y-20*s),(x-head_rx-3*s,head_y-70*s),
+              (x-73*s,head_y-106*s),(x-49*s,head_y-95*s),(x-32*s,head_y-119*s),
+              (x-8*s,head_y-105*s),(x+18*s,head_y-126*s),(x+39*s,head_y-98*s),
+              (x+67*s,head_y-113*s),(x+91*s,head_y-81*s),(x+head_rx+5*s,head_y-48*s),
+              (x+head_rx,head_y-7*s),(x+70*s,head_y-34*s),(x+53*s,head_y-17*s),
+              (x+28*s,head_y-36*s),(x+8*s,head_y-17*s),(x-12*s,head_y-37*s),
+              (x-31*s,head_y-19*s),(x-54*s,head_y-40*s),(x-75*s,head_y-20*s)]
+        d.polygon(hair,fill=(8,8,14,255),outline=(3,3,8,255))
+        brow_y=head_y-39*s
+        # Fear and shock widen eyes and raise eyebrows; idle and speaking vary mouth.
+        eye_w=(18 if emotion in ("fear","shock") else 14)*s
+        eye_h=(26 if emotion in ("fear","shock") else 20)*s
+        look_shift=math.sin(phase*.72)*5*s
         for side in (-1,1):
-            ex=x+side*43*s+look
-            d.ellipse((ex-ew,cy-74*s-eh,ex+ew,cy-74*s+eh),fill=(13,13,22,255))
-            d.ellipse((ex-6*s,cy-87*s,ex+3*s,cy-78*s),fill=(255,255,255,235))
-        if emotion=="fear": d.ellipse((x-23*s,cy-8*s,x+23*s,cy+42*s),fill=(8,8,17,255))
-        else: d.arc((x-27*s,cy-5*s,x+27*s,cy+38*s),10,170,fill=(8,8,17,255),width=max(4,int(7*s)))
+            ex=x+side*39*s+look_shift
+            brow_lift=13*s if emotion in ("fear","shock") else 0
+            d.line((ex-17*s,brow_y-brow_lift,ex+15*s,brow_y-6*s-brow_lift),
+                   fill=(8,8,14,255),width=max(3,int(7*s)))
+            d.ellipse((ex-eye_w,head_y-2*s-eye_h,ex+eye_w,head_y-2*s+eye_h),
+                      fill=(9,9,17,255))
+            d.ellipse((ex-5*s,head_y-14*s,ex+3*s,head_y-6*s),fill=(255,255,255,235))
+        if emotion in ("fear","shock"):
+            d.ellipse((x-18*s,head_y+48*s,x+18*s,head_y+82*s),fill=(7,7,14,255))
+        elif emotion=="sad":
+            d.arc((x-25*s,head_y+43*s,x+25*s,head_y+80*s),200,340,fill=(8,8,15,255),width=max(3,int(6*s)))
+        else:
+            d.arc((x-24*s,head_y+46*s,x+24*s,head_y+79*s),8,172,fill=(8,8,15,255),width=max(3,int(6*s)))
+    # Mobile phone held close to the chest.
     if action in ("phone","phone_sit") and not monster:
-        d.rounded_rectangle((x-27*s,cy+70*s,x+27*s,cy+145*s),radius=int(9*s),fill=(6,8,18,255),outline=(155,165,190,255),width=4)
-        d.rounded_rectangle((x-19*s,cy+80*s,x+19*s,cy+132*s),radius=4,fill=(130,190,255,255))
+        px=x
+        py=body_top+147*s
+        d.rounded_rectangle((px-24*s,py-56*s,px+24*s,py+28*s),radius=int(8*s),
+                            fill=(7,9,18,255),outline=(173,177,191,255),width=max(2,int(4*s)))
+        d.rounded_rectangle((px-17*s,py-45*s,px+17*s,py+14*s),radius=4,
+                            fill=(73,153,236,255))
+        d.ellipse((px-3*s,py+18*s,px+3*s,py+24*s),fill=(200,200,205,255))
 
-def render_frame(beat,index,progress,plan):
-    t=txt(beat); theme=theme_for(t); action=action_for(t,index)
-    bg=make_background(theme,index).copy(); d=ImageDraw.Draw(bg,"RGBA")
-    if theme=="bedroom" and any(k in t for k in ("hantu","sosok","bayangan","takut","gelap","muncul")):
-        a=int(24+18*math.sin(progress*math.pi*10)); d.ellipse((365,570,700,1000),fill=(255,166,83,max(0,a)))
-    if theme=="bedroom" and any(k in t for k in ("pesan","layar","notifikasi","message")):
-        d.rounded_rectangle((385,420,650,550),radius=18,fill=(9,13,28,235),outline=(195,65,88,255),width=5)
-        d.text((405,455),"PESAN MASUK",fill=(255,92,111,255))
-    for n in range(20):
-        x=(n*97+int(progress*45)+index*31)%W; y=(n*157+index*53)%H
-        d.ellipse((x,y,x+3,y+3),fill=(220,225,244,65))
-    if theme=="bedroom":
-        x=210 if index%3 else 180; ground=1080 if action!="sit" else 1000
-        shot=index%4
-        shot_scale=(.80,.91,1.04,.88)[shot]
-        shot_x=(175,225,270,195)[shot]
-        shot_ground=(1080,1080,1045,1080)[shot]
-        draw_character(d,shot_x,shot_ground,shot_scale,progress*math.pi*2,action,"fear" if action=="fear" else "normal")
-        if any(k in t for k in ("sosok","bayangan","hantu","makhluk","monster","stranger","figure")):
-            reveal=max(0,min(1,(progress-.24)/.42))
-            if reveal: draw_character(d,500,740,.40+.22*reveal,progress*3,"idle",monster=True)
-    elif theme=="station":
-        draw_character(d,240,1090,.82,progress*math.pi*2,action,"fear" if action=="fear" else "normal")
-        if any(k in t for k in ("bayangan","sosok","hantu","muncul","monster")):
-            draw_character(d,520,1020,.76,progress*2,"idle",monster=True)
+def _draw_phone_message(d, text):
+    msg = "JANGAN LIHAT KE JENDELA" if ("jangan lihat" in text or "don't look" in text) else "PESAN MASUK"
+    d.rounded_rectangle((355,530,665,690),radius=22,fill=(13,14,29,245),outline=(196,55,88,255),width=6)
+    d.text((380,555),"NOMOR TIDAK DIKENAL",font=_font(16),fill=(200,195,209,255))
+    words=msg.split()
+    if len(words)>3:
+        d.text((380,598)," ".join(words[:3]),font=_font(20),fill=(255,77,103,255))
+        d.text((380,630)," ".join(words[3:]),font=_font(20),fill=(255,77,103,255))
     else:
-        draw_character(d,245,1090,.86,progress*math.pi*2,action,"fear" if action=="fear" else "normal")
-        if any(k in t for k in ("biru","merah","teman","sahabat","rival","bersama")):
-            draw_character(d,515,1090,.70,progress*math.pi*2,"idle",color=(47,81,130,255))
-    if action=="fear" and progress>.72:
-        import random
-        r=random.Random(index*1000+int(progress*100)); shifted=Image.new("RGB",(W,H),(0,0,0)); shifted.paste(bg,(r.randint(-8,8),r.randint(-6,6))); bg=shifted
-    zoom=1+((.075*progress) if index%4==2 else (.035*progress if index%3==1 else .018*math.sin(progress*math.pi)))
+        d.text((380,610),msg,font=_font(20),fill=(255,77,103,255))
+
+def _draw_window_ghost(d, progress, scale=0.70, x=500, ground=795):
+    # Reveal progresses over the shot instead of being visible at full opacity immediately.
+    reveal=max(0.0,min(1.0,(progress-.12)/.43))
+    if reveal<=0: return
+    y=ground-310*scale
+    # Slightly transparent figure behind the glass.
+    col=(4,4,10,int(255*reveal))
+    d.ellipse((x-45*scale,y-70*scale,x+45*scale,y+25*scale),fill=col)
+    d.rounded_rectangle((x-39*scale,y+7*scale,x+39*scale,ground-70*scale),radius=int(24*scale),fill=col)
+    for ex in (x-17*scale,x+17*scale):
+        d.ellipse((ex-6*scale,y-30*scale,ex+6*scale,y-9*scale),fill=(246,245,238,int(255*reveal)))
+    d.arc((x-25*scale,y-4*scale,x+25*scale,y+31*scale),0,180,fill=(246,245,238,int(255*reveal)),width=4)
+
+def _draw_cracks(d, progress):
+    alpha=int(140+90*progress)
+    cx,cy=500,510
+    rays=[(-110,-90),(-75,-20),(-35,-112),(5,-120),(50,-93),(99,-38),(120,28),(55,65),(16,118),(-48,95),(-112,42)]
+    for dx,dy in rays:
+        mx,my=cx+dx*.55,cy+dy*.55
+        ex,ey=cx+dx,cy+dy
+        _line(d,[(cx,cy),(mx-7,my+7),(ex,ey)],(225,233,247,alpha),3)
+    d.ellipse((cx-8,cy-8,cx+8,cy+8),outline=(240,245,250,alpha),width=3)
+
+def render_frame(beat,index,progress,plan=None):
+    text=_text(beat); theme=_theme(text); action=_action(text,index)
+    bg=_background(theme,0).copy()
+    # Main room shot remains spatially consistent while props and actors change.
+    d=ImageDraw.Draw(bg,"RGBA")
+    if theme=="bedroom":
+        # Lamp glow and subtle light flicker.
+        flicker=0.76+0.24*math.sin(progress*math.pi*8+index)
+        glow=int(24*flicker)
+        d.ellipse((414,570,680,940),fill=(255,176,100,glow))
+        if any(x in text for x in ("pesan","message","notifikasi","jangan lihat")):
+            _draw_phone_message(d,text)
+        show_ghost=any(x in text for x in ("sosok","bayangan","hantu","makhluk","monster","stranger","figure","di balik kaca","jendela"))
+        if show_ghost:
+            if any(x in text for x in ("belakangnya","di belakang","behind him","behind her","behind the character")):
+                # Shadow is drawn before the hero so it reads as standing behind him.
+                _draw_hoodie_character(d,510,1090,.88,progress*2,"idle","normal",monster=True)
+            else:
+                _draw_window_ghost(d,progress,scale=.93,x=500,ground=795)
+        # Character staging varies per beat like the source: wide, medium and close-up.
+        if action in ("phone_sit","sit"):
+            x,ground,scale=205,1005,.78
+        elif action in ("fear","look_window","back_away"):
+            x,ground,scale=225,1080,.83
+        elif action in ("point","point_camera"):
+            x,ground,scale=230,1080,.89
+        elif any(x in text for x in ("close up","close-up","wajah","face")):
+            x,ground,scale=355,1195,1.38
+        else:
+            x,ground,scale=205,1080,.83
+        # Bed supports the seated actor; the animation isn't just a standing sprite.
+        _draw_hoodie_character(d,x,ground,scale,progress*math.pi*2.2,action,
+                               "fear" if action=="fear" else ("shock" if any(k in text for k in ("kaget","terkejut","shock")) else "normal"),
+                               hoodie=(9,9,18,255))
+        if any(x in text for x in ("kaca retak","jendela retak","glass cracks","window cracks")):
+            _draw_cracks(d,progress)
+        # A short flicker/shake only near the end of a scare shot.
+        if action=="fear" and progress>.68:
+            rng=random.Random(index*1000+int(progress*200))
+            shifted=Image.new("RGB",(W,H),(0,0,0))
+            shifted.paste(bg,(rng.randint(-5,5),rng.randint(-4,4)))
+            bg=shifted
+    elif theme=="station":
+        _draw_hoodie_character(d,238,1090,.86,progress*math.pi*2,action,
+                               "fear" if action=="fear" else "normal")
+        if any(k in text for k in ("sosok","bayangan","hantu","muncul","monster")):
+            _draw_window_ghost(d,progress,.85,530,900)
+    else:
+        _draw_hoodie_character(d,238,1090,.86,progress*math.pi*2,action,
+                               "fear" if action=="fear" else "normal")
+        if any(k in text for k in ("biru","merah","teman","sahabat","rival","bersama")):
+            d2=ImageDraw.Draw(bg,"RGBA")
+            _draw_hoodie_character(d2,520,1090,.69,progress*math.pi*2,"idle",
+                                   "normal",hoodie=(48,80,132,255))
+    # Camera language alternates between stable wide shot, slow push-in, and pan.
+    if index%4==2:
+        zoom=1.0+0.075*progress
+    elif index%4==1:
+        zoom=1.0+0.035*progress
+    else:
+        zoom=1.0+0.012*math.sin(progress*math.pi)
     if zoom>1.005:
-        nw,nh=int(W*zoom),int(H*zoom); bg=bg.resize((nw,nh),Image.Resampling.BICUBIC)
-        drift=int(math.sin(progress*math.pi*2+index)*10)
-        ox=max(0,min(nw-W,(nw-W)//2+drift)); oy=max(0,min(nh-H,(nh-H)//2))
+        nw,nh=int(W*zoom),int(H*zoom)
+        bg=bg.resize((nw,nh),Image.Resampling.BICUBIC)
+        drift=int(math.sin(progress*math.pi*2+index)*12)
+        ox=max(0,min(nw-W,(nw-W)//2+drift))
+        oy=max(0,min(nh-H,(nh-H)//2))
         bg=bg.crop((ox,oy,ox+W,oy+H))
     return bg
 
 def render_cartoon_video(beats,durations,output,plan=None):
-    if not beats or len(beats)!=len(durations): raise ValueError("Beat/duration tidak cocok untuk renderer kartun.")
-    plan=plan or {}
-    cmd=["ffmpeg","-y","-hide_banner","-loglevel","error","-f","rawvideo","-pixel_format","rgb24","-video_size",f"{W}x{H}","-framerate",str(FPS),"-i","pipe:0","-an","-c:v","libx264","-preset","veryfast","-crf","22","-pix_fmt","yuv420p","-movflags","+faststart",output.as_posix()]
-    proc=subprocess.Popen(cmd,stdin=subprocess.PIPE,stdout=subprocess.DEVNULL,stderr=subprocess.PIPE)
+    if not beats or len(beats)!=len(durations):
+        raise ValueError("Beat/duration tidak cocok untuk renderer kartun.")
+    command=[
+        "ffmpeg","-y","-hide_banner","-loglevel","error",
+        "-f","rawvideo","-pixel_format","rgb24","-video_size",f"{W}x{H}",
+        "-framerate",str(FPS),"-i","pipe:0","-an",
+        "-c:v","libx264","-preset","veryfast","-crf","21",
+        "-pix_fmt","yuv420p","-movflags","+faststart",output.as_posix()
+    ]
+    proc=subprocess.Popen(command,stdin=subprocess.PIPE,stdout=subprocess.DEVNULL,stderr=subprocess.PIPE)
     try:
-        assert proc.stdin; total=0
-        for i,(beat,duration) in enumerate(zip(beats,durations)):
-            count=max(12,int(round(float(duration)*FPS)))
-            for frame in range(count):
-                img=render_frame(beat,i,frame/max(1,count-1),plan); proc.stdin.write(img.tobytes()); total+=1
-            print(f"[MyuuAI] LOCAL CARTOON: scene {i+1}/{len(beats)} rendered ({count} frames)",flush=True)
-        proc.stdin.close(); err=proc.stderr.read().decode("utf-8","replace") if proc.stderr else ""; code=proc.wait(timeout=900)
-        if code: raise RuntimeError("FFmpeg cartoon render failed: "+err[-1000:])
-        if total<len(beats)*12 or not output.exists() or output.stat().st_size<10000: raise RuntimeError("Cartoon video output incomplete")
+        assert proc.stdin is not None
+        total=0
+        for index,(beat,duration) in enumerate(zip(beats,durations)):
+            frame_count=max(12,int(round(float(duration)*FPS)))
+            for frame in range(frame_count):
+                progress=frame/max(1,frame_count-1)
+                image=render_frame(beat,index,progress,plan)
+                proc.stdin.write(image.tobytes()); total+=1
+            print(f"[MyuuAI] CARTOON ACTING: scene {index+1}/{len(beats)} rendered ({frame_count} frames; action={_action(_text(beat),index)})",flush=True)
+        proc.stdin.close()
+        error=proc.stderr.read().decode("utf-8","replace") if proc.stderr else ""
+        code=proc.wait(timeout=900)
+        if code:
+            raise RuntimeError("FFmpeg cartoon render failed: "+error[-1200:])
+        if total<len(beats)*12 or not output.exists() or output.stat().st_size<10000:
+            raise RuntimeError("Cartoon video output incomplete")
         return output
     except Exception:
         try:
             if proc.stdin and not proc.stdin.closed: proc.stdin.close()
-        except Exception: pass
-        proc.kill(); proc.wait(); raise
+        except Exception:
+            pass
+        proc.kill(); proc.wait()
+        raise
