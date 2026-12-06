@@ -13,17 +13,17 @@ The Manual Studio path is a true Text-to-Video pipeline, separate from the free 
 
 Manual Studio's free-first video path requires `AGNES_API_KEY`, `GEMINI_API_KEY` for Gemini 2.5 Flash Preview TTS, and `GROQ_API_KEY` for real per-word Whisper timestamps. Gemini and Groq publish free tiers, but their quotas and rate limits apply. Agnes Video 2.5 Flash is currently listed as a limited-time $0 promotion in public provider references; check the Agnes console before generating because that promotion can change. The app spaces video task submissions by at least 61 seconds, matching the conservative free-access request-rate reference; eight clips can take several minutes. No API provider can guarantee zero errors or unlimited free usage.
 
-## Free Autopilot renderer
+## AI-cartoon Autopilot renderer
 
-The daily GitHub Actions workflow remains a separate free-first pipeline:
+The daily GitHub Actions workflow uses a reference-led AI image-to-video pipeline in production. It does not use the local looping stickman renderer as a production fallback:
 
-1. Story plan: Cloudflare Workers AI, with a local eight-scene Indonesian story fallback if the Worker does not return a valid plan.
-2. Narration: Edge Neural TTS, default Indonesian male voice id-ID-ArdiNeural, rate +5%.
-3. Speech fallback: Piper Indonesian offline voice, then eSpeak Indonesian if Piper is unavailable.
-4. Animation: eight scenes rendered as individual moving frames at 12 fps, 720×1280. Character bodies, hands, legs, head movement, gestures, action poses, particles and scene layers move; this is not a still image with a camera zoom.
-5. Optional AI video: Agnes Video 2.5 Flash, only when explicitly enabled with an API key. If disabled or the provider fails, local frame-by-frame animation is used.
-6. Captions: Edge TTS word-boundary timestamps are used when available. Captions are split and measured against the 720px canvas; each cue gets a matching font-size override and stays within the horizontal safe width. Piper/eSpeak fallback uses per-scene proportional timing.
-7. Quality gate: requires audio and video tracks, 720×1280, duration 55–110 seconds, and file size ≤60 MB. A failed QC prevents YouTube upload.
+1. Story plan: Cloudflare Workers AI plans eight Indonesian scenes. A local story outline is available if planning fails, but the video still must pass through the AI visual pipeline.
+2. Character lock: Agnes Image 2.5 Flash creates one character model sheet from the saved series Character Bible. The model sheet is reused as a visual reference for all scene illustrations.
+3. Scene art: Agnes Image 2.5 Flash generates a distinct vertical 9:16 illustrated keyframe for each of the eight scenes, using the model sheet as a reference. The prompt calls for large expressive cartoon faces, consistent clothing and proportions, detailed environments, readable poses and cinematic lighting.
+4. Real motion: Agnes Video 2.5 Flash animates each illustrated scene in reference mode. Each clip receives the scene illustration and character sheet; prompts require continuous body acting, facial changes, prop/environment movement and purposeful camera motion. A still image or generic stickman fallback is never silently uploaded.
+5. Narration: Gemini TTS is preferred when configured; Edge Neural TTS follows, with Piper Indonesian and eSpeak as offline speech fallbacks. Audio longer than 60 seconds is rejected rather than cut off.
+6. Captions and sound: Edge TTS word boundaries or available speech timestamps drive subtitles; local generated sound effects are mixed with narration. Offline speech fallbacks use per-scene proportional subtitle timing.
+7. Output and QC: the episode is 45–60 seconds, vertical 9:16, upscaled from Agnes Flash 720P to 1080×1920 for delivery, with audio/video tracks and file size ≤60 MB. Upscaling changes the output dimensions but does not create native 1080P source detail. Failed QC prevents YouTube upload.
 
 ## Edge Neural TTS
 
