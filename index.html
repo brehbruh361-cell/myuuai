@@ -865,9 +865,9 @@ details.final-prompt pre{white-space:pre-wrap;background:#0d0c1d;border:1px soli
  </div>
  <div class="panel">
   <h2>Catatan koneksi pertama kali</h2>
-  <p class="muted">Supaya dashboard tampil di dalam MyuuAI, izinkan origin MyuuAI untuk iframe. Matikan proses FreeLLMAPI dulu di Termux dengan Ctrl+C, jalankan perintah sekali-pasang berikut, lalu nyalakan kembali dengan <code>npm run dev</code>. Patch hanya mengizinkan origin yang ditambahkan ke <code>DASHBOARD_ORIGINS</code>.</p>
-  <div class="field"><label for="flmEmbedCommand">Perintah sekali-pasang di Termux</label><textarea id="flmEmbedCommand" rows="4" readonly></textarea></div>
-  <div class="toolbar"><button class="btn secondary" id="flmCopyEmbedCommand">Salin perintah pemasangan</button><a class="btn secondary" href="https://raw.githubusercontent.com/brehbruh361-cell/myuuai/main/integrations/freellmapi/enable-myuuai-embed.mjs" target="_blank" rel="noopener noreferrer">Lihat script patch ↗</a></div>
+  <p class="muted">Perbaikan otomatis untuk instalasi FreeLLMAPI lama. Hentikan server di Termux dengan Ctrl+C, lalu jalankan perintah di bawah dari folder FreeLLMAPI. Script memperbarui kode ke repo utama, memasang dependensi, mengaktifkan embed MyuuAI, lalu menyalakan dashboard. File <code>.env</code> dan database <code>server/data</code> tidak dihapus.</p>
+  <div class="field"><label for="flmEmbedCommand">Satu perintah perbaikan di Termux</label><textarea id="flmEmbedCommand" rows="3" readonly></textarea></div>
+  <div class="toolbar"><button class="btn primary" id="flmCopyEmbedCommand">Salin perintah perbaikan</button><a class="btn secondary" href="https://github.com/brehbruh361-cell/myuuai/blob/main/integrations/freellmapi/repair-termux.sh" target="_blank" rel="noopener noreferrer">Lihat script perbaikan ↗</a></div>
   <p class="muted">Alamat localhost hanya bisa diakses dari browser di HP yang sama saat Termux berjalan. Untuk akses dari perangkat lain, gunakan alamat gateway HTTPS yang kamu kelola sendiri.</p>
  </div>
 </section>
@@ -1195,7 +1195,7 @@ document.querySelectorAll("[data-page]").forEach(b=>b.addEventListener("click",(
 const flmSavedUrl=localStorage.getItem("myuuai_freellmapi_dashboard_url");
 if(flmSavedUrl)$("flmDashboardUrl").value=flmSavedUrl;
 $("flmMyuuOrigin").value=window.location.origin;
-$("flmEmbedCommand").value='cd ~/freellmapi && curl -fsSL "https://raw.githubusercontent.com/brehbruh361-cell/myuuai/main/integrations/freellmapi/enable-myuuai-embed.mjs" -o enable-myuuai-embed.mjs && node enable-myuuai-embed.mjs server/src/app.ts "'+window.location.origin+'"';
+$("flmEmbedCommand").value='curl -fsSL "https://raw.githubusercontent.com/brehbruh361-cell/myuuai/main/integrations/freellmapi/repair-termux.sh" | bash -s -- "'+window.location.origin+'"';
 $("flmCopyEmbedCommand").addEventListener("click",async()=>{
  try{await navigator.clipboard.writeText($("flmEmbedCommand").value);setStatus("flmDashboardStatus","Perintah patch berhasil disalin. Stop proses FreeLLMAPI dulu, tempel di Termux, lalu jalankan npm run dev lagi.");}
  catch(error){$("flmEmbedCommand").select();setStatus("flmDashboardStatus","Pilih dan salin perintah pemasangan di atas.");}
