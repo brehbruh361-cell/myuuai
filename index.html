@@ -228,6 +228,7 @@ details.final-prompt pre{white-space:pre-wrap;background:#0d0c1d;border:1px soli
 <button class="nav" data-page="gallery"><span class="ico" aria-hidden="true">▦</span>Project Gallery</button>
 <button class="nav" data-page="projects"><span class="ico" aria-hidden="true">▣</span>Projects</button>
 <button class="nav" data-page="controlCenter"><span class="ico" aria-hidden="true">🛡</span>Autopilot Control Center</button>
+<button class="nav" data-page="freellmapi"><span class="ico" aria-hidden="true">⇄</span>FreeLLMAPI Dashboard</button>
 <button class="nav" data-page="codeAgent"><span class="ico" aria-hidden="true">⌘</span>AI Code Agent</button>
 <button class="nav" data-page="settings"><span class="ico" aria-hidden="true">⚙</span>Settings</button>
 </nav>
@@ -841,6 +842,34 @@ details.final-prompt pre{white-space:pre-wrap;background:#0d0c1d;border:1px soli
   <div id="skillCatalog" class="muted">Katalog skill akan muncul di sini.</div>
 </section>
 
+<!-- FREELLMAPI DASHBOARD -->
+<section class="page" id="freellmapi">
+ <h1><span class="gradient">FreeLLMAPI</span> Dashboard</h1>
+ <p class="muted">Dashboard resmi FreeLLMAPI ditampilkan sebagai ruang kerja kedua di dalam MyuuAI. Atur provider, API key, model, fallback chain, dan riwayat penggunaan tanpa meninggalkan MyuuAI.</p>
+ <div class="panel">
+  <div class="section-head"><h2>Koneksi Dashboard</h2><span class="badge">LOCAL GATEWAY</span></div>
+  <div class="field"><label for="flmDashboardUrl">Alamat dashboard FreeLLMAPI</label><input id="flmDashboardUrl" type="url" value="http://localhost:5173/" spellcheck="false" autocomplete="url"></div>
+  <div class="toolbar">
+   <button class="btn primary" id="flmLoadDashboard">↻ Hubungkan / Muat Dashboard</button>
+   <a class="btn secondary" id="flmOpenDashboard" href="http://localhost:5173/" target="_blank" rel="noopener noreferrer">Buka di tab baru ↗</a>
+   <button class="btn secondary" id="flmCopyOrigin">Salin alamat MyuuAI</button>
+  </div>
+  <p class="notice" id="flmDashboardStatus">Default diarahkan ke FreeLLMAPI di Termux HP ini (localhost:5173). Pastikan server FreeLLMAPI sedang berjalan.</p>
+  <div class="field"><label>Alamat MyuuAI yang harus diizinkan FreeLLMAPI</label><input id="flmMyuuOrigin" readonly></div>
+ </div>
+ <div class="panel" style="padding:8px">
+  <div class="section-head" style="padding:6px 8px"><h2>FreeLLMAPI Workspace</h2><span class="muted">Panel dashboard kedua</span></div>
+  <div style="width:100%;height:min(78vh,900px);min-height:620px;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#100d20">
+   <iframe id="flmDashboardFrame" title="FreeLLMAPI Dashboard" loading="lazy" referrerpolicy="no-referrer" style="display:block;width:100%;height:100%;min-height:620px;border:0;background:#100d20" allow="clipboard-read; clipboard-write"></iframe>
+  </div>
+ </div>
+ <div class="panel">
+  <h2>Catatan koneksi pertama kali</h2>
+  <p class="muted">Agar dashboard bisa tampil di dalam MyuuAI, FreeLLMAPI perlu mengizinkan origin MyuuAI untuk CORS dan iframe. Isi <code>DASHBOARD_ORIGINS</code> di file <code>.env</code> FreeLLMAPI dengan alamat MyuuAI yang terlihat di atas, lalu terapkan patch embed yang disediakan di repo MyuuAI dan restart FreeLLMAPI. Tombol “Buka di tab baru” tetap tersedia sebagai akses langsung.</p>
+  <p class="muted">Alamat localhost hanya bisa diakses dari browser di HP yang sama saat Termux berjalan. Untuk akses dari perangkat lain, gunakan alamat gateway HTTPS yang kamu kelola sendiri.</p>
+ </div>
+</section>
+
 <!-- AI CODE AGENT -->
 <section class="page" id="codeAgent">
 <h1>AI <span class="gradient">Code Agent</span></h1>
@@ -1121,8 +1150,27 @@ function updateStats(){
  $("activeProjectLabel").textContent="Project: "+(p?p.name:"Belum ada");
 }
 
+function freeLlmDashboardUrl(){
+ const raw=($("flmDashboardUrl").value||"http://localhost:5173/").trim();
+ const parsed=new URL(raw);
+ const host=parsed.hostname.toLowerCase();
+ const local=["localhost","127.0.0.1","::1","[::1]"].includes(host);
+ if(!["http:","https:"].includes(parsed.protocol)||parsed.username||parsed.password||parsed.search||parsed.hash)throw Error("Alamat FreeLLMAPI tidak valid.");
+ if(parsed.protocol!=="https:"&&!local)throw Error("Alamat selain localhost wajib memakai HTTPS.");
+ return parsed.href;
+}
+function loadFreeLlmDashboard(){
+ const status=$("flmDashboardStatus"),frame=$("flmDashboardFrame"),link=$("flmOpenDashboard");
+ try{
+  const url=freeLlmDashboardUrl();
+  localStorage.setItem("myuuai_freellmapi_dashboard_url",url);
+  link.href=url;
+  if(frame.src!==url){status.textContent="Menghubungkan ke "+url+" ...";frame.src=url;}
+  else status.textContent="Alamat sudah dimuat. Bila panel kosong, periksa izin embed dan DASHBOARD_ORIGINS di FreeLLMAPI.";
+ }catch(error){status.textContent="Alamat tidak dapat digunakan: "+error.message;}
+}
 /* ---------- NAVIGATION ---------- */
-const TITLES={dashboard:"Dashboard",image:"Image Studio",video:"Video Studio",clips:"Clip Studio",subtitles:"Subtitle Otomatis",audio:"Voice & Audio Studio",characters:"Character Studio",story:"Story & Episode",prompt:"Prompt Builder",aiStudio:"AI Content Lab",vox:"Manual Animation Studio",codeAgent:"AI Code Agent",trendRadar:"Trend Radar",gallery:"Project Gallery",projects:"Projects",controlCenter:"Autopilot Control Center",settings:"Settings"};
+const TITLES={dashboard:"Dashboard",image:"Image Studio",video:"Video Studio",clips:"Clip Studio",subtitles:"Subtitle Otomatis",audio:"Voice & Audio Studio",characters:"Character Studio",story:"Story & Episode",prompt:"Prompt Builder",aiStudio:"AI Content Lab",vox:"Manual Animation Studio",codeAgent:"AI Code Agent",trendRadar:"Trend Radar",gallery:"Project Gallery",projects:"Projects",controlCenter:"Autopilot Control Center",freellmapi:"FreeLLMAPI Dashboard",settings:"Settings"};
 function setSidebar(open){
  $("sidebar").classList.toggle("open",open);$("backdrop").classList.toggle("open",open);$("menuBtn").setAttribute("aria-expanded",String(open));
 }
@@ -1137,10 +1185,22 @@ function go(page,tab){
  if(page==="gallery")renderGallery();
  if(page==="clips")initClipPreview();
  if(page==="audio")renderAudioCharacterChoices();
+ if(page==="freellmapi")loadFreeLlmDashboard();
  if(tab){const b=document.querySelector(`[data-tab="${page}"][data-mode="${tab}"]`);if(b)b.click()}
  updateStats();window.scrollTo({top:0});
 }
 document.querySelectorAll("[data-page]").forEach(b=>b.addEventListener("click",()=>go(b.dataset.page)));
+const flmSavedUrl=localStorage.getItem("myuuai_freellmapi_dashboard_url");
+if(flmSavedUrl)$("flmDashboardUrl").value=flmSavedUrl;
+$("flmMyuuOrigin").value=window.location.origin;
+$("flmLoadDashboard").addEventListener("click",loadFreeLlmDashboard);
+$("flmOpenDashboard").addEventListener("click",()=>{try{$("flmOpenDashboard").href=freeLlmDashboardUrl()}catch(error){setStatus("flmDashboardStatus",error.message);event.preventDefault()}});
+$("flmCopyOrigin").addEventListener("click",async()=>{
+ try{await navigator.clipboard.writeText(window.location.origin);setStatus("flmDashboardStatus","Alamat MyuuAI berhasil disalin. Tempel sebagai nilai DASHBOARD_ORIGINS di .env FreeLLMAPI.");}
+ catch(error){$("flmMyuuOrigin").select();setStatus("flmDashboardStatus","Pilih dan salin alamat MyuuAI dari kolom di atas.");}
+});
+$("flmDashboardFrame").addEventListener("load",()=>setStatus("flmDashboardStatus","Panel FreeLLMAPI merespons. Jika bagian dalamnya kosong atau ditolak browser, cek patch embed dan DASHBOARD_ORIGINS."));
+
 document.querySelectorAll("[data-go]").forEach(b=>b.addEventListener("click",()=>go(b.dataset.go,b.dataset.goTab)));
 $("menuBtn").onclick=()=>setSidebar(!$("sidebar").classList.contains("open"));
 $("backdrop").onclick=()=>setSidebar(false);
