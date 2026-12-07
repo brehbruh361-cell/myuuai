@@ -1194,7 +1194,7 @@ const flmSavedUrl=localStorage.getItem("myuuai_freellmapi_dashboard_url");
 if(flmSavedUrl)$("flmDashboardUrl").value=flmSavedUrl;
 $("flmMyuuOrigin").value=window.location.origin;
 $("flmLoadDashboard").addEventListener("click",loadFreeLlmDashboard);
-$("flmOpenDashboard").addEventListener("click",()=>{try{$("flmOpenDashboard").href=freeLlmDashboardUrl()}catch(error){setStatus("flmDashboardStatus",error.message);event.preventDefault()}});
+$("flmOpenDashboard").addEventListener("click",(event)=>{try{$("flmOpenDashboard").href=freeLlmDashboardUrl()}catch(error){setStatus("flmDashboardStatus",error.message);event.preventDefault()}});
 $("flmCopyOrigin").addEventListener("click",async()=>{
  try{await navigator.clipboard.writeText(window.location.origin);setStatus("flmDashboardStatus","Alamat MyuuAI berhasil disalin. Tempel sebagai nilai DASHBOARD_ORIGINS di .env FreeLLMAPI.");}
  catch(error){$("flmMyuuOrigin").select();setStatus("flmDashboardStatus","Pilih dan salin alamat MyuuAI dari kolom di atas.");}
