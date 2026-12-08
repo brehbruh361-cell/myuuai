@@ -34,16 +34,54 @@ def fallback_plan(job: dict) -> dict:
     topic = re.sub(r"\s+", " ", str(job.get("prompt") or "topik pilihanmu")).strip()[:260]
     style = str(job.get("visual_style") or "2D cartoon animation")
     duration = int(job.get("duration_seconds") or 60)
-    scripts = [
-        f"Pernahkah kamu penasaran tentang {topic}? Kita akan membahasnya lewat ilustrasi yang mudah dipahami. Mulai dari gambaran awal, lalu ikuti setiap perubahan yang terlihat.",
-        "Pertama, kenali bentuk dan bagian yang paling penting. Perhatikan bagaimana semuanya tersusun, apa yang saling terhubung, dan bagian mana yang menjadi pusat perhatian.",
-        "Sekarang kita mendekat untuk melihat detailnya. Satu perubahan kecil dapat memengaruhi bagian lain. Kamera mengikuti detail itu agar urutannya mudah dipahami.",
-        "Berikutnya, bayangkan prosesnya berlangsung tahap demi tahap. Setiap gerakan memiliki awal, arah, dan akibat. Kita melihat hubungan itu melalui contoh visual yang sederhana.",
-        "Di bagian utama, beberapa elemen mulai bekerja bersama. Pergerakannya dibuat jelas dari satu langkah ke langkah berikutnya, sehingga prosesnya tidak terasa seperti gambar yang diam.",
-        "Setelah proses berlangsung, kita bandingkan keadaan awal dengan hasilnya. Perubahan yang terlihat membantu menjelaskan mengapa bagian-bagian tadi perlu bekerja secara berurutan.",
-        f"Kini seluruh rangkaian tentang {topic} terlihat sebagai satu kesatuan. Kita bisa mengulang urutannya dari awal, memperhatikan detail, lalu memahami gambaran besarnya.",
-        "Itulah rangkaian penjelasan visualnya. Semoga ilustrasi ini membantu kamu memahami topiknya. Simpan video ini dan ikuti MyuuAI untuk cerita animasi berikutnya."
+    topic_short = topic[:110]
+    base_scripts = [
+        f"Kita akan melihat {topic_short}. Perhatikan setiap tahap.",
+        "Pertama, kenali bagian utama dan fungsi dasarnya.",
+        "Kamera mendekat untuk memperlihatkan detail yang penting.",
+        "Setiap bagian bergerak mengikuti urutan yang jelas.",
+        "Di tahap ini, seluruh bagian mulai bekerja bersama.",
+        "Bandingkan keadaan awal dengan perubahan yang terjadi.",
+        "Kini hasilnya terlihat sebagai satu rangkaian yang utuh.",
+        "Itulah ringkasan topik ini. Sampai jumpa lagi."
     ]
+    medium_details = [
+        "Kita mulai dari gambaran umum sebelum melihat bagian yang lebih kecil.",
+        "Bentuk dan susunannya membantu menjelaskan fungsi setiap komponen.",
+        "Perhatikan hubungan antara gerakan, bentuk, dan hasil yang muncul.",
+        "Urutan ini penting supaya setiap tahap mudah diikuti.",
+        "Gerakan yang saling terhubung membuat proses berlangsung dengan teratur.",
+        "Perubahan kecil dapat memberi dampak pada hasil akhirnya.",
+        "Semua tahap tadi saling melengkapi dan membentuk satu proses.",
+        "Sekarang kamu sudah melihat alurnya dari awal hingga akhir."
+    ]
+    long_details = [
+        "Contoh visual ini membuat topik yang rumit menjadi lebih mudah dipahami.",
+        "Setiap komponen memiliki tugas yang berbeda tetapi saling berkaitan.",
+        "Kamera mengikuti perubahan supaya detailnya tetap terlihat jelas.",
+        "Kita bisa melihat penyebab dan akibat dalam satu urutan.",
+        "Bagian yang bergerak menunjukkan bagaimana proses utama berlangsung.",
+        "Hasil akhir memperlihatkan pengaruh dari semua langkah sebelumnya.",
+        "Inilah alasan setiap tahapan perlu terjadi secara berurutan.",
+        "Coba ingat kembali perubahan yang paling penting dalam penjelasan ini."
+    ]
+    extra_details = [
+        "Perhatikan kembali peran setiap bagian dalam keseluruhan sistem.",
+        "Urutan yang konsisten membantu menjelaskan mengapa hasilnya bisa berbeda.",
+        "Gerakan dan perubahan tersebut memperlihatkan hubungan sebab dan akibat.",
+        "Setelah memahami bagian ini, tahap berikutnya akan terasa lebih mudah.",
+        "Seluruh elemen bekerja bersama untuk menghasilkan perubahan yang terlihat.",
+        "Perbandingan ini menegaskan apa yang terjadi pada setiap tahap.",
+        "Gambaran besarnya kini terlihat lebih sederhana dan lebih jelas.",
+        "Kamu bisa menggunakan pemahaman ini saat melihat contoh di dunia nyata."
+    ]
+    scripts = list(base_scripts)
+    if duration >= 45:
+        scripts = [base_scripts[i] + " " + medium_details[i] for i in range(8)]
+    if duration >= 75:
+        scripts = [scripts[i] + " " + long_details[i] for i in range(8)]
+    if duration >= 105:
+        scripts = [scripts[i] + " " + extra_details[i] for i in range(8)]
     captions = [
         "Gambaran awal", "Kenali bagian utama", "Lihat detailnya", "Ikuti prosesnya",
         "Semua mulai bergerak", "Perhatikan hasilnya", "Satu kesatuan proses", "Sampai jumpa"
