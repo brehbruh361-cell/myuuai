@@ -2491,7 +2491,7 @@ resumePendingJobs();
  }
  byId("voxLoadVoices").addEventListener("click",loadVoxVoices);
  voiceSelect.addEventListener("change",()=>{byId("voxVoiceId").value=voiceSelect.value});
- loadVoxVoices();
+ // Free cloud renderer uses Edge Neural/Piper/eSpeak; no Magic Hour voice request is needed.
  byId("voxCharacter").addEventListener("change",()=>{
   const c=getChar(byId("voxCharacter").value);
   const voice=resolveVoice(c,"Laki-laki");
