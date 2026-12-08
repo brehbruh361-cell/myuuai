@@ -55,6 +55,7 @@ jobs:
           grep -Fq 'queueFreeRender' index.html
           grep -Fq 'watchFreeRender' index.html
           grep -Fq '/api/render/jobs' worker.js
+          grep -Fq '/api/render/pending' worker.js
           grep -Fq '/api/render/claim' worker.js
           grep -Fq '/api/render/finish' worker.js
           grep -Fq '/api/render/status' worker.js
