@@ -29,7 +29,24 @@ jobs:
       - name: Checkout MyuuAI
         uses: actions/checkout@v4
 
+      - name: Check for queued video before installing renderer
+        id: pending
+        shell: bash
+        run: |
+          set -euo pipefail
+          response="$(curl -fsS --retry 3 --retry-delay 2 \
+            -H "X-MyuuAI-Token: $MYUUAI_ACCESS_TOKEN" \
+            "$MYUUAI_WORKER_URL/api/render/pending")"
+          queued="$(python3 -c 'import json,sys; print(str(bool(json.load(sys.stdin).get("queued"))).lower())' <<< "$response")"
+          echo "queued=$queued" >> "$GITHUB_OUTPUT"
+          if [ "$queued" = "true" ]; then
+            echo "A free video render is waiting."
+          else
+            echo "No pending video. Skipping all media installation and rendering."
+          fi
+
       - name: Set up Python
+        if: steps.pending.outputs.queued == 'true'
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -37,6 +54,7 @@ jobs:
           cache-dependency-path: requirements-free-render.txt
 
       - name: Install FFmpeg and Indonesian offline voice fallback
+        if: steps.pending.outputs.queued == 'true'
         shell: bash
         run: |
           set -euo pipefail
@@ -46,10 +64,12 @@ jobs:
           command -v espeak-ng
 
       - name: Install renderer dependencies
+        if: steps.pending.outputs.queued == 'true'
         run: |
           python -m pip install --disable-pip-version-check --retries 2 --timeout 30 -r requirements-free-render.txt
 
       - name: Check renderer tools
+        if: steps.pending.outputs.queued == 'true'
         run: |
           python --version
           ffmpeg -version | head -n 1
@@ -57,4 +77,5 @@ jobs:
           python -c "import requests, PIL, edge_tts; print('MyuuAI renderer dependencies OK')"
 
       - name: Render one queued video
+        if: steps.pending.outputs.queued == 'true'
         run: python scripts/manual_render.py
