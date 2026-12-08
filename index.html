@@ -1064,7 +1064,7 @@ const ROUTES=["routeImage","routeVideo","routeVoice","routeMusic","routeSfx","ro
 const defaults={
  characters:[],episodes:[],projects:[],activeProject:null,gallery:[],
  settings:{
- workerUrl:"https://donghua-studio-api.muhmusin13.workers.dev",accessToken:"",
+ workerUrl:"https://myuuai.muhmusin13.workers.dev",accessToken:"",
  routeImage:"/api/image",routeVideo:"/api/video",
  routeVoice:"/api/voice",routeMusic:"/api/music",routeSfx:"/api/sfx",routeSubtitle:"/api/subtitle",
  routeStatus:"/api/status",routeVoices:"/api/voices",routeDownload:"/api/download",
@@ -1078,7 +1078,7 @@ function load(){
  }catch(e){return structuredClone(defaults)}
 }
 let db=load();
-if(db.settings.workerUrl==="https://myuuai.muhmusin13.workers.dev"){db.settings.workerUrl="https://donghua-studio-api.muhmusin13.workers.dev";try{localStorage.setItem(STORE,JSON.stringify(db));}catch(e){}}
+if(!db.settings.workerUrl||db.settings.workerUrl==="https://donghua-studio-api.muhmusin13.workers.dev"){db.settings.workerUrl="https://myuuai.muhmusin13.workers.dev";try{localStorage.setItem(STORE,JSON.stringify(db));}catch(e){}}
 let modes={image:"text",video:"text",audio:"voice"};
 let choices={
  imageRatio:"16:9",imageStyle:"3D Donghua",
