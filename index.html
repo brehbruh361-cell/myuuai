@@ -314,8 +314,8 @@ details.final-prompt pre{white-space:pre-wrap;background:#0d0c1d;border:1px soli
 </div>
 <div class="field"><span class="label">Rasio gambar</span>
 <div class="choices large" data-choice="imageRatio">
-<button class="choice active" data-value="16:9">16:9</button>
-<button class="choice" data-value="9:16">9:16</button>
+<button class="choice" data-value="16:9">16:9</button>
+<button class="choice active" data-value="9:16">9:16</button>
 <button class="choice" data-value="1:1">1:1</button>
 <button class="choice" data-value="4:3">4:3</button>
 </div></div>
@@ -339,10 +339,10 @@ details.final-prompt pre{white-space:pre-wrap;background:#0d0c1d;border:1px soli
 <!-- VIDEO -->
 <section class="page" id="video">
 <h1>Video <span class="gradient">Studio</span></h1>
-<p class="muted">Produksi adegan donghua dengan atau tanpa audio.</p>
+<p class="muted">Buat satu klip video generatif asli dari prompt menggunakan Agnes Video 2.5 Flash.</p>
 <div class="tabs">
 <button class="tab active" data-tab="video" data-mode="text">Prompt to Video</button>
-<button class="tab" data-tab="video" data-mode="reference">Image to Video</button>
+<button class="tab" data-tab="video" data-mode="reference" disabled>Image to Video (tidak tersedia di jalur gratis)</button>
 </div>
 <div class="studio">
 <div class="panel">
@@ -373,17 +373,14 @@ details.final-prompt pre{white-space:pre-wrap;background:#0d0c1d;border:1px soli
 <div class="hint">Pilih gaya karakter. Gunakan gaya yang sama di semua adegan agar tampilan seri konsisten.</div></div>
 <div class="field"><span class="label">Model video</span>
 <div class="choices" data-choice="videoModel">
-<button class="choice active" data-value="ltx-2.5">LTX 2.5</button>
-<button class="choice" data-value="seedance-2.0-fast">Seedance 2.0 Fast</button>
-<button class="choice" data-value="wan-3.0">Wan 3.0</button>
-<button class="choice" data-value="kling-2.6">Kling 2.6</button>
+<button class="choice active" data-value="agnes-video-2.5-flash">Agnes Video 2.5 Flash · Free promotion</button>
 </div>
 <div class="hint" id="videoModelHint"></div></div>
 <div class="field"><span class="label">Resolusi video</span>
 <div class="choices" data-choice="videoResolution">
-<button class="choice active" data-value="480p">480p</button>
-<button class="choice" data-value="720p">720p</button>
-<button class="choice" data-value="1080p">1080p</button>
+<button class="choice" data-value="480p" disabled>480p</button>
+<button class="choice active" data-value="720p">720P</button>
+<button class="choice" data-value="1080p" disabled>1080p</button>
 </div>
 <div class="hint" id="videoResolutionHint">Pilih kualitas video. Ketersediaan tergantung model dan paket Magic Hour.</div></div>
 <div class="field"><span class="label">Kualitas visual</span>
@@ -396,9 +393,9 @@ details.final-prompt pre{white-space:pre-wrap;background:#0d0c1d;border:1px soli
 <div class="hint">Ini mengatur arahan detail visual pada prompt. Resolusi render tetap mengikuti model dan paket provider.</div></div>
 <div class="field"><span class="label">Durasi video</span>
 <div class="choices" data-choice="videoDuration">
-<button class="choice active" data-value="5">5 detik</button>
-<button class="choice" data-value="10">10 detik</button>
-<button class="choice" data-value="15">15 detik</button>
+<button class="choice" data-value="5">5 detik</button>
+<button class="choice active" data-value="10">10 detik</button>
+<button class="choice" data-value="12">12 detik</button>
 </div></div>
 <div class="field" id="videoRatioField"><span class="label">Rasio video</span>
 <div class="choices" data-choice="videoRatio">
@@ -419,8 +416,8 @@ details.final-prompt pre{white-space:pre-wrap;background:#0d0c1d;border:1px soli
 <div class="divider"></div>
 <h3>🔊 Audio Control</h3>
 <div class="choices large" data-choice="videoAudio">
-<button class="choice active" data-value="true">🔊 Pakai Suara</button>
-<button class="choice" data-value="false">🔇 Tanpa Suara</button>
+<button class="choice" data-value="true" disabled>🔊 Audio tidak didukung</button>
+<button class="choice active" data-value="false">🔇 Tanpa Suara (tambahkan di Clip Studio)</button>
 </div>
 <div id="videoAudioOptions">
 <div class="field"><span class="label">Audio yang diminta ke model</span>
@@ -440,14 +437,14 @@ details.final-prompt pre{white-space:pre-wrap;background:#0d0c1d;border:1px soli
 <div class="preview" id="videoAudioPreview"></div>
 </div>
 </div>
-<div class="field"><label for="videoEngine">Mesin video</label><select id="videoEngine"><option value="cloud">AI Cloud (default)</option><option value="blender">Blender di laptop (Local Bridge)</option></select></div>
+<div class="notice">Agnes Video 2.5 Flash · Text-to-Video asli 720P. Promo $0 terbatas waktu; 4–12 detik per klip. Tidak ada fallback ke layanan video berbayar.</div>
 <button class="btn primary" id="generateVideo">✦ Generate Video</button>
 <details class="final-prompt"><summary>Lihat prompt final yang dikirim</summary><pre id="videoFinalPrompt">Isi prompt terlebih dahulu.</pre></details>
 </div>
 <div class="panel">
 <h3>Video Preview &amp; Hasil</h3>
 <div class="result" id="videoResult" aria-live="polite">Video hasil generasi akan tampil di sini.</div>
-<div class="notice" id="videoMessage">Pilih AI Cloud untuk generasi cloud, atau Blender di laptop untuk render lokal. Status render Blender akan muncul di sini.</div>
+<div class="notice" id="videoMessage">Video generatif Agnes akan diproses di cloud dan otomatis disimpan ke Project Gallery. Klip dari model ini tanpa audio.</div>
 </div>
 </div>
 </section>
@@ -1082,8 +1079,8 @@ if(!db.settings.workerUrl||db.settings.workerUrl==="https://donghua-studio-api.m
 let modes={image:"text",video:"text",audio:"voice"};
 let choices={
  imageRatio:"16:9",imageStyle:"3D Donghua",
- videoDuration:"5",videoRatio:"16:9",videoResolution:"480p",videoQuality:"High",videoStyle:"3D Donghua",camera:"Cinematic movement",videoModel:"ltx-2.5",
- videoAudio:"true",audioLanguage:"id",audioEmotion:"normal",audioGender:"Laki-laki",
+ videoDuration:"10",videoRatio:"9:16",videoResolution:"720p",videoQuality:"High",videoStyle:"3D Donghua",camera:"Cinematic movement",videoModel:"agnes-video-2.5-flash",
+ videoAudio:"false",audioLanguage:"id",audioEmotion:"normal",audioGender:"Laki-laki",
  musicMood:"Epic",charGender:"Laki-laki",charPitch:"Sedang",
  charTexture:"Jernih",pStyle:"3D Donghua cinematic",clipAudio:"original"
 };
@@ -1472,16 +1469,10 @@ $("generateImage").onclick=async()=>{
 
 /* ---------- VIDEO GENERATION ---------- */
 const MODEL_INFO={
- "ltx-2.5":{audio:true,ok:d=>d>=1&&d<=60,note:"Cepat, audio native tanpa kredit tambahan, durasi 1–60 detik."},
- "seedance-2.0-fast":{audio:true,ok:d=>d>=4&&d<=15,note:"Gerakan konsisten, audio native, durasi 4–15 detik."},
- "wan-3.0":{audio:true,ok:d=>d>=2&&d<=30,note:"Kualitas tinggi, audio native, durasi 2–30 detik."},
- "kling-2.6":{audio:false,ok:d=>d===5||d===10,note:"Aksi & kamera terkontrol. Tidak mendukung audio, durasi hanya 5 atau 10 detik."}
+ "agnes-video-2.5-flash":{audio:false,ok:d=>d>=4&&d<=12,note:"Agnes Video 2.5 Flash · video generatif AI asli 720P, 4–12 detik. Promosi gratis terbatas waktu; batas rate sekitar 1 job/menit."}
 };
 const MODEL_RESOLUTIONS={
- "ltx-2.5":["480p","720p","1080p"],
- "seedance-2.0-fast":["480p","720p"],
- "wan-3.0":["480p","720p","1080p"],
- "kling-2.6":["720p","1080p"]
+ "agnes-video-2.5-flash":["720p"]
 };
 function updateResolutionAvailability(){
  const allowed=MODEL_RESOLUTIONS[choices.videoModel]||["480p","720p"];
@@ -1536,24 +1527,7 @@ $("generateVideo").onclick=async()=>{
  if(modes.video==="reference"&&!files.video){alert("Upload gambar referensi dahulu.");return}
  const err=videoValidation();if(err){alert(err);return}
  const finalPrompt=buildVideoPrompt();
- if($("videoEngine")?.value==="blender"){
-  const button=$("generateVideo"),oldText=button.textContent;button.disabled=true;button.textContent="Mengirim ke Blender...";
-  setBusy("videoResult","Mengirim render ke laptop...");
-  try{
-   const job=await backend("/api/blender/jobs",{prompt:finalPrompt,duration:Number(choices.videoDuration)||10,aspect_ratio:choices.videoRatio});
-   const entry=addGallery({name:"Blender: "+(prompt||"Scene").slice(0,40),type:"video",prompt:finalPrompt,jobId:job.id,jobType:"blender",status:"processing"});
-   let done=false;
-   while(!done){
-    await new Promise(resolve=>setTimeout(resolve,4000));
-    const status=await backend("/api/blender/status",null,{query:{id:job.id}});
-    if(status.status==="complete"){done=true;updateGallery(entry.id,{status:"complete"});setBusy("videoResult","Render selesai di laptop. File tersimpan di folder MYUUAI\\work pada laptop.");toast("Render Blender selesai di laptop.","success");}
-    else if(status.status==="failed")throw new Error(status.error||"Render Blender gagal.");
-    else setBusy("videoResult","Blender sedang merender di laptop...");
-   }
-  }catch(e){showError("videoResult",e.message);toast(e.message,"error")}
-  finally{button.disabled=false;button.textContent=oldText}
-  return;
- }
+
  const f=new FormData();
  f.append("prompt",finalPrompt);f.append("mode",modes.video);
  f.append("model",choices.videoModel);
@@ -1563,7 +1537,7 @@ $("generateVideo").onclick=async()=>{
  f.append("audio",choices.videoAudio);
  if(files.video&&modes.video==="reference")f.append("image",files.video.file);
  const label=modes.video==="reference"?"Image to Video":"Prompt to Video";
- await runJob({buttonId:"generateVideo",route:db.settings.routeVideo,form:f,target:"videoResult",mediaType:"video",jobType:"video",name:label+": "+(prompt||"gambar").slice(0,40),prompt:finalPrompt});
+ await runJob({buttonId:"generateVideo",route:db.settings.routeVideo,form:f,target:"videoResult",mediaType:"video",jobType:"agnes-video",name:"Agnes Video 2.5 Flash: "+(prompt||"scene").slice(0,40),prompt:finalPrompt});
 };
 $("useCharacterImage").onclick=async()=>{
  const c=getChar($("videoCharacter").value);
