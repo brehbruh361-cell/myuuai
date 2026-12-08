@@ -4,14 +4,33 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 CONFIG = ROOT / "bridge_config.json"
 WORK = ROOT / "work"
+
+def load_config():
+    if CONFIG.exists():
+        return json.loads(CONFIG.read_text(encoding="utf-8"))
+    print("=== Setup MyuuAI Blender Bridge ===")
+    worker_url = input("Worker URL [https://myuuai.muhmusin13.workers.dev]: ").strip()
+    if not worker_url:
+        worker_url = "https://myuuai.muhmusin13.workers.dev"
+    token = input("APP_ACCESS_TOKEN (lihat Settings MyuuAI; kosong jika tidak dipakai): ").strip()
+    blender = input("Lokasi blender.exe (kosongkan untuk deteksi otomatis): ").strip()
+    cfg = {"worker_url": worker_url, "access_token": token, "blender_exe": blender}
+    CONFIG.write_text(json.dumps(cfg, indent=2), encoding="utf-8")
+    print("Konfigurasi disimpan:", CONFIG)
+    return cfg
+
 def api(path, payload=None):
-    cfg=json.loads(CONFIG.read_text(encoding="utf-8"))
+    cfg=load_config()
     data=json.dumps(payload or {}).encode()
+    headers={"Content-Type":"application/json"}
+    if cfg.get("access_token"):
+        headers["X-MyuuAI-Token"]=cfg["access_token"]
     req=urllib.request.Request(cfg["worker_url"].rstrip("/") + path, data=data if payload is not None else None,
-        headers={"X-MyuuAI-Token":cfg["access_token"],"Content-Type":"application/json"})
+        headers=headers)
     with urllib.request.urlopen(req, timeout=60) as res: return json.loads(res.read())
+
 def find_blender():
-    cfg=json.loads(CONFIG.read_text(encoding="utf-8"))
+    cfg=load_config()
     p=cfg.get("blender_exe")
     if p and Path(p).exists(): return p
     found=shutil.which("blender")
@@ -24,6 +43,7 @@ def find_blender():
     raise RuntimeError("Blender.exe tidak ditemukan. Isi blender_exe di bridge_config.json")
 def main():
     WORK.mkdir(exist_ok=True)
+    cfg=load_config()
     print("MyuuAI Blender Bridge aktif. Menunggu job...", flush=True)
     while True:
         jid=None
