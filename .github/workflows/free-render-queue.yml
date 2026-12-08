@@ -17,10 +17,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     env:
-      MYUUAI_WORKER_URL: \${{ vars.MYUUAI_WORKER_URL || 'https://myuuai.muhmusin13.workers.dev' }}
-      MYUUAI_ACCESS_TOKEN: \${{ secrets.MYUUAI_ACCESS_TOKEN }}
+      MYUUAI_WORKER_URL: ${{ vars.MYUUAI_WORKER_URL || 'https://myuuai.muhmusin13.workers.dev' }}
+      MYUUAI_ACCESS_TOKEN: ${{ secrets.MYUUAI_ACCESS_TOKEN }}
       MYUUAI_FORCE_LOCAL_TTS: "1"
-      GH_TOKEN: \${{ github.token }}
+      GH_TOKEN: ${{ github.token }}
     steps:
       - name: Checkout MyuuAI
         uses: actions/checkout@v4
