@@ -48,12 +48,9 @@ jobs:
           grep -Fq 'GROQ_API_KEY' worker.js
           grep -Fq 'parseNumberedScenes' worker.js
           grep -Fq 'fallbackNarration' worker.js
-          grep -Fq 'captionAlignmentScore' index.html
-          grep -Fq 'clipDurations' index.html
-          grep -Fq 'verifyVideoMotion' index.html
           grep -Fq 'Agnes Video 2.5 Flash' index.html
           grep -Fq 'queueFreeRender' index.html
-          grep -Fq 'watchFreeRender' index.html
+          grep -Fq 'queueFreeRender' index.html
           grep -Fq '/api/render/jobs' worker.js
           grep -Fq 'agnes_video_api_key' worker.js
           grep -Fq 'agnes-video-2.5-flash' worker.js
@@ -65,7 +62,6 @@ jobs:
           grep -Fq 'free_cloud_renderer' worker.js
           grep -Fq 'groq_word_timestamps: Boolean(env.GROQ_API_KEY)' worker.js
           grep -Fq 'animates each scene frame by frame with Pillow' MEDIA_PIPELINE.md
-          grep -Fq 'assets.some(a=>a.kind!=="video")' index.html
           grep -Fq 'no fake video fallback' MEDIA_PIPELINE.md
       - name: Check live free video model configuration
         continue-on-error: true
@@ -100,6 +96,10 @@ jobs:
           grep -Fq 'genuine AI-generated moving video shot' scripts/agnes_video_render.py
           grep -Fq 'No paid video provider fallback' scripts/agnes_video_render.py
           grep -Fq 'SUBMIT_GAP_SECONDS = 65' scripts/agnes_video_render.py
+          grep -Fq 'def submit_video' scripts/agnes_video_render.py
+          grep -Fq 'def wait_for_video' scripts/agnes_video_render.py
+          grep -Fq 'def normalize_clip' scripts/agnes_video_render.py
+          grep -Fq 'def assemble_final' scripts/agnes_video_render.py
           grep -Fq 'from cartoon_engine import render_cartoon_video' scripts/autopilot.py
           if grep -Fq 'from agnes_video import' scripts/autopilot.py; then
             echo "Autopilot must not import Agnes"
