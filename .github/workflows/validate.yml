@@ -92,10 +92,11 @@ jobs:
           grep -Fq 'if (!/^daily-\d{4}-\d{2}-\d{2}$/.test(id) || !status)' worker.js
       - name: Check autopilot Python syntax and free-only boundary
         run: |
-          python -m py_compile scripts/autopilot.py scripts/cartoon_engine.py scripts/manual_render.py
-          grep -Fq "from cartoon_engine import render_cartoon_video" scripts/manual_render.py
-          grep -Fq "/api/render/claim" scripts/manual_render.py
-          grep -Fq "/api/render/finish" scripts/manual_render.py
+          python -m py_compile scripts/autopilot.py scripts/cartoon_engine.py scripts/manual_render.py scripts/agnes_video_render.py
+          grep -Fq 'MODEL = "agnes-video-2.5-flash"' scripts/agnes_video_render.py
+          grep -Fq 'genuine AI-generated moving video shot' scripts/agnes_video_render.py
+          grep -Fq 'No paid video provider fallback' scripts/agnes_video_render.py
+          grep -Fq 'SUBMIT_GAP_SECONDS = 65' scripts/agnes_video_render.py
           grep -Fq 'from cartoon_engine import render_cartoon_video' scripts/autopilot.py
           if grep -Fq 'from agnes_video import' scripts/autopilot.py; then
             echo "Autopilot must not import Agnes"
@@ -211,41 +212,38 @@ jobs:
               raise SystemExit("Quality Inspector gagal: " + "; ".join(report["errors"]))
           print(f"Reference-style cartoon render {report['duration_seconds']} seconds, {report['width']}x{report['height']}, {preview.stat().st_size} bytes; QC passed.")
           PY
-      - name: Smoke test the exact Manual Studio free renderer (no paid video API)
-        env:
-          MYUUAI_FORCE_LOCAL_TTS: "1"
-          MYUUAI_TEST_RENDER_FPS: "12"
+      - name: Test Agnes Text-to-Video scene planning (no model request)
         run: |
           python - <<'PY'
           import importlib.util
-          from pathlib import Path
-
-          spec = importlib.util.spec_from_file_location("myuuai_manual_render", "scripts/manual_render.py")
-          manual = importlib.util.module_from_spec(spec)
-          spec.loader.exec_module(manual)
-          manual.engine.api = lambda *args, **kwargs: (_ for _ in ()).throw(RuntimeError("Offline storyboard smoke test"))
+          spec = importlib.util.spec_from_file_location("myuuai_agnes_renderer", "scripts/agnes_video_render.py")
+          renderer = importlib.util.module_from_spec(spec)
+          spec.loader.exec_module(renderer)
           job = {
-              "id": "fr-ci-smoke-test",
+              "id": "fr-ci-prompt-test",
               "prompt": "Cerita pendek stickman tentang seorang anak yang menemukan payung ajaib saat hujan",
-              "duration_seconds": 30,
-              "language": "Bahasa Indonesia",
-              "visual_style": "Expressive 2D stickman cartoon, colorful cinematic backgrounds, dramatic lighting",
-              "character_bible": "Raka is a white round-headed stickman with thick black outlines and a blue hoodie; keep the same face and clothes in every scene."
+              "duration_seconds": 60,
+              "visual_style": "2D cinematic stickman animation, expressive acting, colorful detailed backgrounds",
+              "character_bible": "Raka has a round white head, bold black outlines and a blue hoodie; keep the same face and clothes in every shot."
           }
-          video, metadata = manual.render_job(job)
-          duration, width, height, has_video, has_audio = manual.probe_media(video)
-          if not has_video or not has_audio or width < 720 or height < 1280 or duration < 8 or video.stat().st_size < 10000:
-              raise SystemExit("Manual Studio free render smoke test failed media quality checks.")
-          print(f"Manual Studio render OK: {duration:.1f}s, {width}x{height}, {video.stat().st_size} bytes; {metadata}")
+          plan = renderer.fallback_plan(job)
+          durations = renderer.calculate_clip_durations(plan, 60)
+          prompt = renderer.make_video_prompt(job, plan, plan["beats"][0], 0, durations[0])
+          assert len(plan["beats"]) == 8
+          assert len(durations) == 8 and sum(durations) == 60
+          assert all(4 <= duration <= 12 for duration in durations)
+          assert "genuine AI-generated moving video shot" in prompt
+          assert "Character design continuity" in prompt
+          assert "No subtitles" in prompt
+          print("Agnes prompt pipeline OK: 8 true T2V shots, 4–12 seconds each, 60-second target.")
           PY
 
-      - name: Upload cartoon and Manual Studio render previews
+      - name: Upload separate daily Autopilot cartoon reference preview
         if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: myuuai-free-render-smoke-previews
+          name: myuuai-local-autopilot-cartoon-smoke-preview
           path: |
             artifacts/myuuai-cartoon-reference-preview.mp4
-            artifacts/myuuai-fr-ci-smoke-test.mp4
           if-no-files-found: error
           retention-days: 3
