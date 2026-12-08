@@ -507,7 +507,7 @@ async function finishAutopilotRun(request, env) {
 }
 
 const VIDEO_MODELS = ["ltx-2.5", "seedance-2.0-fast", "wan-3.0", "kling-2.6", "default"];
-const DOWNLOAD_HOST_SUFFIXES = ["magichour.ai", "cloudfront.net", "agnes-ai.com"];
+const DOWNLOAD_HOST_SUFFIXES = ["magichour.ai", "cloudfront.net", "agnes-ai.com", "github.com", "githubusercontent.com", "release-assets.githubusercontent.com"];
 
 class HttpError extends Error {
   constructor(status, message, code) {
@@ -958,6 +958,81 @@ async function proxyDownload(url, cors) {
 }
 
 
+async function createFreeRenderJob(request, env) {
+  if (!env.DB) throw new HttpError(501, "Database D1 belum tersedia.");
+  const body = await request.json().catch(() => ({}));
+  const prompt = String(body.prompt || "").trim().slice(0, 12000);
+  if (!prompt) throw new HttpError(400, "Topik video kosong.");
+  const duration = Math.min(120, Math.max(30, Math.round(Number(body.duration_seconds) || 60)));
+  const payload = JSON.stringify({
+    prompt,
+    duration_seconds: duration,
+    language: String(body.language || "Bahasa Indonesia").slice(0, 40),
+    visual_style: String(body.visual_style || "2D cinematic cartoon animation, expressive characters, colorful detailed backgrounds").slice(0, 400),
+    character_bible: String(body.character_bible || "").slice(0, 1800)
+  });
+  const id = "fr-" + crypto.randomUUID();
+  const now = new Date().toISOString();
+  await env.DB.prepare(
+    "INSERT INTO blender_jobs (id,status,payload,created_at,updated_at) VALUES (?,'queued',?,?,?)"
+  ).bind(id, payload, now, now).run();
+  return { success: true, id, status: "queued", engine: "MyuuAI Free Cloud 2D Renderer" };
+}
+
+async function claimFreeRenderJob(request, env) {
+  if (!env.DB) throw new HttpError(501, "Database D1 belum tersedia.");
+  const now = new Date().toISOString();
+  const staleBefore = new Date(Date.now() - 90 * 60 * 1000).toISOString();
+  await env.DB.prepare(
+    "UPDATE blender_jobs SET status='queued',updated_at=? WHERE id LIKE 'fr-%' AND status='running' AND updated_at < ?"
+  ).bind(now, staleBefore).run();
+  const row = await env.DB.prepare(
+    "SELECT id,payload FROM blender_jobs WHERE id LIKE 'fr-%' AND status='queued' ORDER BY created_at LIMIT 1"
+  ).first();
+  if (!row) return { success: true, job: null };
+  const updated = await env.DB.prepare(
+    "UPDATE blender_jobs SET status='running',updated_at=? WHERE id=? AND status='queued'"
+  ).bind(now, row.id).run();
+  if (!Number(updated.meta?.changes || 0)) return { success: true, job: null };
+  return { success: true, job: { id: row.id, ...JSON.parse(row.payload) } };
+}
+
+async function finishFreeRenderJob(request, env) {
+  if (!env.DB) throw new HttpError(501, "Database D1 belum tersedia.");
+  const body = await request.json().catch(() => ({}));
+  const id = String(body.id || "");
+  if (!id.startsWith("fr-") || id.length < 20 || id.length > 70) throw new HttpError(400, "ID render tidak valid.");
+  const status = body.status === "complete" ? "complete" : "failed";
+  const videoUrl = String(body.video_url || "").slice(0, 2000);
+  if (status === "complete" && !videoUrl.startsWith("https://")) {
+    throw new HttpError(400, "URL video hasil wajib berupa HTTPS.");
+  }
+  const result = JSON.stringify({
+    video_url: videoUrl,
+    title: String(body.title || "MyuuAI Video").slice(0, 160),
+    duration_seconds: Math.max(0, Number(body.duration_seconds) || 0),
+    size_bytes: Math.max(0, Number(body.size_bytes) || 0),
+    renderer: "MyuuAI Free 2D Cartoon Engine"
+  });
+  const now = new Date().toISOString();
+  const updated = await env.DB.prepare(
+    "UPDATE blender_jobs SET status=?,result=?,error=?,updated_at=? WHERE id=? AND status='running'"
+  ).bind(status, result, String(body.error || "").slice(0, 1500), now, id).run();
+  if (!Number(updated.meta?.changes || 0)) throw new HttpError(409, "Job render tidak sedang berjalan.");
+  return { success: true, id, status };
+}
+
+async function freeRenderJobStatus(url, env) {
+  if (!env.DB) throw new HttpError(501, "Database D1 belum tersedia.");
+  const id = String(url.searchParams.get("id") || "");
+  if (!id.startsWith("fr-") || id.length < 20 || id.length > 70) throw new HttpError(400, "ID render tidak valid.");
+  const row = await env.DB.prepare(
+    "SELECT id,status,result,error,created_at,updated_at FROM blender_jobs WHERE id=?"
+  ).bind(id).first();
+  if (!row) throw new HttpError(404, "Job render tidak ditemukan.");
+  return { success: true, ...row, result: row.result ? JSON.parse(row.result) : null };
+}
+
 async function createBlenderJob(request, env) {
   if (!env.DB) throw new HttpError(501, "Database D1 belum tersedia.");
   const body = await request.json().catch(() => ({}));
@@ -971,7 +1046,7 @@ async function createBlenderJob(request, env) {
 }
 async function claimBlenderJob(request, env) {
   if (!env.DB) throw new HttpError(501, "Database D1 belum tersedia.");
-  const row = await env.DB.prepare("SELECT id,payload FROM blender_jobs WHERE status='queued' ORDER BY created_at LIMIT 1").first();
+  const row = await env.DB.prepare("SELECT id,payload FROM blender_jobs WHERE status='queued' AND id LIKE 'bl-%' ORDER BY created_at LIMIT 1").first();
   if (!row) return { success:true, job:null };
   const now = new Date().toISOString();
   const upd = await env.DB.prepare("UPDATE blender_jobs SET status='running',updated_at=? WHERE id=? AND status='queued'").bind(now,row.id).run();
@@ -1043,6 +1118,7 @@ export default {
             agnes_video: Boolean(env.AGNES_API_KEY),
             autopilot_db,
             r2_media: Boolean(env.MYUUAI_MEDIA),
+            free_cloud_renderer: Boolean(env.DB && env.AI),
           },
           autopilot_db_error,
           auth_required: Boolean(env.APP_ACCESS_TOKEN),
@@ -1067,6 +1143,10 @@ export default {
       }
       const post = request.method === "POST";
       if (!post && path === "/api/autopilot/settings") return json(await readAutopilotSettings(env), 200, cors);
+      if (post && path === "/api/render/jobs") return json(await createFreeRenderJob(request, env), 200, cors);
+      if (post && path === "/api/render/claim") return json(await claimFreeRenderJob(request, env), 200, cors);
+      if (post && path === "/api/render/finish") return json(await finishFreeRenderJob(request, env), 200, cors);
+      if (!post && path === "/api/render/status") return json(await freeRenderJobStatus(url, env), 200, cors);
       if (post && path === "/api/blender/jobs") return json(await createBlenderJob(request, env), 200, cors);
       if (post && path === "/api/blender/claim") return json(await claimBlenderJob(request, env), 200, cors);
       if (post && path === "/api/blender/finish") return json(await finishBlenderJob(request, env), 200, cors);
