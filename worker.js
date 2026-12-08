@@ -958,6 +958,14 @@ async function proxyDownload(url, cors) {
 }
 
 
+async function freeRenderPending(env) {
+  if (!env.DB) throw new HttpError(501, "Database D1 belum tersedia.");
+  const row = await env.DB.prepare(
+    "SELECT id FROM blender_jobs WHERE id LIKE 'fr-%' AND status='queued' ORDER BY created_at LIMIT 1"
+  ).first();
+  return { success: true, queued: Boolean(row), job_id: row?.id || null };
+}
+
 async function createFreeRenderJob(request, env) {
   if (!env.DB) throw new HttpError(501, "Database D1 belum tersedia.");
   const body = await request.json().catch(() => ({}));
@@ -1143,6 +1151,7 @@ export default {
       }
       const post = request.method === "POST";
       if (!post && path === "/api/autopilot/settings") return json(await readAutopilotSettings(env), 200, cors);
+      if (!post && path === "/api/render/pending") return json(await freeRenderPending(env), 200, cors);
       if (post && path === "/api/render/jobs") return json(await createFreeRenderJob(request, env), 200, cors);
       if (post && path === "/api/render/claim") return json(await claimFreeRenderJob(request, env), 200, cors);
       if (post && path === "/api/render/finish") return json(await finishFreeRenderJob(request, env), 200, cors);
