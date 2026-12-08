@@ -788,7 +788,7 @@ details.final-prompt pre{white-space:pre-wrap;background:#0d0c1d;border:1px soli
   <h3>1. Brief Produksi</h3>
   <div class="field"><label for="voxTopic">Topik video</label><textarea id="voxTopic" rows="4" placeholder="Contoh: Bagaimana mesin jahit bekerja dan mengapa jarumnya tidak kusut?"></textarea></div>
   <div class="grid2">
-   <div class="field"><label for="voxDuration">Durasi target</label><select id="voxDuration"><option value="30">30 detik</option><option value="45">45 detik</option><option value="60" selected>60 detik</option><option value="90">90 detik</option><option value="120">120 detik</option></select></div>
+   <div class="field"><label for="voxDuration">Durasi target</label><select id="voxDuration"><option value="30">30 detik</option><option value="45">45 detik</option><option value="60" selected>60 detik</option><option value="90">90 detik</option><option value="120" disabled>120 detik · batas mesin Agnes 90 detik</option></select></div>
    <div class="field"><label for="voxLanguage">Bahasa narasi</label><select id="voxLanguage"><option>Bahasa Indonesia</option><option>English</option><option>中文 Mandarin</option></select></div>
   </div>
   <div class="field"><label for="voxCharacterBible">Character Bible / konsistensi karakter</label><textarea id="voxCharacterBible" rows="3" placeholder="Contoh: Raka stickman putih dengan garis hitam, aksen biru di dada; Biru stickman biru, lebih pendek; pertahankan bentuk dan warna di semua adegan."></textarea><div class="hint">Isi penampilan, warna, sifat, pakaian, dan hubungan karakter agar AI menjaga konsistensi 8 adegan.</div></div>
@@ -797,11 +797,11 @@ details.final-prompt pre{white-space:pre-wrap;background:#0d0c1d;border:1px soli
   <div class="field" id="speechmaBridgeFields" hidden><label for="speechmaBridgeUrl">Speechma bridge URL</label><input id="speechmaBridgeUrl" placeholder="http://127.0.0.1:8765"><label for="speechmaBridgeToken" style="display:block;margin-top:8px">Bridge token</label><input id="speechmaBridgeToken" type="password" placeholder="Token lokal Speechma"><div class="hint">Alamat dan token hanya berlaku di sesi browser ini; jangan commit atau bagikan token.</div></div>
   <div class="field"><label>Narasi</label><p class="hint">Suara narasi dibuat otomatis di cloud runner menggunakan TTS gratis dan fallback offline. Kamu tidak perlu mengatur suara atau API key.</p><div hidden><select id="voxVoiceSelect"><option value="">Auto</option></select><button type="button" id="voxLoadVoices">Muat suara</button><input id="voxVoiceId" value=""></div><span id="voxVoiceHint" hidden></span></div>
   <div class="field"><label for="voxStyle">Gaya visual</label><input id="voxStyle" value="Professional 2D flat-vector explainer animation, clean bold outlines, expressive cartoon presenter, pastel mint cream sky-blue and soft coral palette, layered parallax backgrounds, fluid object and character motion, polished educational animation"></div>
-  <div class="field"><label>Mesin pembuat video</label><div class="notice">MyuuAI Free Cloud 2D Cartoon Engine · animasi kartun 2D frame demi frame di GitHub Actions. Tanpa Blender, tanpa Agnes, tanpa kredit video, dan tanpa Magic Hour.</div></div>
-  <p class="hint">Efek suara dibuat otomatis secara lokal. Jalur gratis ini tidak memanggil generator musik berbayar.</p>
-  <div class="notice warn">Jalur ini membuat video kartun 2D yang benar-benar bergerak, lengkap dengan narasi, subtitle, dan efek suara. Tidak menjanjikan video fotorealistis. MP4 diarsipkan sebagai GitHub Release publik agar bisa dibuka kembali dari Gallery. Kecepatan antrean dan kuota gratis Workers AI/TTS mengikuti batas layanan.</div>
-  <button class="btn primary" id="voxGenerate">✦ Generate Video Gratis</button>
-  <p class="notice" id="voxStatus" aria-live="polite">Isi topik dan tekan Generate Video Gratis. Render berjalan di cloud, bukan di HP atau laptop. Tab boleh ditinggal; job tetap diproses di antrean. Buka kembali halaman untuk memeriksa hasil.</p>
+  <div class="field"><label>Mesin pembuat video</label><div class="notice">Agnes Video 2.5 Flash · Text-to-Video AI asli, 720P, 8 klip generatif @ 4–12 detik. Diproses di cloud; tidak memakai Blender atau Magic Hour.</div></div>
+  <p class="hint">Voice-over Indonesia dibuat otomatis melalui Edge Neural TTS, dengan Piper/eSpeak sebagai fallback. Subtitle dan efek suara ditambahkan ke MP4 final.</p>
+  <div class="notice warn">Setiap adegan adalah klip VIDEO GENERATIF Agnes asli, bukan gambar atau slideshow. Delapan klip dirakit menjadi MP4 vertikal sampai 90 detik. Model Flash sedang memiliki promosi $0 yang terbatas waktu dan rate limit sekitar 1 permintaan/menit; ketersediaan dapat berubah. Perlu Secret AGNES_API_KEY di Cloudflare Worker. Tidak ada fallback ke API video berbayar. Hasil GitHub Release dapat diakses publik melalui link-nya.</div>
+  <button class="btn primary" id="voxGenerate">✦ Generate Video AI Gratis</button>
+  <p class="notice" id="voxStatus" aria-live="polite">Isi topik lalu tekan Generate Video AI Gratis. Cloud membuat 8 klip Agnes asli, narasi, subtitle, dan MP4. Antrean dicek setiap 5 menit; tab boleh ditutup dan status dilanjutkan saat halaman dibuka kembali.</p>
   <div class="divider"></div>
   <h3>Rencana Adegan</h3>
   <p class="notice" id="voxSelectedSkills">Skill aktif akan dipilih otomatis dari Skill Library berdasarkan brief.</p>
@@ -2823,7 +2823,7 @@ resumePendingJobs();
      updateGallery(entry.id,{status:"failed",error:message});
      throw new Error(message);
     }
-    const label=state.status==="running"?"Runner sedang menggambar 8 adegan, membuat suara dan merakit MP4...":"Dalam antrean cloud. Runner memeriksa antrean setiap 5 menit...";
+    const label=state.status==="running"?"Runner sedang membuat 8 klip VIDEO AI Agnes asli, menyelaraskan narasi dan merakit MP4...":"Dalam antrean Agnes. Runner cloud memeriksa antrean setiap 5 menit...";
     setStatus("voxStatus",label+" Job: "+jobId);
     await sleep(8000);
    }
@@ -2839,21 +2839,24 @@ resumePendingJobs();
  }
 
  async function queueFreeRender(topic, duration, language, visualStyle, characterBible) {
+  const readiness=await backend("/api/render/pending");
+  if(!readiness.genuine_text_to_video)throw new Error("Worker tidak melaporkan mesin video generatif asli.");
+  if(!readiness.agnes_video_api_key)throw new Error("Secret AGNES_API_KEY belum dipasang di Cloudflare Worker. Tambahkan API key Agnes gratis dulu; MyuuAI tidak akan mengganti ke API berbayar.");
   const created=await backend("/api/render/jobs",{
    prompt:topic,duration_seconds:duration,language:language,
    visual_style:visualStyle,character_bible:characterBible
   });
   const entry=addGallery({
-   name:"MyuuAI: "+topic.slice(0,55),
+   name:"Agnes AI: "+topic.slice(0,55),
    type:"video",
-   prompt:"FREE CLOUD 2D • "+topic,
+   prompt:"AGNES VIDEO 2.5 FLASH • "+topic,
    jobType:"free-render",
    jobId:created.id,
    status:"processing",
-   renderer:"MyuuAI Free Cloud 2D"
+   renderer:"Agnes Video 2.5 Flash"
   });
-  setStatus("voxStatus","Permintaan masuk antrean gratis. ID: "+created.id);
-  setBusy("voxVideoResult","Antrean cloud aktif. Tab boleh ditinggal; render tetap berjalan.");
+  setStatus("voxStatus","Permintaan video AI asli masuk antrean Agnes. ID: "+created.id);
+  setBusy("voxVideoResult","Antrean Agnes aktif. Runner akan membuat delapan klip generatif dan merakit MP4.");
   return {id:created.id,entry:entry};
  }
 
@@ -2867,12 +2870,12 @@ resumePendingJobs();
   const characterBible=byId("voxCharacterBible").value.trim();
   const originalText=button.textContent;
   button.disabled=true;
-  button.textContent="Mengantrekan render gratis...";
-  byId("voxSelectedSkills").textContent="Rencana cerita AI dibuat di cloud; jika kuota Workers AI habis, renderer memakai storyboard lokal cadangan.";
-  byId("voxPluginStatus").textContent="Jalur gratis: tidak memanggil plugin berbayar, Agnes, Magic Hour, Blender atau API video eksternal.";
-  byId("voxPluginOutput").textContent="Cloudflare D1 queue → GitHub Actions → MyuuAI 2D Cartoon Engine → TTS gratis/fallback offline → subtitle + SFX → MP4 → Project Gallery.";
+  button.textContent="Mengantrekan video AI...";
+  byId("voxSelectedSkills").textContent="Workers AI menyusun 8 adegan; Agnes Video 2.5 Flash menghasilkan setiap klip sebagai video generatif asli.";
+  byId("voxPluginStatus").textContent="Jalur aktif: Agnes Video 2.5 Flash Text-to-Video 720P. Tidak ada Blender, Magic Hour, atau fallback ke API video berbayar.";
+  byId("voxPluginOutput").textContent="Cloudflare D1 queue → GitHub Actions → Agnes Video 2.5 Flash (8 klip Text-to-Video asli, 720P) → Edge Neural/Piper TTS → subtitle + SFX → MP4 → Project Gallery. Agnes free promotion: 1 job/menit; antrean bisa beberapa menit.";
   byId("voxPlanPreview").textContent="Menunggu runner cloud mengambil job dan menyusun storyboard...";
-  setBusy("voxVideoResult","Mengirim permintaan video ke antrean cloud gratis...");
+  setBusy("voxVideoResult","Memeriksa akses Agnes dan mengirim permintaan video generatif...");
   try{
    const queued=await queueFreeRender(topic,duration,language,visualStyle,characterBible);
    await watchFreeRender(queued.id,queued.entry,button,originalText);
