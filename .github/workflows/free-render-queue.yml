@@ -38,6 +38,15 @@ jobs:
             -H "X-MyuuAI-Token: $MYUUAI_ACCESS_TOKEN" \
             "$MYUUAI_WORKER_URL/api/render/pending")"
           queued="$(python3 -c 'import json,sys; print(str(bool(json.load(sys.stdin).get("queued"))).lower())' <<< "$response")"
+          python3 - <<'PY' <<< "$response"
+          import json,sys
+          data=json.load(sys.stdin)
+          print("Video engine:", data.get("engine"))
+          print("Model:", data.get("model"))
+          print("Genuine text-to-video:", data.get("genuine_text_to_video"))
+          print("Agnes API key configured:", data.get("agnes_video_api_key"))
+          print("Billing mode:", data.get("billing_mode"))
+          PY
           echo "queued=$queued" >> "$GITHUB_OUTPUT"
           if [ "$queued" = "true" ]; then
             echo "A genuine Agnes Video 2.5 Flash render is waiting."
