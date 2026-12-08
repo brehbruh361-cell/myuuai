@@ -189,11 +189,41 @@ jobs:
               raise SystemExit("Quality Inspector gagal: " + "; ".join(report["errors"]))
           print(f"Reference-style cartoon render {report['duration_seconds']} seconds, {report['width']}x{report['height']}, {preview.stat().st_size} bytes; QC passed.")
           PY
-      - name: Upload cartoon reference preview
+      - name: Smoke test the exact Manual Studio free renderer (no paid video API)
+        env:
+          MYUUAI_FORCE_LOCAL_TTS: "1"
+          MYUUAI_TEST_RENDER_FPS: "12"
+        run: |
+          python - <<'PY'
+          import importlib.util
+          from pathlib import Path
+
+          spec = importlib.util.spec_from_file_location("myuuai_manual_render", "scripts/manual_render.py")
+          manual = importlib.util.module_from_spec(spec)
+          spec.loader.exec_module(manual)
+          manual.engine.api = lambda *args, **kwargs: (_ for _ in ()).throw(RuntimeError("Offline storyboard smoke test"))
+          job = {
+              "id": "fr-ci-smoke-test",
+              "prompt": "Cerita pendek stickman tentang seorang anak yang menemukan payung ajaib saat hujan",
+              "duration_seconds": 30,
+              "language": "Bahasa Indonesia",
+              "visual_style": "Expressive 2D stickman cartoon, colorful cinematic backgrounds, dramatic lighting",
+              "character_bible": "Raka is a white round-headed stickman with thick black outlines and a blue hoodie; keep the same face and clothes in every scene."
+          }
+          video, metadata = manual.render_job(job)
+          duration, width, height, has_video, has_audio = manual.probe_media(video)
+          if not has_video or not has_audio or width < 720 or height < 1280 or duration < 8 or video.stat().st_size < 10000:
+              raise SystemExit("Manual Studio free render smoke test failed media quality checks.")
+          print(f"Manual Studio render OK: {duration:.1f}s, {width}x{height}, {video.stat().st_size} bytes; {metadata}")
+          PY
+
+      - name: Upload cartoon and Manual Studio render previews
         if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: myuuai-cartoon-reference-preview
-          path: artifacts/myuuai-cartoon-reference-preview.mp4
+          name: myuuai-free-render-smoke-previews
+          path: |
+            artifacts/myuuai-cartoon-reference-preview.mp4
+            artifacts/myuuai-fr-ci-smoke-test.mp4
           if-no-files-found: error
           retention-days: 3
