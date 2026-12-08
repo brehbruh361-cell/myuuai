@@ -440,6 +440,7 @@ details.final-prompt pre{white-space:pre-wrap;background:#0d0c1d;border:1px soli
 <div class="preview" id="videoAudioPreview"></div>
 </div>
 </div>
+<div class="field"><label for="videoEngine">Mesin video</label><select id="videoEngine"><option value="cloud">AI Cloud (default)</option><option value="blender">Blender di laptop (Local Bridge)</option></select></div>
 <button class="btn primary" id="generateVideo">✦ Generate Video</button>
 <details class="final-prompt"><summary>Lihat prompt final yang dikirim</summary><pre id="videoFinalPrompt">Isi prompt terlebih dahulu.</pre></details>
 </div>
@@ -1534,6 +1535,24 @@ $("generateVideo").onclick=async()=>{
  if(modes.video==="reference"&&!files.video){alert("Upload gambar referensi dahulu.");return}
  const err=videoValidation();if(err){alert(err);return}
  const finalPrompt=buildVideoPrompt();
+ if($("videoEngine")?.value==="blender"){
+  const button=$("generateVideo"),oldText=button.textContent;button.disabled=true;button.textContent="Mengirim ke Blender...";
+  setBusy("videoResult","Mengirim render ke laptop...");
+  try{
+   const job=await backend("/api/blender/jobs",{prompt:finalPrompt,duration:Number(choices.videoDuration)||10,aspect_ratio:choices.videoRatio});
+   const entry=addGallery({name:"Blender: "+(prompt||"Scene").slice(0,40),type:"video",prompt:finalPrompt,jobId:job.id,jobType:"blender",status:"processing"});
+   let done=false;
+   while(!done){
+    await new Promise(resolve=>setTimeout(resolve,4000));
+    const status=await backend("/api/blender/status",null,{query:{id:job.id}});
+    if(status.status==="complete"){done=true;updateGallery(entry.id,{status:"complete"});setBusy("videoResult","Render selesai di laptop. File tersimpan di folder MYUUAI\\work pada laptop.");toast("Render Blender selesai di laptop.","success");}
+    else if(status.status==="failed")throw new Error(status.error||"Render Blender gagal.");
+    else setBusy("videoResult","Blender sedang merender di laptop...");
+   }
+  }catch(e){showError("videoResult",e.message);toast(e.message,"error")}
+  finally{button.disabled=false;button.textContent=oldText}
+  return;
+ }
  const f=new FormData();
  f.append("prompt",finalPrompt);f.append("mode",modes.video);
  f.append("model",choices.videoModel);
