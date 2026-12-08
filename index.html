@@ -788,20 +788,20 @@ details.final-prompt pre{white-space:pre-wrap;background:#0d0c1d;border:1px soli
   <h3>1. Brief Produksi</h3>
   <div class="field"><label for="voxTopic">Topik video</label><textarea id="voxTopic" rows="4" placeholder="Contoh: Bagaimana mesin jahit bekerja dan mengapa jarumnya tidak kusut?"></textarea></div>
   <div class="grid2">
-   <div class="field"><label for="voxDuration">Durasi target</label><select id="voxDuration"><option value="30">30 detik</option><option value="45">45 detik</option><option value="60" selected>60 detik</option><option value="90">90 detik</option><option value="120" disabled>120 detik · belum didukung mesin video gratis 8 adegan</option></select></div>
+   <div class="field"><label for="voxDuration">Durasi target</label><select id="voxDuration"><option value="30">30 detik</option><option value="45">45 detik</option><option value="60" selected>60 detik</option><option value="90">90 detik</option><option value="120">120 detik</option></select></div>
    <div class="field"><label for="voxLanguage">Bahasa narasi</label><select id="voxLanguage"><option>Bahasa Indonesia</option><option>English</option><option>中文 Mandarin</option></select></div>
   </div>
   <div class="field"><label for="voxCharacterBible">Character Bible / konsistensi karakter</label><textarea id="voxCharacterBible" rows="3" placeholder="Contoh: Raka stickman putih dengan garis hitam, aksen biru di dada; Biru stickman biru, lebih pendek; pertahankan bentuk dan warna di semua adegan."></textarea><div class="hint">Isi penampilan, warna, sifat, pakaian, dan hubungan karakter agar AI menjaga konsistensi 8 adegan.</div></div>
   <div class="field"><label for="voxCharacter">Karakter suara</label><select id="voxCharacter"><option value="">Suara default laki-laki</option></select></div>
-  <div class="field"><label for="voxTtsProvider">Provider TTS</label><select id="voxTtsProvider"><option value="gemini" selected>Gemini TTS (API key Cloudflare)</option><option value="puter">Puter.js (tanpa API key; biaya mengikuti akun Puter)</option><option value="speechma">Speechma (bridge Python sendiri)</option></select><div class="hint">Pilih provider suara. Puter memakai model User-Pays; Speechma hanya aktif jika bridge Python + Tesseract kamu jalankan sendiri.</div></div>
+  <div class="field"><label>Narasi gratis otomatis</label><p class="hint">MyuuAI memilih Edge Neural TTS, lalu Piper Bahasa Indonesia, lalu eSpeak offline sebagai cadangan. Tidak memakai Magic Hour Voice API atau API TTS berbayar.</p></div>
   <div class="field" id="speechmaBridgeFields" hidden><label for="speechmaBridgeUrl">Speechma bridge URL</label><input id="speechmaBridgeUrl" placeholder="http://127.0.0.1:8765"><label for="speechmaBridgeToken" style="display:block;margin-top:8px">Bridge token</label><input id="speechmaBridgeToken" type="password" placeholder="Token lokal Speechma"><div class="hint">Alamat dan token hanya berlaku di sesi browser ini; jangan commit atau bagikan token.</div></div>
-  <div class="field"><label>Narator gratis</label><p class="hint">Gemini 2.5 Flash TTS · suara narasi dibuat dari script dengan Secret GEMINI_API_KEY. Tidak memakai Voice API Magic Hour.</p><div hidden><select id="voxVoiceSelect"><option value="">Gemini TTS</option></select><button type="button" id="voxLoadVoices">Muat suara</button><input id="voxVoiceId" value=""></div><span id="voxVoiceHint" hidden></span></div>
+  <div class="field"><label>Narasi</label><p class="hint">Suara narasi dibuat otomatis di cloud runner menggunakan TTS gratis dan fallback offline. Kamu tidak perlu mengatur suara atau API key.</p><div hidden><select id="voxVoiceSelect"><option value="">Auto</option></select><button type="button" id="voxLoadVoices">Muat suara</button><input id="voxVoiceId" value=""></div><span id="voxVoiceHint" hidden></span></div>
   <div class="field"><label for="voxStyle">Gaya visual</label><input id="voxStyle" value="Professional 2D flat-vector explainer animation, clean bold outlines, expressive cartoon presenter, pastel mint cream sky-blue and soft coral palette, layered parallax backgrounds, fluid object and character motion, polished educational animation"></div>
-  <div class="field"><label for="voxVideoModel">Mesin pembuat video</label><select id="voxVideoModel"><option value="agnes-video-2.5-flash" selected>Agnes Video 2.5 Flash · VIDEO AI gratis</option></select><div class="hint">Jalur ini hanya memakai Agnes Text-to-Video asli (720P, 4–12 detik per klip), bukan gambar/slide. Perlu Secret AGNES_API_KEY. Pengiriman klip dijeda minimal 61 detik untuk menjaga batas free tier. Akses gratis adalah promosi terbatas dan antrean/rate limit dapat berlaku; tidak ada fallback ke generator berbayar.</div></div>
-  <label class="checkline"><input type="checkbox" id="voxMusic" disabled> Musik AI dinonaktifkan pada jalur gratis (agar tidak memakai kredit provider lain)</label>
-  <div class="notice warn">Setiap adegan dibuat sebagai video bergerak lewat Text-to-Video. Perkiraan kredit video ditampilkan sebelum job dikirim. Akses dan batas durasi bergantung paket serta saldo akun; estimasi bukan jaminan job dapat dibuat. Subtitle karaoke diselaraskan dari timestamp per kata pada audio hasil TTS.</div>
-  <button class="btn primary" id="voxGenerate">✦ Generate Video AI</button>
-  <p class="notice" id="voxStatus" aria-live="polite">Isi topik. Jalur gratis: Agnes untuk VIDEO AI, Gemini Flash untuk narasi, Groq Whisper untuk timestamp subtitle perkata.</p>
+  <div class="field"><label>Mesin pembuat video</label><div class="notice">MyuuAI Free Cloud 2D Cartoon Engine · animasi kartun 2D frame demi frame di GitHub Actions. Tanpa Blender, tanpa Agnes, tanpa kredit video, dan tanpa Magic Hour.</div></div>
+  <p class="hint">Efek suara dibuat otomatis secara lokal. Jalur gratis ini tidak memanggil generator musik berbayar.</p>
+  <div class="notice warn">Jalur ini membuat video kartun 2D yang benar-benar bergerak, lengkap dengan narasi, subtitle, dan efek suara. Tidak menjanjikan video fotorealistis. MP4 diarsipkan sebagai GitHub Release publik agar bisa dibuka kembali dari Gallery. Kecepatan antrean dan kuota gratis Workers AI/TTS mengikuti batas layanan.</div>
+  <button class="btn primary" id="voxGenerate">✦ Generate Video Gratis</button>
+  <p class="notice" id="voxStatus" aria-live="polite">Isi topik dan tekan Generate Video Gratis. Render berjalan di cloud, bukan di HP atau laptop. Tab boleh ditinggal; job tetap diproses di antrean. Buka kembali halaman untuk memeriksa hasil.</p>
   <div class="divider"></div>
   <h3>Rencana Adegan</h3>
   <p class="notice" id="voxSelectedSkills">Skill aktif akan dipilih otomatis dari Skill Library berdasarkan brief.</p>
@@ -812,7 +812,7 @@ details.final-prompt pre{white-space:pre-wrap;background:#0d0c1d;border:1px soli
  <div class="panel">
   <h3>2. Video Final</h3>
   <div class="result" id="voxVideoResult" aria-live="polite">Video hasil produksi akan tampil di sini.</div>
-  <div class="notice">Subtitle dibakar langsung ke video. Mode keyframe memakai pan/zoom dan parallax visual; mode AI Motion menggerakkan setiap keyframe melalui Image-to-Video sebelum dirakit.</div>
+  <div class="notice">Video akhir MP4 vertikal 9:16 dengan animasi 2D, suara narator, subtitle, dan efek suara.</div>
  </div>
 </div>
 </section>
@@ -2778,153 +2778,119 @@ resumePendingJobs();
   }
  }
 
- byId("voxGenerate").addEventListener("click",async()=>{
-  const button=byId("voxGenerate"),topic=byId("voxTopic").value.trim();
-  if(!topic){alert("Isi topik video terlebih dahulu.");return}
-  const character=getChar(byId("voxCharacter").value);
-  const voice=byId("voxVoiceId").value.trim()||(resolveVoice(character,"Laki-laki")||{}).id||"";
-  const withMusic=byId("voxMusic").checked;
-  const old=button.textContent;button.disabled=true;button.textContent="Sedang membuat video...";
-  byId("voxVideoResult").textContent="Menyiapkan delapan adegan Text-to-Video. Tidak ada slideshow atau fallback gambar.";
-  let finalBlob=null,audioCtx=null,assets=[];
-  try{
-   const AudioCtx=window.AudioContext||window.webkitAudioContext;
-   if(!AudioCtx)throw new Error("AudioContext tidak tersedia di Chrome HP.");
-   audioCtx=new AudioCtx();await audioCtx.resume();
-   setStatus("1/8 Menulis naskah dan delapan arahan gerak...");
-   const data=await backend("/api/vox/plan",{
-    topic:topic,duration_seconds:Number(byId("voxDuration").value),
-    language:byId("voxLanguage").value,visual_style:byId("voxStyle").value,
-    character_bible:byId("voxCharacterBible").value.trim(),
-    selected_skill_ids:(()=>{try{return JSON.parse(localStorage.getItem("myuuai_picked_skills")||"[]").slice(0,5)}catch(_){return []}})()
-   });
-   const plan=data.plan;
-   if(!plan||!Array.isArray(plan.beats)||plan.beats.length!==8)throw new Error("Rencana produksi harus berisi tepat delapan adegan.");
-   renderPlan(plan,data.selected_skills||[]);
-   byId("voxSelectedSkills").textContent="Skill yang dipakai: "+((data.selected_skills||[]).map(x=>x.name).join(", ")||"Tidak ada skill khusus; memakai sutradara animasi bawaan.");
-   setStatus("2/8 Memastikan jalur produksi tetap gratis...");
-   byId("voxPluginStatus").textContent="Plugin MCP eksternal dilewati pada jalur gratis agar tidak memanggil layanan pihak ketiga yang mungkin berbayar.";
-   byId("voxPluginOutput").textContent="Jalur aktif: Workers AI storyboard → Gemini Flash TTS → Groq Whisper word timestamps → Agnes Video 2.5 Flash Text-to-Video. Tidak ada panggilan Magic Hour, ElevenLabs, AI music, atau MCP eksternal.";
-   setStatus("3/8 Membuat voice-over utama dengan Gemini TTS...");
-   let voiceBlob=null;
-   try{
-    const ttsProvider=byId("voxTtsProvider")?.value||"gemini";
-    const speechmaUrl=byId("speechmaBridgeUrl")?.value.trim()||"";
-    const speechmaToken=byId("speechmaBridgeToken")?.value||"";
-    const generatedAudio=await window.MyuuTTS.generate({
-     provider:ttsProvider,text:plan.narration,voice:"Fenrir",
-     language:byId("voxLanguage").value,speechmaUrl,speechmaToken
-    });
-    if(!generatedAudio?.blob)throw new Error("Provider TTS tidak mengembalikan audio.");
-    voiceBlob=generatedAudio.blob;
-    byId("voxPluginStatus").textContent+=" TTS berhasil: "+generatedAudio.provider+".";
-   }catch(ttsError){
-    throw new Error("TTS "+(byId("voxTtsProvider")?.value||"Gemini")+" gagal. Periksa provider, koneksi, kuota, dan konfigurasi. "+ttsError.message);
-   }
-   const voiceBuffer=await audioCtx.decodeAudioData(await voiceBlob.arrayBuffer());
-   const targetDuration=Number(voiceBuffer.duration)||0;
-   if(targetDuration<8||targetDuration>120)throw new Error("Durasi suara harus 8–120 detik.");
-   const durationRatio=targetDuration/Math.max(1,Number(plan.duration_seconds)||60);
-   if(durationRatio<0.65||durationRatio>1.3)throw new Error("Durasi suara ("+targetDuration.toFixed(1)+" dtk) terlalu jauh dari target ("+plan.duration_seconds+" dtk). Naskah perlu disusun ulang sebelum video dibuat; kredit video belum dipakai.");
-   setStatus("4/8 Menganalisis audio final untuk timestamp setiap kata...");
-   const voiceMime=String(voiceBlob.type||"audio/wav").toLowerCase();
-   const alignMime=voiceMime.includes("mpeg")?"audio/mpeg":voiceMime.includes("ogg")?"audio/ogg":voiceMime.includes("m4a")?"audio/m4a":"audio/wav";
-   const aligned=await backend("/api/subtitle/words",{
-    audio_base64:await blobToBase64(voiceBlob),
-    mime_type:alignMime
-   });
-   const wordTimings=(aligned.words||[]).filter(w=>Number.isFinite(Number(w.start))&&Number.isFinite(Number(w.end))&&Number(w.end)>Number(w.start)).sort((a,b)=>Number(a.start)-Number(b.start));
-   const expectedWords=String(plan.narration||"").trim().split(/\s+/).filter(Boolean).length;
-   const recognizedText=String(aligned.text||wordTimings.map(w=>w.text).join(" "));
-   const alignmentScore=captionAlignmentScore(plan.narration,recognizedText);
-   if(wordTimings.length<Math.max(3,Math.ceil(expectedWords*0.9))){
-    throw new Error("Timestamp subtitle dari Groq Whisper terlalu sedikit ("+wordTimings.length+"/"+expectedWords+" kata). Video dihentikan supaya subtitle tidak meleset.");
-   }
-   if(alignmentScore<0.9){
-    throw new Error("Hasil dengar Groq Whisper berbeda terlalu jauh dari naskah (kecocokan "+Math.round(alignmentScore*100)+"%). Audio/subtitle harus diperiksa; job video belum dikirim.");
-   }
-   if(wordTimings[0].start>1.5||Number(wordTimings[wordTimings.length-1].end)<targetDuration*0.72){
-    throw new Error("Timestamp kata tidak mencakup cukup banyak durasi audio. Render dihentikan agar subtitle tidak meleset.");
-   }
-   const durations=getClipDurations(plan,targetDuration);
-   setStatus("5/8 Menentukan durasi klip video dan memeriksa batas generator gratis...");
-   const model=byId("voxVideoModel").value||"ltx-2.5";
-   const usingAgnes=model==="agnes-video-2.5-flash";
-   if(usingAgnes){
-    if(durations.some(x=>x<4||x>12))throw new Error("Agnes Video Flash menerima klip 4–12 detik. Atur durasi maksimal 90 detik; tidak ada fallback berbayar.");
-    const total=durations.reduce((a,b)=>a+b,0);
-    const ok=confirm("PROVIDER: AGNES VIDEO 2.5 FLASH\n8 klip video AI • 720P • 9:16 • "+total+" detik total.\n\nProvider menampilkan promosi/kuota gratis pada periode tertentu, tetapi ketersediaan dan batas gratis dapat berubah. Pastikan kuota akun Agnes tersedia sebelum lanjut. MyuuAI tidak dapat menjamin biaya $0.\n\nLanjutkan mengirim job?");
-    if(!ok)throw new Error("Produksi Agnes dibatalkan sebelum job dibuat.");
-   }else{
-    const estimate=await backend("/api/video/estimate",{model:model,resolution:"480p",durations:durations});
-    const creditText=Number(estimate.estimated_credits).toLocaleString("id-ID");
-    const detail=(estimate.clips||[]).map((x,i)=>(i+1)+": "+x.seconds+" dtk / "+Number(x.estimated_credits).toLocaleString("id-ID")+" kredit").join("\n");
-    const confirmText="PERKIRAAN BIAYA VIDEO AI\nModel: "+model+" (Text-to-Video 480p)\nTotal klip: 8 adegan / "+estimate.total_seconds+" detik\nEstimasi: "+creditText+" kredit\n\nRincian:\n"+detail+"\n\nEstimasi tidak memotong kredit dan tidak memeriksa saldo/paket. Job video akan memakai kredit saat dikirim. Lanjutkan?";
-    if(!confirm(confirmText))throw new Error("Produksi video dibatalkan sebelum klip AI dibuat. Tidak ada kredit video yang dipakai.");
-   }
-   setStatus("6/8 Membuat 8 VIDEO AI langsung dari prompt, tanpa gambar keyframe...");
-   const visualStyle=byId("voxStyle").value.trim();
-   const continuity=byId("voxCharacterBible").value.trim()||"Use one recurring simple friendly 2D vector presenter with a round face, short dark hair, mint shirt, dot eyes and the same proportions in every shot. Keep the same outline thickness and pastel palette.";
-   let lastAgnesSubmissionAt=0;
-   for(let i=0;i<plan.beats.length;i++){
-    const beat=plan.beats[i],seconds=durations[i];
-    if(lastAgnesSubmissionAt){
-     const throttleWait=Math.max(0,61000-(Date.now()-lastAgnesSubmissionAt));
-     if(throttleWait>0){
-      setStatus("Menjaga batas gratis Agnes: jeda "+Math.ceil(throttleWait/1000)+" detik sebelum mengirim adegan berikutnya...");
-      await sleep(throttleWait);
-     }
+ const freeRenderPolling = new Set();
+
+ async function watchFreeRender(jobId, entry, button=null, originalText="✦ Generate Video Gratis") {
+  if(freeRenderPolling.has(jobId)) return;
+  freeRenderPolling.add(jobId);
+  let transientErrors=0;
+  try {
+   setStatus("voxStatus","Antrean cloud aktif. Job "+jobId+" akan diambil runner gratis berikutnya.");
+   while(true) {
+    let state;
+    try {
+     state=await backend("/api/render/status",null,{query:{id:jobId}});
+     transientErrors=0;
+    } catch(error) {
+     transientErrors++;
+     setStatus("voxStatus","Koneksi status terganggu ("+transientErrors+"). Render tetap tersimpan di antrean; mencoba lagi otomatis. "+error.message);
+     await sleep(10000);
+     continue;
     }
-    setStatus("6/8 Generate VIDEO AI adegan "+(i+1)+"/8 ("+seconds+" detik)...");
-    const prompt=[
-     "Create an actual moving video clip, not an image, not a storyboard, not a slideshow.",
-     "Vertical 9:16 professional 2D flat-vector educational explainer animation. Clean bold dark outlines, pastel mint, warm cream, sky blue and soft coral, polished editorial illustration, consistent presenter and object design.",
-     "The whole clip must contain continuous visible motion from its first frame to its last frame. Animate the mechanisms and characters themselves: moving parts, rotating components, sliding objects, changing poses, hand gestures, facial expression, particles and layered parallax. Use clear cause-and-effect physical movement and a deliberate cinematic camera move. Do not use a still frame with pan/zoom as a substitute for animation.",
-     "Visual continuity: "+continuity,
-     "Art direction: "+visualStyle,
-     "Specific visual composition: "+String(beat.image_prompt||beat.caption||"").slice(0,900),
-     "Exact action and camera choreography: "+String(beat.motion_direction||"").slice(0,700),
-     "Narration context for this shot (do not render as text): "+String(beat.narration||"").slice(0,500),
-     "No subtitles, no readable text, no watermark, no logo, no static photo collage. End on a clean pose that can cut naturally to the next shot."
-    ].join("\n");
-    const vf=new FormData();
-    vf.append("mode","text");vf.append("prompt",prompt);vf.append("model",model);
-    vf.append("resolution","480p");vf.append("duration",String(seconds));
-    vf.append("aspect_ratio","9:16");vf.append("audio","false");
-    lastAgnesSubmissionAt=Date.now();
-    const video=await createMedia(db.settings.routeVideo,vf,"agnes-video","video","Agnes Free AI Text-to-Video scene "+(i+1),prompt,setStatus);
-    const asset=await loadVideo(video.blob);
-    assets.push(asset);
-    const motion=await verifyVideoMotion(asset,i);
-    setStatus("6/8 Adegan "+(i+1)+" lolos pemeriksaan gerak nyata (perubahan visual "+motion.averageDifference+").");
+    if(state.status==="complete") {
+     const remoteUrl=state.result&&state.result.video_url;
+     if(!remoteUrl) throw new Error("Job selesai tetapi link MP4 tidak ditemukan.");
+     updateGallery(entry.id,{
+      status:"complete",url:remoteUrl,mime:"video/mp4",
+      duration_seconds:state.result.duration_seconds||0,
+      renderer:state.result.renderer||"MyuuAI Free Cloud 2D"
+     });
+     try {
+      const blob=await fetchRemoteBlob(remoteUrl);
+      await storeEntryBlob(entry,blob);
+      const localUrl=URL.createObjectURL(blob);
+      showMedia("voxVideoResult",localUrl,"video",entry);
+     } catch(downloadError) {
+      showMedia("voxVideoResult",remoteUrl,"video",entry);
+      setStatus("voxStatus","Render selesai dan MP4 sudah masuk Gallery. Pratinjau lokal gagal dimuat; link publik tersimpan untuk dibuka/diunduh. "+downloadError.message);
+     }
+     setStatus("voxStatus","SELESAI — video "+(state.result.duration_seconds||"")+" detik sudah masuk Project Gallery.");
+     toast("Video gratis berhasil dibuat dan disimpan di Gallery.","success");
+     return;
+    }
+    if(state.status==="failed") {
+     const message=state.error||"Renderer cloud gagal membuat video.";
+     updateGallery(entry.id,{status:"failed",error:message});
+     throw new Error(message);
+    }
+    const label=state.status==="running"?"Runner sedang menggambar 8 adegan, membuat suara dan merakit MP4...":"Dalam antrean cloud. Runner memeriksa antrean setiap 5 menit...";
+    setStatus("voxStatus",label+" Job: "+jobId);
+    await sleep(8000);
    }
-   let musicBlob=null;
-   if(withMusic){
-    setStatus("7/8 Membuat musik latar...");
-    const musicForm=new FormData();musicForm.append("prompt",plan.music_prompt);
-    musicForm.append("mood","Educational cinematic");musicForm.append("duration",String(Math.ceil(targetDuration)));
-    musicForm.append("instrumental","true");
-    const musicResult=await createMedia(db.settings.routeMusic,musicForm,"audio","audio","Music: "+plan.title,plan.music_prompt,setStatus);
-    musicBlob=musicResult.blob;
-   }
-   setStatus("8/8 Menyelaraskan video, suara, dan subtitle karaoke per kata...");
-   finalBlob=await renderVox(plan,assets,voiceBlob,musicBlob,audioCtx,wordTimings,durations);
-   const entry=addGallery({name:plan.title,type:"video",prompt:"AI TEXT-TO-VIDEO • "+topic,status:"complete",mime:finalBlob.type});
-   await storeEntryBlob(entry,finalBlob);
-   const finalUrl=URL.createObjectURL(finalBlob);
-   showMedia("voxVideoResult",finalUrl,"video",entry);
-   setStatus("Selesai. Delapan klip AI bergerak dan subtitle karaoke per kata sudah diselaraskan dengan audio.");
-   toast("Video AI selesai dibuat.","success");
+  } catch(error) {
+   updateGallery(entry.id,{status:"failed",error:error.message||String(error)});
+   setStatus("voxStatus","Produksi gagal: "+(error.message||String(error)));
+   showError("voxVideoResult",error.message||String(error));
+   toast("Render gagal: "+(error.message||String(error)),"error");
+  } finally {
+   freeRenderPolling.delete(jobId);
+   if(button){button.disabled=false;button.textContent=originalText;}
+  }
+ }
+
+ async function queueFreeRender(topic, duration, language, visualStyle, characterBible) {
+  const created=await backend("/api/render/jobs",{
+   prompt:topic,duration_seconds:duration,language:language,
+   visual_style:visualStyle,character_bible:characterBible
+  });
+  const entry=addGallery({
+   name:"MyuuAI: "+topic.slice(0,55),
+   type:"video",
+   prompt:"FREE CLOUD 2D • "+topic,
+   jobType:"free-render",
+   jobId:created.id,
+   status:"processing",
+   renderer:"MyuuAI Free Cloud 2D"
+  });
+  setStatus("voxStatus","Permintaan masuk antrean gratis. ID: "+created.id);
+  setBusy("voxVideoResult","Antrean cloud aktif. Tab boleh ditinggal; render tetap berjalan.");
+  return {id:created.id,entry:entry};
+ }
+
+ byId("voxGenerate").addEventListener("click",async()=>{
+  const button=byId("voxGenerate");
+  const topic=byId("voxTopic").value.trim();
+  if(!topic){alert("Isi topik video terlebih dahulu.");return}
+  const duration=Number(byId("voxDuration").value)||60;
+  const language=byId("voxLanguage").value||"Bahasa Indonesia";
+  const visualStyle=byId("voxStyle").value.trim()||"2D cinematic cartoon animation";
+  const characterBible=byId("voxCharacterBible").value.trim();
+  const originalText=button.textContent;
+  button.disabled=true;
+  button.textContent="Mengantrekan render gratis...";
+  byId("voxSelectedSkills").textContent="Rencana cerita AI dibuat di cloud; jika kuota Workers AI habis, renderer memakai storyboard lokal cadangan.";
+  byId("voxPluginStatus").textContent="Jalur gratis: tidak memanggil plugin berbayar, Agnes, Magic Hour, Blender atau API video eksternal.";
+  byId("voxPluginOutput").textContent="Cloudflare D1 queue → GitHub Actions → MyuuAI 2D Cartoon Engine → TTS gratis/fallback offline → subtitle + SFX → MP4 → Project Gallery.";
+  byId("voxPlanPreview").textContent="Menunggu runner cloud mengambil job dan menyusun storyboard...";
+  setBusy("voxVideoResult","Mengirim permintaan video ke antrean cloud gratis...");
+  try{
+   const queued=await queueFreeRender(topic,duration,language,visualStyle,characterBible);
+   await watchFreeRender(queued.id,queued.entry,button,originalText);
   }catch(error){
-   byId("voxVideoResult").textContent="Produksi belum selesai: "+(error.message||String(error));
-   setStatus("Produksi berhenti: "+(error.message||String(error))+". Tidak ada fallback slideshow.");
-   toast("Produksi video gagal: "+(error.message||String(error)),"error");
-  }finally{
-   assets.forEach(a=>{if(a&&a.source){a.source.pause();URL.revokeObjectURL(a.url)}});
-   if(audioCtx&&audioCtx.state!=="closed")await audioCtx.close().catch(()=>{});
-   button.disabled=false;button.textContent=old;
+   button.disabled=false;button.textContent=originalText;
+   setStatus("voxStatus","Gagal mengirim job: "+(error.message||String(error)));
+   showError("voxVideoResult",error.message||String(error));
+   toast("Job tidak terkirim: "+(error.message||String(error)),"error");
   }
  });
+
+ // Resume queued/running renders after a browser refresh. Rendering continues in GitHub Actions.
+ (function resumePendingFreeRenders(){
+  try{
+   (db.gallery||[]).filter(item=>item&&item.jobType==="free-render"&&item.jobId&&item.status==="processing")
+    .forEach(item=>watchFreeRender(item.jobId,item).catch(()=>{}));
+  }catch(error){console.warn("MyuuAI pending render recovery:",error)}
+ })();
 
 })();
 </script>
