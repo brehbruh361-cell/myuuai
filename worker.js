@@ -1000,7 +1000,7 @@ async function createFreeRenderJob(request, env) {
   const body = await request.json().catch(() => ({}));
   const prompt = String(body.prompt || "").trim().slice(0, 12000);
   if (!prompt) throw new HttpError(400, "Topik video kosong.");
-  const duration = Math.min(120, Math.max(30, Math.round(Number(body.duration_seconds) || 60)));
+  const duration = Math.min(90, Math.max(32, Math.round(Number(body.duration_seconds) || 60)));
   const payload = JSON.stringify({
     prompt,
     duration_seconds: duration,
@@ -1013,13 +1013,13 @@ async function createFreeRenderJob(request, env) {
   await env.DB.prepare(
     "INSERT INTO blender_jobs (id,status,payload,created_at,updated_at) VALUES (?,'queued',?,?,?)"
   ).bind(id, payload, now, now).run();
-  return { success: true, id, status: "queued", engine: "MyuuAI Free Cloud 2D Renderer" };
+  return { success: true, id, status: "queued", engine: "Agnes Video 2.5 Flash" };
 }
 
 async function claimFreeRenderJob(request, env) {
   if (!env.DB) throw new HttpError(501, "Database D1 belum tersedia.");
   const now = new Date().toISOString();
-  const staleBefore = new Date(Date.now() - 90 * 60 * 1000).toISOString();
+  const staleBefore = new Date(Date.now() - 210 * 60 * 1000).toISOString();
   await env.DB.prepare(
     "UPDATE blender_jobs SET status='queued',updated_at=? WHERE id LIKE 'fr-%' AND status='running' AND updated_at < ?"
   ).bind(now, staleBefore).run();
