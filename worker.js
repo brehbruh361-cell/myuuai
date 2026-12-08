@@ -979,7 +979,19 @@ async function freeRenderPending(env) {
   const row = await env.DB.prepare(
     "SELECT id FROM blender_jobs WHERE id LIKE 'fr-%' AND status='queued' ORDER BY created_at LIMIT 1"
   ).first();
-  return { success: true, queued: Boolean(row), job_id: row?.id || null };
+  return {
+    success: true,
+    queued: Boolean(row),
+    job_id: row?.id || null,
+    engine: "Agnes Video 2.5 Flash",
+    model: "agnes-video-2.5-flash",
+    genuine_text_to_video: true,
+    agnes_video_api_key: Boolean(String(env.AGNES_API_KEY || "").trim()),
+    min_clip_seconds: 4,
+    max_clip_seconds: 12,
+    resolution: "720P",
+    billing_mode: "free_promotion_only_no_paid_fallback"
+  };
 }
 
 async function createFreeRenderJob(request, env) {
