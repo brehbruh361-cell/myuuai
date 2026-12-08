@@ -64,6 +64,22 @@ jobs:
           grep -Fq 'animates each scene frame by frame with Pillow' MEDIA_PIPELINE.md
           grep -Fq 'assets.some(a=>a.kind!=="video")' index.html
           grep -Fq 'not a slideshow of still images' MEDIA_PIPELINE.md
+      - name: Check live free model availability in MyuuAI Worker
+        env:
+          WORKER_URL: https://myuuai.muhmusin13.workers.dev
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          import urllib.request
+          request = urllib.request.Request(os.environ["WORKER_URL"] + "/api/health")
+          with urllib.request.urlopen(request, timeout=30) as response:
+              data = json.load(response)
+          services = data.get("services") or {}
+          for key in ("agnes_video", "workers_ai_subtitle", "gemini_tts", "groq_word_timestamps", "autopilot_db", "free_cloud_renderer"):
+              print(f"{key}={bool(services.get(key))}")
+          print("auth_required=" + str(bool(data.get("auth_required"))))
+          PY
       - name: Check daily job ID validators
         run: |
           grep -Fq 'if (!/^\d{4}-\d{2}-\d{2}$/.test(day))' worker.js
