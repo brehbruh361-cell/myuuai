@@ -13,7 +13,8 @@
 
   async function request(path) {
     const settings = config();
-    const base = String(settings.workerUrl || "").trim().replace(/\/+$/, "");
+    let base = String(settings.workerUrl || "").trim().replace(/\/+$/, "");
+    if (!base || base === "https://donghua-studio-api.muhmusin13.workers.dev") base = "https://myuuai.muhmusin13.workers.dev";
     if (!base || !/^https:\/\//i.test(base)) {
       throw new Error("Worker URL belum tersimpan. Buka Settings dan simpan pengaturan Worker.");
     }
