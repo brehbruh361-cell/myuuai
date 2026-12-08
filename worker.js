@@ -1049,7 +1049,7 @@ async function finishFreeRenderJob(request, env) {
     title: String(body.title || "MyuuAI Video").slice(0, 160),
     duration_seconds: Math.max(0, Number(body.duration_seconds) || 0),
     size_bytes: Math.max(0, Number(body.size_bytes) || 0),
-    renderer: "MyuuAI Free 2D Cartoon Engine"
+    renderer: "Agnes Video 2.5 Flash (8 genuine text-to-video clips)"
   });
   const now = new Date().toISOString();
   const updated = await env.DB.prepare(
