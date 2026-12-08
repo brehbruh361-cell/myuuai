@@ -957,6 +957,47 @@ async function proxyDownload(url, cors) {
   });
 }
 
+
+async function createBlenderJob(request, env) {
+  if (!env.DB) throw new HttpError(501, "Database D1 belum tersedia.");
+  const body = await request.json().catch(() => ({}));
+  const prompt = String(body.prompt || "").trim().slice(0, 12000);
+  if (!prompt) throw new HttpError(400, "Prompt Blender kosong.");
+  const id = "bl-" + crypto.randomUUID();
+  const now = new Date().toISOString();
+  const payload = JSON.stringify({ prompt, duration: Math.min(120, Math.max(3, Number(body.duration) || 10)), aspect_ratio: String(body.aspect_ratio || "9:16"), style: String(body.style || "cinematic 3D") });
+  await env.DB.prepare("INSERT INTO blender_jobs (id,status,payload,created_at,updated_at) VALUES (?,'queued',?,?,?)").bind(id,payload,now,now).run();
+  return { success:true, id, status:"queued", engine:"Blender local" };
+}
+async function claimBlenderJob(request, env) {
+  if (!env.DB) throw new HttpError(501, "Database D1 belum tersedia.");
+  const row = await env.DB.prepare("SELECT id,payload FROM blender_jobs WHERE status='queued' ORDER BY created_at LIMIT 1").first();
+  if (!row) return { success:true, job:null };
+  const now = new Date().toISOString();
+  const upd = await env.DB.prepare("UPDATE blender_jobs SET status='running',updated_at=? WHERE id=? AND status='queued'").bind(now,row.id).run();
+  if (!Number(upd.meta?.changes || 0)) return { success:true, job:null };
+  return { success:true, job:{ id:row.id, ...JSON.parse(row.payload) } };
+}
+async function finishBlenderJob(request, env) {
+  if (!env.DB) throw new HttpError(501, "Database D1 belum tersedia.");
+  const b = await request.json().catch(()=>({}));
+  const id = String(b.id || "");
+  const status = b.status === "complete" ? "complete" : "failed";
+  if (!/^bl-[\w-]{20,60}$/.test(id)) throw new HttpError(400,"ID job tidak valid.");
+  const result = JSON.stringify({ video_url:String(b.video_url || "").slice(0,2000) });
+  const error = String(b.error || "").slice(0,1500);
+  const upd = await env.DB.prepare("UPDATE blender_jobs SET status=?,result=?,error=?,updated_at=? WHERE id=? AND status='running'").bind(status,result,error,new Date().toISOString(),id).run();
+  if (!Number(upd.meta?.changes || 0)) throw new HttpError(409,"Job tidak sedang berjalan.");
+  return { success:true,id,status };
+}
+async function blenderJobStatus(url, env) {
+  const id = String(url.searchParams.get("id") || "");
+  if (!/^bl-[\w-]{20,60}$/.test(id)) throw new HttpError(400,"ID job tidak valid.");
+  const row = await env.DB.prepare("SELECT id,status,result,error FROM blender_jobs WHERE id=?").bind(id).first();
+  if (!row) throw new HttpError(404,"Job tidak ditemukan.");
+  return { success:true,...row,result:row.result ? JSON.parse(row.result) : null };
+}
+
 export default {
   async scheduled(controller, env, ctx) {
     ctx.waitUntil(scanSkills(env).catch(error => console.error("MyuuAI Skill Radar scheduled scan failed:", error)));
@@ -1026,6 +1067,10 @@ export default {
       }
       const post = request.method === "POST";
       if (!post && path === "/api/autopilot/settings") return json(await readAutopilotSettings(env), 200, cors);
+      if (post && path === "/api/blender/jobs") return json(await createBlenderJob(request, env), 200, cors);
+      if (post && path === "/api/blender/claim") return json(await claimBlenderJob(request, env), 200, cors);
+      if (post && path === "/api/blender/finish") return json(await finishBlenderJob(request, env), 200, cors);
+      if (!post && path === "/api/blender/status") return json(await blenderJobStatus(url, env), 200, cors);
       if (post && path === "/api/autopilot/settings") return json(await saveAutopilotSettings(request, env), 200, cors);
       if (post && path === "/api/autopilot/claim") return json(await claimAutopilotRun(request, env), 200, cors);
       if (post && path === "/api/autopilot/finish") return json(await finishAutopilotRun(request, env), 200, cors);
