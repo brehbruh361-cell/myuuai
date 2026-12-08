@@ -958,6 +958,22 @@ async function proxyDownload(url, cors) {
 }
 
 
+async function freeRenderConfig(env) {
+  return {
+    success: true,
+    engine: "Agnes Video 2.5 Flash",
+    model: "agnes-video-2.5-flash",
+    genuine_text_to_video: true,
+    agnes_video_api_key: Boolean(String(env.AGNES_API_KEY || "").trim()),
+    workers_ai_storyboard: Boolean(env.AI),
+    app_access_token: Boolean(env.APP_ACCESS_TOKEN),
+    max_clip_seconds: 12,
+    min_clip_seconds: 4,
+    resolution: "720P",
+    billing_mode: "free_promotion_only_no_paid_fallback"
+  };
+}
+
 async function freeRenderPending(env) {
   if (!env.DB) throw new HttpError(501, "Database D1 belum tersedia.");
   const row = await env.DB.prepare(
@@ -968,6 +984,7 @@ async function freeRenderPending(env) {
 
 async function createFreeRenderJob(request, env) {
   if (!env.DB) throw new HttpError(501, "Database D1 belum tersedia.");
+  if (!String(env.AGNES_API_KEY || "").trim()) throw new HttpError(503, "Mesin video generatif gratis Agnes Video 2.5 Flash belum dikonfigurasi. Tambahkan Secret AGNES_API_KEY pada Cloudflare Worker. Tidak ada fallback ke mesin video berbayar atau slideshow.", "missing_agnes_video_key");
   const body = await request.json().catch(() => ({}));
   const prompt = String(body.prompt || "").trim().slice(0, 12000);
   if (!prompt) throw new HttpError(400, "Topik video kosong.");
@@ -1151,6 +1168,7 @@ export default {
       }
       const post = request.method === "POST";
       if (!post && path === "/api/autopilot/settings") return json(await readAutopilotSettings(env), 200, cors);
+      if (!post && path === "/api/render/config") return json(await freeRenderConfig(env), 200, cors);
       if (!post && path === "/api/render/pending") return json(await freeRenderPending(env), 200, cors);
       if (post && path === "/api/render/jobs") return json(await createFreeRenderJob(request, env), 200, cors);
       if (post && path === "/api/render/claim") return json(await claimFreeRenderJob(request, env), 200, cors);
