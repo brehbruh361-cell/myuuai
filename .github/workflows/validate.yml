@@ -51,16 +51,15 @@ jobs:
           grep -Fq 'captionAlignmentScore' index.html
           grep -Fq 'clipDurations' index.html
           grep -Fq 'verifyVideoMotion' index.html
-          grep -Fq 'agnes-video-2.5-flash' index.html
-          grep -Fq 'Gemini 2.5 Flash TTS' index.html
-          grep -Fq 'tidak ada fallback berbayar' index.html
-          grep -Fq 'async function createAgnesVideo' worker.js
-          grep -Fq 'async function getAgnesVideoStatus' worker.js
-          grep -Fq 'agnes_video: Boolean(env.AGNES_API_KEY)' worker.js
+          grep -Fq 'MyuuAI Free Cloud 2D Cartoon Engine' index.html
+          grep -Fq 'queueFreeRender' index.html
+          grep -Fq 'watchFreeRender' index.html
+          grep -Fq '/api/render/jobs' worker.js
+          grep -Fq '/api/render/claim' worker.js
+          grep -Fq '/api/render/finish' worker.js
+          grep -Fq '/api/render/status' worker.js
+          grep -Fq 'free_cloud_renderer' worker.js
           grep -Fq 'groq_word_timestamps: Boolean(env.GROQ_API_KEY)' worker.js
-          grep -Fq '61000-(Date.now()-lastAgnesSubmissionAt)' index.html
-          grep -Fq 'Math.ceil(expectedWords*0.9)' index.html
-          grep -Fq 'if(alignmentScore<0.9)' index.html
           grep -Fq 'frame-to-frame pixel changes' MEDIA_PIPELINE.md
           grep -Fq 'assets.some(a=>a.kind!=="video")' index.html
           grep -Fq 'does not use a slideshow fallback' MEDIA_PIPELINE.md
@@ -70,7 +69,10 @@ jobs:
           grep -Fq 'if (!/^daily-\d{4}-\d{2}-\d{2}$/.test(id) || !status)' worker.js
       - name: Check autopilot Python syntax and free-only boundary
         run: |
-          python -m py_compile scripts/autopilot.py scripts/cartoon_engine.py
+          python -m py_compile scripts/autopilot.py scripts/cartoon_engine.py scripts/manual_render.py
+          grep -Fq "from cartoon_engine import render_cartoon_video" scripts/manual_render.py
+          grep -Fq "/api/render/claim" scripts/manual_render.py
+          grep -Fq "/api/render/finish" scripts/manual_render.py
           grep -Fq 'from cartoon_engine import render_cartoon_video' scripts/autopilot.py
           if grep -Fq 'from agnes_video import' scripts/autopilot.py; then
             echo "Autopilot must not import Agnes"
