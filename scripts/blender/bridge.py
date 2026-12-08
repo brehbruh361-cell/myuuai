@@ -26,6 +26,7 @@ def main():
     WORK.mkdir(exist_ok=True)
     print("MyuuAI Blender Bridge aktif. Menunggu job...", flush=True)
     while True:
+        jid=None
         try:
             data=api("/api/blender/claim",{})
             job=data.get("job")
@@ -41,5 +42,8 @@ def main():
             print("Selesai:",out,flush=True)
         except Exception as e:
             print("Bridge error:",e,flush=True)
+            if jid:
+                try: api("/api/blender/finish",{"id":jid,"status":"failed","error":str(e)})
+                except Exception as finish_error: print("Cannot report failure:",finish_error,flush=True)
             time.sleep(5)
 if __name__=="__main__": main()
