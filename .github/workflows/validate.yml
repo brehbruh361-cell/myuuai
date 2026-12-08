@@ -61,7 +61,7 @@ jobs:
           grep -Fq '/api/render/status' worker.js
           grep -Fq 'free_cloud_renderer' worker.js
           grep -Fq 'groq_word_timestamps: Boolean(env.GROQ_API_KEY)' worker.js
-          grep -Fq 'animates each scene frame by frame with Pillow' MEDIA_PIPELINE.md
+          grep -Fq 'frame-by-frame 2D cut-out/cartoon renderer' MEDIA_PIPELINE.md
           grep -Fq 'no fake video fallback' MEDIA_PIPELINE.md
       - name: Check live free video model configuration
         continue-on-error: true
