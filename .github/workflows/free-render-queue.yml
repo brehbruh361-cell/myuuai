@@ -19,11 +19,11 @@ permissions:
 jobs:
   render:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 180
     env:
       MYUUAI_WORKER_URL: ${{ vars.MYUUAI_WORKER_URL || 'https://myuuai.muhmusin13.workers.dev' }}
       MYUUAI_ACCESS_TOKEN: ${{ secrets.MYUUAI_ACCESS_TOKEN }}
-      MYUUAI_FORCE_LOCAL_TTS: "1"
+      MYUUAI_FORCE_LOCAL_TTS: "0"
       GH_TOKEN: ${{ github.token }}
     steps:
       - name: Checkout MyuuAI
@@ -40,9 +40,9 @@ jobs:
           queued="$(python3 -c 'import json,sys; print(str(bool(json.load(sys.stdin).get("queued"))).lower())' <<< "$response")"
           echo "queued=$queued" >> "$GITHUB_OUTPUT"
           if [ "$queued" = "true" ]; then
-            echo "A free video render is waiting."
+            echo "A genuine Agnes Video 2.5 Flash render is waiting."
           else
-            echo "No pending video. Skipping all media installation and rendering."
+            echo "No pending video. Skipping all media installation and model calls."
           fi
 
       - name: Set up Python
@@ -53,7 +53,7 @@ jobs:
           cache: pip
           cache-dependency-path: requirements-free-render.txt
 
-      - name: Install FFmpeg and Indonesian offline voice fallback
+      - name: Install FFmpeg and Indonesian narration fallback
         if: steps.pending.outputs.queued == 'true'
         shell: bash
         run: |
@@ -78,4 +78,4 @@ jobs:
 
       - name: Render one queued video
         if: steps.pending.outputs.queued == 'true'
-        run: python scripts/manual_render.py
+        run: python scripts/agnes_video_render.py
