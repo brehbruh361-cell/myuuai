@@ -1,0 +1,56 @@
+name: MyuuAI Free Render Queue
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: myuuai-free-render-queue
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      MYUUAI_WORKER_URL: \${{ vars.MYUUAI_WORKER_URL || 'https://myuuai.muhmusin13.workers.dev' }}
+      MYUUAI_ACCESS_TOKEN: \${{ secrets.MYUUAI_ACCESS_TOKEN }}
+      MYUUAI_FORCE_LOCAL_TTS: "1"
+      GH_TOKEN: \${{ github.token }}
+    steps:
+      - name: Checkout MyuuAI
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-free-render.txt
+
+      - name: Install FFmpeg and Indonesian offline voice fallback
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg fonts-dejavu-core espeak-ng
+          ffmpeg -version | head -n 1
+          command -v espeak-ng
+
+      - name: Install renderer dependencies
+        run: |
+          python -m pip install --disable-pip-version-check --retries 2 --timeout 30 -r requirements-free-render.txt
+
+      - name: Check renderer tools
+        run: |
+          python --version
+          ffmpeg -version | head -n 1
+          ffprobe -version | head -n 1
+          python -c "import requests, PIL, edge_tts; print('MyuuAI renderer dependencies OK')"
+
+      - name: Render one queued video
+        run: python scripts/manual_render.py
