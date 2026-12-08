@@ -51,10 +51,13 @@ jobs:
           grep -Fq 'captionAlignmentScore' index.html
           grep -Fq 'clipDurations' index.html
           grep -Fq 'verifyVideoMotion' index.html
-          grep -Fq 'MyuuAI Free Cloud 2D Cartoon Engine' index.html
+          grep -Fq 'Agnes Video 2.5 Flash' index.html
           grep -Fq 'queueFreeRender' index.html
           grep -Fq 'watchFreeRender' index.html
           grep -Fq '/api/render/jobs' worker.js
+          grep -Fq 'agnes_video_api_key' worker.js
+          grep -Fq 'agnes-video-2.5-flash' worker.js
+          grep -Fq 'min(90' worker.js
           grep -Fq '/api/render/pending' worker.js
           grep -Fq '/api/render/claim' worker.js
           grep -Fq '/api/render/finish' worker.js
@@ -63,7 +66,7 @@ jobs:
           grep -Fq 'groq_word_timestamps: Boolean(env.GROQ_API_KEY)' worker.js
           grep -Fq 'animates each scene frame by frame with Pillow' MEDIA_PIPELINE.md
           grep -Fq 'assets.some(a=>a.kind!=="video")' index.html
-          grep -Fq 'not a slideshow of still images' MEDIA_PIPELINE.md
+          grep -Fq 'no fake video fallback' MEDIA_PIPELINE.md
       - name: Check live free video model configuration
         continue-on-error: true
         env:
