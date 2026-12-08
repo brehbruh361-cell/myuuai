@@ -1,19 +1,20 @@
 # MyuuAI Media Pipeline
 
-## Manual Animation Studio / Free Cloud 2D Renderer
+## Video Studio and Manual Animation Studio / Agnes Video 2.5 Flash
 
-The main Manual Animation Studio Generate button uses MyuuAI's free cloud renderer. It does not invoke Blender, Agnes, Magic Hour, ElevenLabs, or paid video-generation APIs.
+Both video-generation interfaces use the genuine Agnes Video 2.5 Flash Text-to-Video model. The free cloud cartoon renderer is not used as a fallback for these interfaces.
 
-1. Queue: the browser sends the prompt, duration, visual style and character bible to POST /api/render/jobs. Cloudflare D1 stores the job using the existing blender_jobs table with a separate fr- ID prefix.
-2. Cloud runner: .github/workflows/free-render-queue.yml checks the queue every five minutes and can also be started manually from GitHub Actions. It claims one job at a time. GitHub-hosted Actions runners are used only when a job is waiting.
-3. Storyboard: the runner asks the existing /api/vox/plan endpoint for eight Indonesian scenes using Cloudflare Workers AI. If AI planning is unavailable or returns an unusable plan, a local eight-scene fallback keeps rendering possible.
-4. Animation: scripts/cartoon_engine.py draws and animates each scene frame by frame with Pillow. Characters, backgrounds, props, expressions and camera motion are procedural 2D cartoon artwork. This produces real moving animation, not a slideshow of still images, but it is not photorealistic text-to-video and cannot invent arbitrary motion outside the renderer's scene/action library.
-5. Voice and sound: the workflow forces the no-key path. It tries Microsoft Edge Neural TTS, then Piper Indonesian, then offline eSpeak. Original procedural sound effects are mixed locally; no AI music service is called.
-6. Subtitles and assembly: the existing subtitle builder writes timed captions, then FFmpeg combines all animated scenes, voice and sound into a vertical H.264/AAC MP4.
-7. Quality checks: ffprobe verifies the video and audio streams, resolution, duration and file size. The workflow compresses an oversized file once, then rejects it if it still exceeds the upload limit.
-8. Gallery delivery: the MP4 is attached to a unique prerelease in the public MyuuAI GitHub repository. The Worker records the HTTPS result URL in D1. The browser polls the job, retrieves the MP4 through /api/download, and stores it in Project Gallery. Pending jobs are resumed after a browser refresh.
+1. Model: the Worker submits prompts to Agnes model agnes-video-2.5-flash through the official model endpoint. Each generated clip is 720P, vertical 9:16, and 4–12 seconds. The main Video Studio produces one short clip; Manual Animation Studio produces eight independent generative shots.
+2. Free-only gate: POST /api/render/jobs refuses to queue work unless the Cloudflare Worker has AGNES_API_KEY. The UI does not silently switch to Magic Hour, another paid API, still images, or procedural cartoons.
+3. Manual Animation Studio queue: Cloudflare D1 stores a fr- job. The scheduled GitHub Actions runner checks every five minutes, claims one job, asks Workers AI for an eight-scene storyboard, then submits each scene to Agnes with at least a 65-second gap between submissions.
+4. Narration: the runner uses Microsoft Edge Neural TTS, then Piper Indonesian and eSpeak offline fallbacks. It does not require Gemini, Magic Hour Voice, or ElevenLabs.
+5. Assembly: FFmpeg normalizes and joins the eight returned Agnes video clips, mixes narration and original procedural sound effects, and burns subtitles into a 1080×1920 H.264/AAC MP4. The source footage is 720P; 1080×1920 is an upscale for the final Shorts layout.
+6. Quality gates: all eight scene files must be valid video with 9:16 dimensions and enough motion duration. The final MP4 must contain video and audio tracks, match the expected duration, and stay below the upload size limit. Failed model requests stop the job; no fake video fallback is substituted.
+7. Gallery delivery: the runner uploads the MP4 to a unique prerelease on the public MyuuAI GitHub repository. The Worker stores the HTTPS URL in D1. The browser polls the job, downloads the MP4 through /api/download, and stores it in Project Gallery. Pending jobs resume after a page refresh.
 
-The render itself does not spend video-generation credits. Cloudflare Workers AI, GitHub Actions scheduling, and the Edge Neural speech endpoint still have usage limits and availability constraints; no free service is unlimited or guaranteed to respond immediately. Because this version stores MP4 files as assets on a public GitHub Release, generated videos are publicly accessible to anyone with their release URL. Do not submit private or sensitive footage or content.
+Free-access caveat: the Agnes Video 2.5 Flash model is currently documented as a limited-time $0-per-output-second promotion, with a rate limit around one video submission per minute. This is not a permanent unlimited-free entitlement. The promotion, shared queue, rate limits, and availability can change; confirm the current billing terms in the Agnes console before production. The code is configured to call only the Flash model and has no paid-video fallback, but an external provider can change its promotion terms independently. A free-generation failure is reported instead of switching providers.
+
+A one-time AGNES_API_KEY secret is required in the Cloudflare Worker. Video files are stored as assets on public GitHub Releases, so anyone with a release URL can access the generated result. Do not submit confidential source material.
 
 ## Local 2D cartoon Autopilot renderer (no Agnes dependency)
 
